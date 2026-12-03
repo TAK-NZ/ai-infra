@@ -7,8 +7,20 @@ import * as kms from 'aws-cdk-lib/aws-kms';
 
 import { ContextEnvironmentConfig } from './stack-config';
 import { validateEnvType, validateStackName, validateBotConfig } from './utils/validation';
-import { createBaseImportValue, BASE_EXPORT_NAMES } from './cloudformation-imports';
+import {
+  createBaseImportValue,
+  createTakImportValue,
+  createAuthImportValue,
+  BASE_EXPORT_NAMES,
+  TAK_EXPORT_NAMES,
+  AUTH_EXPORT_NAMES,
+} from './cloudformation-imports';
+import { BotSecurityGroups } from './constructs/bot-security-groups';
+import { BotService } from './constructs/bot-service';
+import { BotMonitoring } from './constructs/bot-monitoring';
+import { BotProvisioner } from './constructs/bot-provisioner';
 import { registerOutputs } from './outputs';
+import { BOT_CONFIG_S3_KEY } from './utils/constants';
 
 export interface AiInfraStackProps extends StackProps {
   environment: 'prod' | 'dev-test';
@@ -18,9 +30,10 @@ export interface AiInfraStackProps extends StackProps {
 /**
  * Main CDK stack for the TAK AI layer (TAK-GPT bot service).
  *
- * Foundational resources (VPC, ECS cluster, KMS key) are imported from BaseInfra.
- * This first version creates no AWS resources; later changes add the Fargate
- * service, secrets and alarms.
+ * Foundational resources (VPC, ECS cluster, KMS key, config bucket, ECR) are imported
+ * from BaseInfra. The stack runs one Fargate task that holds one TAK connection per
+ * enabled bot, an alarm on bots that are not ready, and optionally a custom resource
+ * that creates the bots' Authentik accounts at deploy time.
  */
 export class AiInfraStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: AiInfraStackProps) {
@@ -65,14 +78,67 @@ export class AiInfraStack extends cdk.Stack {
       Fn.importValue(createBaseImportValue(stackNameComponent, BASE_EXPORT_NAMES.KMS_KEY))
     );
 
-    // Referenced by the constructs added in later changes
-    void ecsCluster;
-    void kmsKey;
+    const configBucketArn = Fn.importValue(createBaseImportValue(stackNameComponent, BASE_EXPORT_NAMES.S3_ENV_CONFIG));
+
+    // ECR repository of the pre-built bot image
+    const ecrRepositoryName = envConfig.usePreBuiltImages
+      ? cdk.Token.asString(Fn.select(1, Fn.split('/', Fn.importValue(createBaseImportValue(stackNameComponent, BASE_EXPORT_NAMES.ECR_REPO)))))
+      : undefined;
+
+    // TAK Server is reached through its public service name unless a host is configured
+    const takHost = envConfig.takServer?.hostOverride
+      ?? Fn.importValue(createTakImportValue(stackNameComponent, TAK_EXPORT_NAMES.TAK_SERVICE_NAME));
+
+    // =================
+    // BOT SERVICE
+    // =================
+    const securityGroups = new BotSecurityGroups(this, 'SecurityGroups', { vpc, stackNameComponent });
+
+    const botService = new BotService(this, 'BotService', {
+      envConfig,
+      stackNameComponent,
+      vpc,
+      cluster: ecsCluster,
+      securityGroup: securityGroups.botSecurityGroup,
+      kmsKey,
+      configBucketArn,
+      ecrRepositoryName,
+      takHost,
+    });
+
+    new BotMonitoring(this, 'Monitoring', { envConfig, stackNameComponent });
+
+    // =================
+    // AUTHENTIK PROVISIONER (off unless provisioner.enabled)
+    // =================
+    let provisioner: BotProvisioner | undefined;
+    if (envConfig.provisioner?.enabled) {
+      provisioner = new BotProvisioner(this, 'Provisioner', {
+        stackNameComponent,
+        kmsKey,
+        configBucketName: botService.configBucketName,
+        configObjectArn: botService.configObjectArn,
+        secretPrefix: botService.secretPrefix,
+        authentikUrl: Fn.importValue(createAuthImportValue(stackNameComponent, AUTH_EXPORT_NAMES.AUTHENTIK_URL)),
+        // AuthentikAiInfraTokenArn is proposed and not exported by AuthInfra yet: set
+        // provisioner.authentikTokenSecretArn until it is
+        authentikTokenSecretArn: envConfig.provisioner.authentikTokenSecretArn
+          ?? Fn.importValue(createAuthImportValue(stackNameComponent, AUTH_EXPORT_NAMES.AUTHENTIK_AI_INFRA_TOKEN)),
+        revision: envConfig.provisioner.revision ?? 'unset',
+      });
+    }
 
     // =================
     // OUTPUTS
     // =================
-
-    registerOutputs({ stack: this, stackName: id });
+    registerOutputs({
+      stack: this,
+      stackName: id,
+      botServiceArn: botService.service.serviceArn,
+      botLogGroupName: botService.logGroup.logGroupName,
+      botSecretPrefix: botService.secretPrefix,
+      configObjectUri: `s3://${botService.configBucketName}/${BOT_CONFIG_S3_KEY}`,
+      provisionerFunctionArn: provisioner?.function.functionArn,
+    });
   }
 }

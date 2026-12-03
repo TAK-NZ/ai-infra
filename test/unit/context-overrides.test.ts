@@ -41,6 +41,36 @@ describe('applyContextOverrides', () => {
     expect(result.bedrock?.agentIds).toEqual(['AAAAAAAAAA', 'BBBBBBBBBB']);
     expect(result.bedrock?.knowledgeBaseIds).toEqual([]);
   });
+
+  it('leaves the optional blocks off when no override is set', () => {
+    const result = applyContextOverrides(appWith({}), mockDemoConfig);
+    expect(result.provisioner?.enabled).toBeUndefined();
+    expect(result.provisioner?.revision).toBeUndefined();
+    expect(result.monitoring?.alarmTopicArn).toBeUndefined();
+    expect(result.takServer?.hostOverride).toBeUndefined();
+    expect(result.takServer?.tlsServerName).toBeUndefined();
+  });
+
+  it('applies the provisioner, monitoring and TAK Server overrides', () => {
+    const result = applyContextOverrides(
+      appWith({
+        provisionerEnabled: 'true',
+        provisionerRevision: 123456,
+        provisionerAuthentikTokenSecretArn: 'arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:t-AbCdEf',
+        alarmTopicArn: 'arn:aws:sns:ap-southeast-2:123456789012:ops',
+        takServerHostOverride: 'tak.internal.example',
+        takServerTlsServerName: 'ops.demo.tak.nz',
+      }),
+      mockDemoConfig
+    );
+    expect(result.provisioner).toEqual({
+      enabled: true,
+      revision: '123456',
+      authentikTokenSecretArn: 'arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:t-AbCdEf',
+    });
+    expect(result.monitoring?.alarmTopicArn).toBe('arn:aws:sns:ap-southeast-2:123456789012:ops');
+    expect(result.takServer).toEqual({ hostOverride: 'tak.internal.example', tlsServerName: 'ops.demo.tak.nz' });
+  });
 });
 
 describe('parsers', () => {

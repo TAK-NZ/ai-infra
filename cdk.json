@@ -28,7 +28,8 @@
         "enableEcsExec": true
       },
       "bot": {
-        "imageTag": "latest"
+        "imageTag": "latest",
+        "imageRevision": 1
       },
       "bedrock": {
         "region": "ap-southeast-2",
@@ -62,7 +63,8 @@
         "enableEcsExec": false
       },
       "bot": {
-        "imageTag": "latest"
+        "imageTag": "latest",
+        "imageRevision": 1
       },
       "bedrock": {
         "region": "ap-southeast-2",

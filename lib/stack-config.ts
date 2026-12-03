@@ -19,6 +19,11 @@ export interface ContextEnvironmentConfig {
   bot?: {
     /** Image tag pulled when usePreBuiltImages is true */
     imageTag?: string;
+    /**
+     * Revision of the image the build workflows push (tag `bot-<version>-r<imageRevision>`).
+     * Bump it to publish a new image without changing the package version.
+     */
+    imageRevision?: number;
   };
   /**
    * Allow-list for IAM. The bot config in S3 is not visible at synth time, so the
@@ -28,6 +33,31 @@ export interface ContextEnvironmentConfig {
     region?: string;
     agentIds?: string[];
     knowledgeBaseIds?: string[];
+  };
+  /**
+   * Deploy-time Authentik account provisioning (custom resource and Lambda).
+   * Off when unset: no Lambda and no custom resource are created.
+   */
+  provisioner?: {
+    enabled?: boolean;
+    /** Secret holding the scoped Authentik API token. Defaults to the AuthInfra AuthentikAiInfraTokenArn export. */
+    authentikTokenSecretArn?: string;
+    /**
+     * Value of the custom resource's Revision property. The S3 config is not part of the template,
+     * so a new value is what makes CloudFormation run the provisioner again. Defaults to 'unset'.
+     */
+    revision?: string;
+  };
+  monitoring?: {
+    /** SNS topic the BotsNotReady alarm notifies. No action when unset. */
+    alarmTopicArn?: string;
+  };
+  /** Overrides for how the bot reaches TAK Server. Both unset means the TakInfra service name. */
+  takServer?: {
+    /** Host to connect to instead of the TakServiceName export */
+    hostOverride?: string;
+    /** Server name checked against the TAK Server certificate when it differs from the host */
+    tlsServerName?: string;
   };
   general: {
     removalPolicy: string;

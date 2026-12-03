@@ -28,6 +28,22 @@ export function applyContextOverrides(
       ...baseConfig.bot,
       imageTag: app.node.tryGetContext('botImageTag') ?? baseConfig.bot?.imageTag,
     },
+    provisioner: {
+      ...baseConfig.provisioner,
+      enabled: parseContextBoolean(app.node.tryGetContext('provisionerEnabled')) ?? baseConfig.provisioner?.enabled,
+      authentikTokenSecretArn:
+        app.node.tryGetContext('provisionerAuthentikTokenSecretArn') ?? baseConfig.provisioner?.authentikTokenSecretArn,
+      revision: stringOrUndefined(app.node.tryGetContext('provisionerRevision')) ?? baseConfig.provisioner?.revision,
+    },
+    monitoring: {
+      ...baseConfig.monitoring,
+      alarmTopicArn: app.node.tryGetContext('alarmTopicArn') ?? baseConfig.monitoring?.alarmTopicArn,
+    },
+    takServer: {
+      ...baseConfig.takServer,
+      hostOverride: app.node.tryGetContext('takServerHostOverride') ?? baseConfig.takServer?.hostOverride,
+      tlsServerName: app.node.tryGetContext('takServerTlsServerName') ?? baseConfig.takServer?.tlsServerName,
+    },
     bedrock: {
       ...baseConfig.bedrock,
       region: app.node.tryGetContext('bedrockRegion') ?? baseConfig.bedrock?.region,
@@ -67,4 +83,8 @@ export function parseContextList(value: any): string[] | undefined {
   const items = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : undefined;
   if (items === undefined) return undefined;
   return items.map((item) => String(item).trim()).filter((item) => item.length > 0);
+}
+
+function stringOrUndefined(value: any): string | undefined {
+  return value === undefined || value === null ? undefined : String(value);
 }

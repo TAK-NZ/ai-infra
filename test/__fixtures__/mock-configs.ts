@@ -15,7 +15,8 @@ export const mockDemoConfig: ContextEnvironmentConfig = {
     enableEcsExec: true
   },
   bot: {
-    imageTag: 'latest'
+    imageTag: 'latest',
+    imageRevision: 1
   },
   bedrock: {
     region: 'ap-southeast-2',
@@ -44,7 +45,8 @@ export const mockProdConfig: ContextEnvironmentConfig = {
     enableEcsExec: false
   },
   bot: {
-    imageTag: 'latest'
+    imageTag: 'latest',
+    imageRevision: 1
   },
   bedrock: {
     region: 'ap-southeast-2',

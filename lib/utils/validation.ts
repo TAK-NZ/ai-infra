@@ -15,6 +15,7 @@ const FARGATE_MEMORY_RANGES: Record<number, { min: number; max: number; step: nu
 };
 
 const BEDROCK_ID_PATTERN = /^[A-Z0-9]{10}$/;
+const HOSTNAME_PATTERN = /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$/;
 const REGION_PATTERN = /^[a-z]{2}(-[a-z]+)+-\d+$/;
 
 /**
@@ -82,6 +83,19 @@ export function validateBotConfig(config: ContextEnvironmentConfig): void {
       if (!BEDROCK_ID_PATTERN.test(id)) {
         throw new Error(`Invalid bedrock knowledge base id: ${id}. Must match ${BEDROCK_ID_PATTERN.source}`);
       }
+    }
+  }
+
+  const { provisioner, monitoring, takServer } = config;
+  if (provisioner?.authentikTokenSecretArn !== undefined && !/^arn:aws[a-z-]*:secretsmanager:/.test(provisioner.authentikTokenSecretArn)) {
+    throw new Error(`Invalid provisioner.authentikTokenSecretArn: ${provisioner.authentikTokenSecretArn}`);
+  }
+  if (monitoring?.alarmTopicArn !== undefined && !/^arn:aws[a-z-]*:sns:/.test(monitoring.alarmTopicArn)) {
+    throw new Error(`Invalid monitoring.alarmTopicArn: ${monitoring.alarmTopicArn}`);
+  }
+  for (const [name, value] of [['takServer.hostOverride', takServer?.hostOverride], ['takServer.tlsServerName', takServer?.tlsServerName]] as const) {
+    if (value !== undefined && !HOSTNAME_PATTERN.test(value)) {
+      throw new Error(`Invalid ${name}: ${value}`);
     }
   }
 }
