@@ -1,0 +1,147 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { ConfigError, parseConfig, loadConfigFromS3, type ConfigSource, type ResolvedConfig } from '../../src/config/load.js';
+
+const env = { secretPrefix: 'TAK-Demo-AiInfra/bots' };
+
+function botYaml(extra = '', overrides: Record<string, string> = {}): string {
+  const base: Record<string, string> = {
+    botName: '"Bot One"',
+    latitude: '-41.2',
+    longitude: '174.7',
+    groups: '["Group A"]',
+    groupName: 'Purple',
+    role: 'HQ',
+    cotType: 'a-f-G-I-G',
+    region: 'ap-southeast-2',
+    agentId: 'DVZVXNLGEU',
+    agentAliasId: 'TSTALIASID',
+    serviceAccount: 'svc-ai-one',
+    ...overrides,
+  };
+  const lines = Object.entries(base).filter(([, v]) => v !== '').map(([k, v]) => `    ${k}: ${v}`);
+  return `bots:\n  -\n${lines.join('\n')}\n${extra}`;
+}
+
+function violationsOf(yaml: string): string[] {
+  try {
+    parseConfig(yaml, env);
+  } catch (error) {
+    assert.ok(error instanceof ConfigError);
+    return error.violations;
+  }
+  assert.fail('expected a ConfigError');
+}
+
+describe('config schema', () => {
+  it('accepts a minimal bot and fills defaults', () => {
+    const config = parseConfig(botYaml(), env);
+    const bot = config.bots[0];
+    assert.equal(bot?.callsign, 'Bot One');
+    assert.equal(bot?.enabled, false);
+    assert.equal(bot?.passwordSecretName, 'TAK-Demo-AiInfra/bots/password/svc-ai-one');
+    assert.equal(bot?.certSecretName, 'TAK-Demo-AiInfra/bots/cert/svc-ai-one');
+    assert.deepEqual(bot?.allKnowledgeBaseIds, []);
+  });
+
+  it('leaves limits undefined when unset and keeps them when set', () => {
+    assert.equal(parseConfig(botYaml(), env).limits, undefined);
+    const limited: ResolvedConfig = parseConfig(`limits:\n  perSenderPerMinute: 5\n${botYaml()}`, env);
+    assert.equal(limited.limits?.maxAgentCallsPerDay, undefined);
+    assert.deepEqual(limited.limits, { perSenderPerMinute: 5 });
+  });
+
+  it('keeps enabled true when set', () => {
+    assert.equal(parseConfig(botYaml('', { enabled: 'true' }), env).bots[0]?.enabled, true);
+  });
+
+  it('rejects a typo\'d key and names its path', () => {
+    const violations = violationsOf(botYaml('', { agentIdd: 'DVZVXNLGEU' }));
+    assert.ok(violations.some((v) => v.startsWith('bots[0].agentIdd')), violations.join('\n'));
+  });
+
+  it('rejects an unknown top-level key', () => {
+    assert.ok(violationsOf(`bogus: 1\n${botYaml()}`).some((v) => v.startsWith('bogus')));
+  });
+
+  it('rejects empty groups', () => {
+    const violations = violationsOf(botYaml('', { groups: '[]' }));
+    assert.ok(violations.some((v) => v.startsWith('bots[0].groups')), violations.join('\n'));
+  });
+
+  it('rejects an empty bots list', () => {
+    assert.ok(violationsOf('bots: []\n').some((v) => v.startsWith('bots')));
+  });
+
+  it('rejects a duplicate callsign', () => {
+    const second = botYaml('', { botName: '"Bot Two"', callsign: '"Bot One"', serviceAccount: 'svc-ai-two' })
+      .replace('bots:\n', '');
+    const violations = violationsOf(botYaml() + second);
+    assert.ok(violations.some((v) => v.startsWith('bots[1].callsign') && v.includes('duplicates bots[0]')), violations.join('\n'));
+  });
+
+  it('rejects a duplicate serviceAccount', () => {
+    const second = botYaml('', { botName: '"Bot Two"' }).replace('bots:\n', '');
+    const violations = violationsOf(botYaml() + second);
+    assert.ok(violations.some((v) => v.startsWith('bots[1].serviceAccount')), violations.join('\n'));
+  });
+
+  it('rejects a service account that starts with etl-', () => {
+    const violations = violationsOf(botYaml('', { serviceAccount: 'etl-bot' }));
+    assert.ok(violations.some((v) => v.startsWith('bots[0].serviceAccount')), violations.join('\n'));
+  });
+
+  it('rejects secret names outside the prefix', () => {
+    const violations = violationsOf(
+      botYaml('', { passwordSecretName: 'other/password/x', certSecretName: 'TAK-Demo-AiInfra/bots/password/x' }),
+    );
+    assert.ok(violations.some((v) => v.startsWith('bots[0].passwordSecretName')));
+    assert.ok(violations.some((v) => v.startsWith('bots[0].certSecretName')));
+  });
+
+  it('accepts explicit secret names inside the prefix', () => {
+    const config = parseConfig(
+      botYaml('', {
+        passwordSecretName: 'TAK-Demo-AiInfra/bots/password/custom',
+        certSecretName: 'TAK-Demo-AiInfra/bots/cert/custom',
+      }),
+      env,
+    );
+    assert.equal(config.bots[0]?.passwordSecretName, 'TAK-Demo-AiInfra/bots/password/custom');
+  });
+
+  it('rejects both knowledgeBaseId and knowledgeBaseIds', () => {
+    const violations = violationsOf(
+      botYaml('', { knowledgeBaseId: 'AAAAAAAAAA', knowledgeBaseIds: '[BBBBBBBBBB]' }),
+    );
+    assert.ok(violations.some((v) => v.startsWith('bots[0]') && v.includes('at most one')));
+  });
+
+  it('rejects a bad agent id and out-of-range knowledgeBaseResults', () => {
+    const violations = violationsOf(botYaml('', { agentId: 'nope', knowledgeBaseResults: '101' }));
+    assert.ok(violations.some((v) => v.startsWith('bots[0].agentId')));
+    assert.ok(violations.some((v) => v.startsWith('bots[0].knowledgeBaseResults')));
+  });
+
+  it('lists every violation, not only the first', () => {
+    const violations = violationsOf(botYaml('', { groups: '[]', agentId: 'nope', serviceAccount: 'etl-x' }));
+    assert.ok(violations.length >= 3);
+  });
+
+  it('reports invalid YAML', () => {
+    assert.ok(violationsOf('bots: [unclosed').some((v) => v.includes('not valid YAML')));
+  });
+
+  it('loads through a ConfigSource', async () => {
+    const calls: string[] = [];
+    const source: ConfigSource = {
+      get: async (bucket, key) => {
+        calls.push(`${bucket}/${key}`);
+        return botYaml();
+      },
+    };
+    const config = await loadConfigFromS3(source, 'my-bucket', 'ai-infra/bots.yaml', env);
+    assert.equal(config.bots.length, 1);
+    assert.deepEqual(calls, ['my-bucket/ai-infra/bots.yaml']);
+  });
+});

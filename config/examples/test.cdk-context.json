@@ -1,0 +1,8 @@
+{
+  "stackName": "Demo",
+  "bedrock": {
+    "region": "us-west-2",
+    "agentIds": ["VD0WWTPDKM"],
+    "knowledgeBaseIds": ["LIW8M4VS28"]
+  }
+}

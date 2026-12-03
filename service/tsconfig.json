@@ -1,0 +1,21 @@
+{
+    "compilerOptions": {
+        "strict": true,
+        "strictNullChecks": true,
+        "esModuleInterop": true,
+        "skipLibCheck": true,
+        "module": "nodenext",
+        "target": "es2022",
+        "moduleResolution": "nodenext",
+        "verbatimModuleSyntax": true,
+        "sourceMap": true,
+        "types": ["node"],
+        "outDir": "dist",
+        "rootDir": "."
+    },
+    "exclude": [],
+    "include": [
+        "src/",
+        "test/"
+    ]
+}
