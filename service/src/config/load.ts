@@ -3,6 +3,8 @@ import { Value } from '@sinclair/typebox/value';
 import { parse as parseYaml } from 'yaml';
 import { AiInfraConfigSchema, type AiInfraConfig, type BotConfig, type LimitsConfig } from './schema.js';
 
+/** The group TAK Server puts a client in when it has none. Every anonymous client shares it. */
+const ANON_GROUP = '__ANON__';
 export interface ConfigEnv {
   /** Secrets Manager name prefix, e.g. `TAK-Demo-AiInfra/bots` */
   secretPrefix: string;
@@ -104,6 +106,9 @@ export function parseConfig(yamlText: string, env: ConfigEnv): ResolvedConfig {
     const at = `bots[${index}]`;
     if (bot.knowledgeBaseId !== undefined && bot.knowledgeBaseIds !== undefined) {
       violations.push(`${at}: set at most one of knowledgeBaseId and knowledgeBaseIds`);
+    }
+    if (bot.groups.includes(ANON_GROUP)) {
+      violations.push(`${at}.groups: "${ANON_GROUP}" is the shared anonymous group and cannot be a configured group`);
     }
     if (bot.passwordSecretName !== undefined && !bot.passwordSecretName.startsWith(passwordPrefix)) {
       violations.push(`${at}.passwordSecretName: must start with "${passwordPrefix}"`);

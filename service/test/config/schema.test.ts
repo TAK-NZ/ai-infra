@@ -69,6 +69,10 @@ describe('config schema', () => {
     assert.ok(violations.some((v) => v.startsWith('bots[0].groups')), violations.join('\n'));
   });
 
+  it('rejects the shared anonymous group as a configured group', () => {
+    const violations = violationsOf(botYaml('', { groups: '["Group A", "__ANON__"]' }));
+    assert.ok(violations.some((v) => v.startsWith('bots[0].groups') && v.includes('__ANON__')), violations.join('\n'));
+  });
   it('rejects an empty bots list', () => {
     assert.ok(violationsOf('bots: []\n').some((v) => v.startsWith('bots')));
   });
