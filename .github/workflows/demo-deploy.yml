@@ -1,0 +1,126 @@
+name: Demo Testing Pipeline
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+      - '.gitignore'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: demo-deploy
+  cancel-in-progress: false
+
+jobs:
+  # Run CDK unit tests and linting
+  test:
+    uses: ./.github/workflows/cdk-test.yml
+
+  # Build Docker images for demo environment
+  build-images:
+    uses: ./.github/workflows/demo-build.yml
+    secrets: inherit
+
+  # Validate production configuration without deploying
+  # Runs in parallel with build-images to save time
+  validate-prod:
+    runs-on: ubuntu-latest
+    environment: demo
+    needs: [test]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        
+      - name: Setup CDK Environment
+        uses: ./.github/actions/setup-cdk
+        with:
+          aws-role-arn: ${{ secrets.DEMO_AWS_ROLE_ARN }}
+          aws-region: ${{ secrets.DEMO_AWS_REGION }}
+          role-session-name: GitHubActions-Demo
+
+      - name: Validate CDK Synthesis (Prod Profile)
+        run: npm run cdk synth -- --context envType=prod --context stackName=${{ vars.DEMO_STACK_NAME }}
+
+      - name: Validate Change Set
+        run: |
+          # Check if override is requested
+          if [[ "${{ github.event.head_commit.message }}" == *"[force-deploy]"* ]]; then
+            echo "🚨 Force deploy detected - skipping change set validation"
+          else
+            ./scripts/github/validate-changeset.sh TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra
+          fi
+
+  # Deploy demo environment with production configuration for testing
+  # Uses the built image and runs automated tests
+  deploy-and-test:
+    runs-on: ubuntu-latest
+    # A healthy deploy takes a few minutes plus the testing period. Fail early on a stuck ECS deployment
+    # instead of running until the AWS session token expires.
+    timeout-minutes: 30
+    environment: demo
+    needs: [validate-prod, build-images]
+    outputs:
+      bot-tag: ${{ steps.images.outputs.bot-tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        
+      - name: Setup CDK Environment
+        uses: ./.github/actions/setup-cdk
+        with:
+          aws-role-arn: ${{ secrets.DEMO_AWS_ROLE_ARN }}
+          aws-region: ${{ secrets.DEMO_AWS_REGION }}
+          role-session-name: GitHubActions-Demo
+
+      - name: Extract Image Tag and Bedrock Allow-list
+        id: images
+        run: |
+          VERSION=$(jq -r '.version' service/package.json)
+          REVISION=$(jq -r '.context."dev-test".bot.imageRevision' cdk.json)
+          BOT_TAG="bot-${VERSION}-r${REVISION}"
+          echo "bot-tag=$BOT_TAG" >> $GITHUB_OUTPUT
+          # The prod profile has empty Bedrock allow-lists. Keep the dev-test lists, or the bot role
+          # would lose its agent and knowledge base permissions for the length of the window.
+          echo "bedrock-region=$(jq -r '.context."dev-test".bedrock.region' cdk.json)" >> $GITHUB_OUTPUT
+          echo "bedrock-agents=$(jq -r '.context."dev-test".bedrock.agentIds | join(",")' cdk.json)" >> $GITHUB_OUTPUT
+          echo "bedrock-kbs=$(jq -r '.context."dev-test".bedrock.knowledgeBaseIds | join(",")' cdk.json)" >> $GITHUB_OUTPUT
+      - name: Deploy Demo with Prod Profile
+        run: npm run cdk deploy -- --context envType=prod --context stackName=${{ vars.DEMO_STACK_NAME }} --context bedrockRegion=${{ steps.images.outputs.bedrock-region }} --context bedrockAgentIds=${{ steps.images.outputs.bedrock-agents }} --context bedrockKnowledgeBaseIds=${{ steps.images.outputs.bedrock-kbs }} --context usePreBuiltImages=true --context botImageTag=${{ steps.images.outputs.bot-tag }} --context provisionerRevision=${{ github.run_id }} --require-approval never
+      - name: Wait for Testing Period
+        run: sleep ${{ vars.DEMO_TEST_DURATION || '300' }}
+
+      - name: Run Automated Tests
+        run: |
+          echo "Placeholder for automated tests"
+          # TODO: Add health checks and integration tests
+          # The BotsNotReady alarm and the BotLogGroupName output of the AiInfra stack are the place to start
+
+  # Always revert demo environment back to dev-test configuration
+  # Ensures demo environment is left in a consistent state regardless of test results
+  revert-to-dev-test:
+    runs-on: ubuntu-latest
+    environment: demo
+    needs: [deploy-and-test]
+    if: always()
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        
+      - name: Setup CDK Environment
+        uses: ./.github/actions/setup-cdk
+        with:
+          aws-role-arn: ${{ secrets.DEMO_AWS_ROLE_ARN }}
+          aws-region: ${{ secrets.DEMO_AWS_REGION }}
+          role-session-name: GitHubActions-Demo
+
+      - name: Validate CDK Synthesis (Dev-Test Profile)
+        run: npm run cdk synth -- --context envType=dev-test --context stackName=${{ vars.DEMO_STACK_NAME }}
+
+      - name: Revert Demo to Dev-Test Profile
+        run: npm run cdk deploy -- --context envType=dev-test --context stackName=${{ vars.DEMO_STACK_NAME }} --context usePreBuiltImages=true --context botImageTag=${{ needs.deploy-and-test.outputs.bot-tag }} --context provisionerRevision=${{ github.run_id }} --require-approval never
