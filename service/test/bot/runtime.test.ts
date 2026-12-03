@@ -45,7 +45,7 @@ interface Harness {
 
 const running: Harness[] = [];
 
-async function start(options: { groups?: GroupEntry[]; bot?: Partial<ResolvedBot>; limits?: LimitsConfig; agent?: AgentScript; rejectEnrollments?: number } = {}): Promise<Harness> {
+async function start(options: { groups?: GroupEntry[]; bot?: Partial<ResolvedBot>; limits?: LimitsConfig; agent?: AgentScript; rejectEnrollments?: number; store?: CertStore } = {}): Promise<Harness> {
   const tak = await FakeTakServer.start({ groups: options.groups ?? TEAM_1 });
   tak.rejectEnrollments = options.rejectEnrollments ?? 0;
   const agent = new FakeAgent(options.agent);
@@ -54,7 +54,7 @@ async function start(options: { groups?: GroupEntry[]; bot?: Partial<ResolvedBot
     bot: makeBot(options.bot),
     limits: options.limits,
     tak: { host: 'localhost', cotPort: tak.cotPort, enrollPort: tak.enrollPort, apiPort: tak.apiPort, enrollmentCaPem: tak.ca.join('\n') },
-    store: new MemoryStore(),
+    store: options.store ?? new MemoryStore(),
     passwords: { get: async () => 'secret' },
     agent,
     log: silentLogger,
@@ -281,6 +281,28 @@ describe('startup check', () => {
   });
 });
 
+describe('certificate save', () => {
+  it('does not enroll again when saving the issued certificate fails', async () => {
+    class FlakyStore extends MemoryStore {
+      failures = 2;
+      attempts = 0;
+      async save(credentials: StoredCredentials): Promise<void> {
+        this.attempts++;
+        if (this.failures > 0) {
+          this.failures--;
+          throw new Error('access denied');
+        }
+        await super.save(credentials);
+      }
+    }
+    const store = new FlakyStore();
+    const h = await start({ store });
+    await ready(h);
+    assert.equal(store.attempts, 3);
+    assert.equal(h.tak.enrollments.length, 1);
+    assert.ok(store.value);
+  });
+});
 describe('presence', () => {
   it('announces the bot with its group, role and CoT type once ready', async () => {
     const h = await start();

@@ -80,6 +80,8 @@ export class BotSupervisor {
   private readonly now: () => Date;
   private readonly identity: BotIdentity;
   private credentials: StoredCredentials | undefined;
+  /** Issued by TAK Server but not saved yet. Reused by the next attempt so a failed save does not enroll again. */
+  private unsavedEnrollment: EnrollResult | undefined;
   private connection: TakConnection | undefined;
   private isReady = false;
   private stopped = false;
@@ -177,21 +179,28 @@ export class BotSupervisor {
     });
   }
 
-  private ensureCertificate() {
+  private async ensureCertificate() {
     const { tak, bot } = this.deps;
-    return ensureCertificate({
+    const result = await ensureCertificate({
       store: this.deps.store,
       passwords: this.deps.passwords,
       now: this.now,
-      enroll: (password) =>
-        (this.deps.enroll ?? enrollWithTak)({
+      enroll: async (password) => {
+        if (this.unsavedEnrollment) return this.unsavedEnrollment;
+        const issued = await (this.deps.enroll ?? enrollWithTak)({
           host: tak.host,
           port: tak.enrollPort,
           username: bot.serviceAccount,
           password,
           trustedCaPem: tak.enrollmentCaPem,
-        }),
+        });
+        this.unsavedEnrollment = issued;
+        return issued;
+      },
     });
+    // Saved, or a stored certificate was used without a failed attempt: nothing is waiting to be saved
+    if (!result.error) this.unsavedEnrollment = undefined;
+    return result;
   }
 
   /** Get a certificate, retrying with backoff, then connect */
