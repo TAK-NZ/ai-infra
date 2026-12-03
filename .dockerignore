@@ -31,6 +31,7 @@ jest.config.js
 # which only copies from docker-container/.
 lib
 bin
+lambda
 scripts
 cdk.json
 cdk.context.json
