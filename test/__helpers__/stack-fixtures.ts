@@ -7,6 +7,7 @@ import { join } from 'path';
 import { App } from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
 import { AiInfraStack } from '../../lib/ai-infra-stack';
+import { AiInfraBedrockStack } from '../../lib/ai-infra-bedrock-stack';
 import { ContextEnvironmentConfig } from '../../lib/stack-config';
 import { CDKTestHelper, CloudFormationResource, CloudFormationTemplate } from './cdk-test-utils';
 
@@ -39,6 +40,25 @@ export function synth(envConfig: ContextEnvironmentConfig, region: string): { ap
   const app = CDKTestHelper.createTestApp(featureFlags);
   const stack = new AiInfraStack(app, `TAK-${envConfig.stackName}-AiInfra`, {
     environment: 'dev-test',
+    envConfig,
+    env: { account: ACCOUNT, region },
+  });
+  return { app, stack, template: Template.fromStack(stack) };
+}
+
+/** cdk.json dev-test with the bedrockStack block of the profile (prod passes its own overrides) */
+export function bedrockConfig(overrides: Partial<ContextEnvironmentConfig> = {}): ContextEnvironmentConfig {
+  return { ...cdkJson.context['dev-test'], usePreBuiltImages: true, ...overrides };
+}
+
+export function synthBedrock(
+  envConfig: ContextEnvironmentConfig,
+  region: string,
+  environment: 'prod' | 'dev-test' = 'dev-test',
+): { app: App; stack: AiInfraBedrockStack; template: Template } {
+  const app = CDKTestHelper.createTestApp(featureFlags);
+  const stack = new AiInfraBedrockStack(app, `TAK-${envConfig.stackName}-AiInfraBedrock`, {
+    environment,
     envConfig,
     env: { account: ACCOUNT, region },
   });

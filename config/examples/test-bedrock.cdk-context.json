@@ -1,0 +1,12 @@
+{
+  "stackName": "Demo",
+  "bedrock": {
+    "region": "ap-southeast-2",
+    "agentIds": [],
+    "knowledgeBaseIds": []
+  },
+  "bedrockStack": {
+    "enabled": true,
+    "knowledgeBases": ["nema-cdem"]
+  }
+}

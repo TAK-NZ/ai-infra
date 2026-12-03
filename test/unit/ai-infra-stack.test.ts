@@ -15,12 +15,31 @@ import {
   testStyleTemplate,
 } from '../__helpers__/stack-fixtures';
 
+const sydneyBedrock = { region: 'ap-southeast-2', agentIds: ['AAAAAAAAAA'], knowledgeBaseIds: ['BBBBBBBBBB'] };
+
+// `region` is the stack region (ECR image, secret ARNs). `bedrockRegion` is bedrock.region (agent and knowledge base ARNs).
 const styles = [
-  { name: 'Demo-style (ap-southeast-2)', template: demoTemplate, region: 'ap-southeast-2', agents: ['DVZVXNLGEU', '1I0ZNUIYMJ'], kbs: ['2FJXYNTYOF', 'CQMFKJIFTY'] },
-  { name: 'Test-style (us-west-2)', template: testStyleTemplate, region: 'us-west-2', agents: ['VD0WWTPDKM'], kbs: ['LIW8M4VS28'] },
+  { name: 'Demo-style (ap-southeast-2)', template: demoTemplate, region: 'ap-southeast-2', bedrockRegion: 'ap-southeast-2', agents: ['DVZVXNLGEU', '1I0ZNUIYMJ'], kbs: ['2FJXYNTYOF', 'CQMFKJIFTY'] },
+  { name: 'Test-style (us-west-2)', template: testStyleTemplate, region: 'us-west-2', bedrockRegion: 'us-west-2', agents: ['VD0WWTPDKM'], kbs: ['LIW8M4VS28'] },
+  {
+    name: 'Test-Sydney (stack us-west-2, Bedrock ap-southeast-2)',
+    template: () => synth(testStyleConfig({ bedrock: sydneyBedrock }), 'us-west-2').template,
+    region: 'us-west-2',
+    bedrockRegion: 'ap-southeast-2',
+    agents: ['AAAAAAAAAA'],
+    kbs: ['BBBBBBBBBB'],
+  },
+  {
+    name: 'Prod-Auckland (stack ap-southeast-6, Bedrock ap-southeast-2)',
+    template: () => synth(testStyleConfig({ bedrock: sydneyBedrock }), 'ap-southeast-6').template,
+    region: 'ap-southeast-6',
+    bedrockRegion: 'ap-southeast-2',
+    agents: ['AAAAAAAAAA'],
+    kbs: ['BBBBBBBBBB'],
+  },
 ];
 
-describe.each(styles)('bot service stack, $name', ({ template: build, region, agents, kbs }) => {
+describe.each(styles)('bot service stack, $name', ({ template: build, region, bedrockRegion, agents, kbs }) => {
   const template = build();
   const taskStatements = roleStatements(template, 'BotServiceBotTaskRole');
   const find = (sid: string): PolicyStatement => {
@@ -112,12 +131,12 @@ describe.each(styles)('bot service stack, $name', ({ template: build, region, ag
     const invoke = find('InvokeConfiguredAgents');
     expect(invoke.Action).toBe('bedrock:InvokeAgent');
     expect((asList(invoke.Resource) as string[]).sort()).toEqual(
-      agents.map((id) => `arn:aws:bedrock:${region}:${ACCOUNT}:agent-alias/${id}/*`).sort(),
+      agents.map((id) => `arn:aws:bedrock:${bedrockRegion}:${ACCOUNT}:agent-alias/${id}/*`).sort(),
     );
     const retrieve = find('RetrieveConfiguredKnowledgeBases');
     expect(retrieve.Action).toBe('bedrock:Retrieve');
     expect((asList(retrieve.Resource) as string[]).sort()).toEqual(
-      kbs.map((id) => `arn:aws:bedrock:${region}:${ACCOUNT}:knowledge-base/${id}`).sort(),
+      kbs.map((id) => `arn:aws:bedrock:${bedrockRegion}:${ACCOUNT}:knowledge-base/${id}`).sort(),
     );
   });
 
