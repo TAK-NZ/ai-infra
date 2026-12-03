@@ -1,0 +1,26 @@
+export interface ChatEventOptions {
+  remarks?: string;
+  sourceId?: string;
+  uid0?: string | null;
+  dest?: string;
+  eventUid?: string;
+  lat?: string;
+  lon?: string;
+  senderCallsign?: string;
+  type?: string;
+}
+
+export function chatEvent(options: ChatEventOptions = {}): string {
+  const uid0 = options.uid0 === null ? '' : ` uid0="${options.uid0 ?? 'ANDROID-1234'}"`;
+  const dest = options.dest ?? 'RELAY-2';
+  const source = options.sourceId ? ` sourceID="${options.sourceId}"` : '';
+  const eventUid = options.eventUid ?? `GeoChat.ANDROID-1234.${dest}.abc`;
+  return (
+    `<event version="2.0" uid="${eventUid}" type="${options.type ?? 'b-t-f'}" how="h-g-i-g-o" time="2025-01-01T00:00:00Z" start="2025-01-01T00:00:00Z" stale="2025-01-02T00:00:00Z">` +
+    `<point lat="${options.lat ?? '0.0'}" lon="${options.lon ?? '0.0'}" hae="0" ce="0" le="0"/>` +
+    `<detail><__chat parent="RootContactGroup" messageId="msg-1" senderCallsign="${options.senderCallsign ?? 'Alice'}" chatroom="${dest}" id="${dest}"><chatgrp id="${dest}" uid1="${dest}"${uid0}/></__chat>` +
+    `<link uid="ANDROID-1234" type="a-f-G-U-C" relation="p-p"/>` +
+    `<remarks${source} time="2025-01-01T00:00:00Z" to="${dest}">${options.remarks ?? 'hello'}</remarks>` +
+    `<marti><dest callsign="${dest}"/></marti></detail></event>`
+  );
+}
