@@ -42,6 +42,8 @@ export interface ContextEnvironmentConfig {
     enabled?: boolean;
     /** Secret holding the scoped Authentik API token. Defaults to the AuthInfra AuthentikAiInfraTokenArn export. */
     authentikTokenSecretArn?: string;
+    /** Prefix of the Authentik group names. TAK Server strips it. Defaults to 'tak_'. */
+    groupPrefix?: string;
     /**
      * Value of the custom resource's Revision property. The S3 config is not part of the template,
      * so a new value is what makes CloudFormation run the provisioner again. Defaults to 'unset'.

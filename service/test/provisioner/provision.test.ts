@@ -38,8 +38,8 @@ describe('provision', () => {
     provision(config, { authentik: api, secrets, kmsKeyId: 'arn:aws:kms:ap-southeast-2:123456789012:key/abc' });
 
   it('first run creates the account, the password secret and the memberships', async () => {
-    authentik.addGroup('Team 1');
-    authentik.addGroup('Team 2');
+    authentik.addGroup('tak_Team 1');
+    authentik.addGroup('tak_Team 2');
     const [summary] = await run(configOf(makeBot({ groups: ['Team 1', 'Team 2'] })));
 
     assert.deepEqual(summary, {
@@ -66,7 +66,7 @@ describe('provision', () => {
   });
 
   it('second run changes nothing: no create, no set_password, no add_user', async () => {
-    authentik.addGroup('Team 1');
+    authentik.addGroup('tak_Team 1');
     await run(configOf(makeBot()));
     const passwordBefore = secrets.secrets.get(PASSWORD_SECRET)?.value;
     authentik.requests.length = 0;
@@ -84,7 +84,7 @@ describe('provision', () => {
   });
 
   it('resumes after a crash that left the secret behind without regenerating the password', async () => {
-    authentik.addGroup('Team 1');
+    authentik.addGroup('tak_Team 1');
     const failOnce: AuthentikClient = {
       findUser: (u) => client.findUser(u),
       createServiceAccount: (u, n, a) => client.createServiceAccount(u, n, a),
@@ -144,7 +144,7 @@ describe('provision', () => {
   });
 
   it('refuses an existing account without managed_by and leaves its groups alone', async () => {
-    const group = authentik.addGroup('Team 1');
+    const group = authentik.addGroup('tak_Team 1');
     const other = authentik.addGroup('Other');
     authentik.addUser('svc-test', { owner: 'someone' }, [other.pk]);
 
@@ -161,7 +161,7 @@ describe('provision', () => {
   });
 
   it('keeps going after one bot fails and still reports every bot', async () => {
-    authentik.addGroup('Team 1');
+    authentik.addGroup('tak_Team 1');
     authentik.addUser('svc-taken', {});
     const good = makeBot({ botName: 'GOOD', serviceAccount: 'svc-good', passwordSecretName: 'TAK-Demo-AiInfra/bots/password/svc-good' });
     const bad = makeBot({ botName: 'BAD', serviceAccount: 'svc-taken', passwordSecretName: 'TAK-Demo-AiInfra/bots/password/svc-taken' });
@@ -178,8 +178,8 @@ describe('provision', () => {
   });
 
   it('adds only: existing members stay and the log has no remove_user, DELETE or PATCH', async () => {
-    const team1 = authentik.addGroup('Team 1');
-    const team2 = authentik.addGroup('Team 2');
+    const team1 = authentik.addGroup('tak_Team 1');
+    const team2 = authentik.addGroup('tak_Team 2');
     const extra = authentik.addGroup('Not In Config');
     const user = authentik.addUser('svc-test', { managed_by: 'ai-infra' }, [team1.pk, extra.pk]);
     await secrets.create(PASSWORD_SECRET, 'pw', { passwordApplied: 'true' }, undefined);
@@ -197,16 +197,33 @@ describe('provision', () => {
   });
 
   it('reports a missing group and does not fail the run', async () => {
-    authentik.addGroup('Team 1');
+    authentik.addGroup('tak_Team 1');
     const [summary] = await run(configOf(makeBot({ groups: ['Team 1', 'No Such Group'] })));
     assert.deepEqual(summary?.missingGroups, ['No Such Group']);
     assert.deepEqual(summary?.added, ['Team 1']);
     assert.equal(summary?.error, undefined);
   });
 
+  it('looks up the prefixed Authentik name and reports the configured name', async () => {
+    authentik.addGroup('Team 1');
+    const prefixed = authentik.addGroup('tak_Team 1');
+    const [summary] = await run(configOf(makeBot({ groups: ['Team 1'] })));
+    assert.deepEqual(summary?.added, ['Team 1']);
+    assert.deepEqual(authentik.users[0]?.groups, [prefixed.pk]);
+    assert.deepEqual(authentik.calls('GET', /\/core\/groups\/$/).map((r) => decodeURIComponent(r.query)), ['?name=tak_Team 1']);
+  });
+  it('uses the group prefix it is given, and none when it is empty', async () => {
+    const custom = authentik.addGroup('x_Team 1');
+    const plain = authentik.addGroup('Team 2');
+    const config = configOf(makeBot({ groups: ['Team 1'] }));
+    await provision(config, { authentik: client, secrets, groupPrefix: 'x_' });
+    assert.deepEqual(authentik.users[0]?.groups, [custom.pk]);
+    await provision(configOf(makeBot({ groups: ['Team 2'] })), { authentik: client, secrets, groupPrefix: '' });
+    assert.deepEqual([...(authentik.users[0]?.groups ?? [])].sort(), [custom.pk, plain.pk].sort());
+  });
   it('matches users and groups exactly even when the server returns partial matches', async () => {
-    const team = authentik.addGroup('Team 1');
-    authentik.addGroup('Team 10');
+    const team = authentik.addGroup('tak_Team 1');
+    authentik.addGroup('tak_Team 10');
     authentik.addUser('svc-test-2', { managed_by: 'ai-infra' });
 
     const [summary] = await run(configOf(makeBot({ groups: ['Team 1'] })));

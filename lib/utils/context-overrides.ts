@@ -33,6 +33,7 @@ export function applyContextOverrides(
       enabled: parseContextBoolean(app.node.tryGetContext('provisionerEnabled')) ?? baseConfig.provisioner?.enabled,
       authentikTokenSecretArn:
         app.node.tryGetContext('provisionerAuthentikTokenSecretArn') ?? baseConfig.provisioner?.authentikTokenSecretArn,
+      groupPrefix: stringOrUndefined(app.node.tryGetContext('provisionerGroupPrefix')) ?? baseConfig.provisioner?.groupPrefix,
       revision: stringOrUndefined(app.node.tryGetContext('provisionerRevision')) ?? baseConfig.provisioner?.revision,
     },
     monitoring: {

@@ -124,6 +124,7 @@ export class AiInfraStack extends cdk.Stack {
         // provisioner.authentikTokenSecretArn until it is
         authentikTokenSecretArn: envConfig.provisioner.authentikTokenSecretArn
           ?? Fn.importValue(createAuthImportValue(stackNameComponent, AUTH_EXPORT_NAMES.AUTHENTIK_AI_INFRA_TOKEN)),
+        groupPrefix: envConfig.provisioner.groupPrefix ?? 'tak_',
         revision: envConfig.provisioner.revision ?? 'unset',
       });
     }

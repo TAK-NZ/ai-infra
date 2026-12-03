@@ -29,6 +29,7 @@ describe.each([
       Environment: {
         Variables: Match.objectLike({
           CONFIG_KEY: 'ai-infra/bots.yaml',
+          AUTHENTIK_GROUP_PREFIX: 'tak_',
           SECRET_PREFIX: 'TAK-Demo-AiInfra/bots',
           AUTHENTIK_URL: { 'Fn::ImportValue': 'TAK-Demo-AuthInfra-AuthentikUrl' },
           AUTHENTIK_TOKEN_SECRET_ARN: { 'Fn::ImportValue': 'TAK-Demo-AuthInfra-AuthentikAiInfraTokenArn' },

@@ -21,6 +21,7 @@ Select a profile with `--context envType=dev-test` or `--context envType=prod`.
 | `bedrock.knowledgeBaseIds` | Demo ids / empty | Knowledge bases the role may retrieve from |
 | `provisioner.enabled` | unset (off) | Creates the provisioner Lambda and custom resource |
 | `provisioner.authentikTokenSecretArn` | unset | Secret with the Authentik token. Unset means the AuthInfra export `AuthentikAiInfraTokenArn` |
+| `provisioner.groupPrefix` | `tak_` | Prefix of the Authentik group names. TAK Server strips it. Applies to the provisioner only |
 | `provisioner.revision` | `unset` | Revision property of the custom resource. A new value re-runs the provisioner |
 | `monitoring.alarmTopicArn` | unset (no action) | SNS topic notified by the alarm |
 | `takServer.hostOverride` | unset | Host to connect to instead of the TakInfra `TakServiceName` export |
@@ -41,6 +42,7 @@ Select a profile with `--context envType=dev-test` or `--context envType=prod`.
 | `bedrockAgentIds`, `bedrockKnowledgeBaseIds` | The lists. Comma-separated string or JSON array |
 | `provisionerEnabled` | `provisioner.enabled` |
 | `provisionerAuthentikTokenSecretArn` | `provisioner.authentikTokenSecretArn` |
+| `provisionerGroupPrefix` | `provisioner.groupPrefix` |
 | `provisionerRevision` | `provisioner.revision`. The deploy workflows pass the GitHub run id |
 | `alarmTopicArn` | `monitoring.alarmTopicArn` |
 | `takServerHostOverride`, `takServerTlsServerName` | `takServer.*` |

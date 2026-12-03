@@ -8,8 +8,15 @@ export const MANAGED_BY_VALUE = 'ai-infra';
 export const BOT_ATTRIBUTE = 'ai_infra_bot';
 export const PASSWORD_APPLIED_TAG = 'passwordApplied';
 
+/**
+ * Authentik group names carry this prefix. TAK Server strips it, so a TAK group `Teams - X` is the
+ * Authentik group `tak_Teams - X`. The plain name gives read and write; `_READ` and `_WRITE` suffixes are not used.
+ */
+export const DEFAULT_GROUP_PREFIX = 'tak_';
 export interface ProvisionDeps {
   authentik: AuthentikClient;
+  /** Prefix of the Authentik group names. Defaults to DEFAULT_GROUP_PREFIX; an empty string means none. */
+  groupPrefix?: string;
   secrets: SecretStore;
   /** KMS key id or ARN for new password secrets */
   kmsKeyId?: string;
@@ -78,14 +85,18 @@ async function ensurePassword(bot: ResolvedBot, user: AuthentikUser, deps: Provi
   summary.passwordSet = true;
 }
 
-/** Add the account to each configured group it is not in yet. Never removes anything. */
+/**
+ * Add the account to each configured group it is not in yet. Never removes anything.
+ * The configured name is the TAK group name; Authentik is asked for the prefixed name.
+ */
 async function ensureGroups(bot: ResolvedBot, user: AuthentikUser, deps: ProvisionDeps, summary: BotSummary): Promise<void> {
   const held = new Set(user.groups);
+  const prefix = deps.groupPrefix ?? DEFAULT_GROUP_PREFIX;
   for (const name of bot.groups) {
-    const group = await deps.authentik.findGroup(name);
+    const group = await deps.authentik.findGroup(`${prefix}${name}`);
     if (group === undefined) {
       summary.missingGroups.push(name);
-      deps.log?.('Group does not exist in Authentik', { bot: bot.botName, group: name });
+      deps.log?.('Group does not exist in Authentik', { bot: bot.botName, group: name, authentikGroup: `${prefix}${name}` });
       continue;
     }
     if (held.has(group.pk)) {

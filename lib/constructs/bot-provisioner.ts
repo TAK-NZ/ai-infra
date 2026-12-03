@@ -20,6 +20,8 @@ export interface BotProvisionerProps {
   authentikUrl: string;
   /** Secret that holds the scoped Authentik API token */
   authentikTokenSecretArn: string;
+  /** Prefix of the Authentik group names (TAK Server strips it from the group name) */
+  groupPrefix: string;
   /** Changing this value makes CloudFormation run the provisioner again */
   revision: string;
 }
@@ -63,6 +65,7 @@ export class BotProvisioner extends Construct {
         SECRET_PREFIX: props.secretPrefix,
         AUTHENTIK_URL: props.authentikUrl,
         AUTHENTIK_TOKEN_SECRET_ARN: props.authentikTokenSecretArn,
+        AUTHENTIK_GROUP_PREFIX: props.groupPrefix,
         KMS_KEY_ARN: props.kmsKey.keyArn,
       },
     });

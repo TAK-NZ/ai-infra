@@ -27,7 +27,7 @@ The config file lives in S3, outside the template, so changing it does not chang
 | Find account | `GET /api/v3/core/users/?username=<name>` |
 | Create account | `POST /api/v3/core/users/` with `type: service_account` |
 | Set password | `POST /api/v3/core/users/{pk}/set_password/` |
-| Find group | `GET /api/v3/core/groups/?name=<name>` |
+| Find group | `GET /api/v3/core/groups/?name=<prefix><name>` |
 | Add to group | `POST /api/v3/core/groups/{pk}/add_user/` with `{pk}` |
 
 Users and groups are matched exactly on username and name. Requests retry on 429 and 5xx. Error messages carry the method, path and status, not bodies. The provisioner never deletes users or groups, never removes group members and never changes users.
@@ -40,8 +40,10 @@ Users and groups are matched exactly on username and name. Requests retry on 429
 | Takeover guard | New accounts get the attribute `managed_by = ai-infra`. An existing account without it fails that bot and is not touched |
 | Password, once | The secret is created first with tag `passwordApplied=false`, the password is set in Authentik, then the tag becomes `true`. A crash between the steps resumes with the same password. A secret already marked applied is not read, rotated or overwritten. A newly created account always gets the stored password |
 | Password format | 48 characters from `A-Za-z0-9-_`. The secret value is the plain string |
+| Group names | The `groups` of a bot are TAK Server group names. TAK Server strips the Authentik prefix `cn=tak_` (`Groupprefix cn=tak_`), so the provisioner asks Authentik for `tak_<name>`. The prefix is `provisioner.groupPrefix` (context `provisionerGroupPrefix`, default `tak_`; an empty string means none) and applies only to the provisioner. The bot's own startup check compares the unprefixed names |
+| Direction | The bot joins the plain `tak_<name>` group, which gives read and write, because it must receive chat and reply. The `_READ` and `_WRITE` groups are not used. Confirm this with the TAKTeamManager owners |
 | Membership | Additive. The account is added to each configured group it is not in |
-| Missing group | A warning in the result. The deploy continues and the bot stays not ready |
+| Missing group | A warning in the result, with the configured name (the log line also carries the Authentik name). The deploy continues and the bot stays not ready |
 | Failures | Every bot is attempted, then the run fails with all summaries. Summaries carry no secrets |
 | Disabled bots | Skipped |
 

@@ -34,7 +34,7 @@ describe('provisioner handler', () => {
   beforeEach(async () => {
     authentik = new FakeAuthentik();
     await authentik.start();
-    authentik.addGroup('Team 1');
+    authentik.addGroup('tak_Team 1');
     secrets = new MemorySecretStore();
     reads = [];
     tokenReads = [];
@@ -84,6 +84,13 @@ describe('provisioner handler', () => {
     assert.equal(result.Data?.summary.includes(authentik.token), false);
   });
 
+  it('uses the group prefix from the environment', async () => {
+    authentik.addGroup('other_Team 1');
+    const result = await onEvent({ RequestType: 'Create' }, { ...deps, env: { ...deps.env, AUTHENTIK_GROUP_PREFIX: 'other_' } });
+    const summary = JSON.parse(result.Data?.summary ?? '[]') as Array<{ added: string[]; missingGroups: string[] }>;
+    assert.deepEqual(summary[0]?.added, ['Team 1']);
+    assert.deepEqual(summary[0]?.missingGroups, []);
+  });
   it('Update run after Create makes no create, set_password or add_user call', async () => {
     await onEvent({ RequestType: 'Create' }, deps);
     authentik.requests.length = 0;

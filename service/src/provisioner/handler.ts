@@ -1,7 +1,7 @@
 import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { ConfigError, S3ConfigSource, loadConfigFromS3, type ConfigSource } from '../config/load.js';
 import { FetchAuthentikClient, type AuthentikClient } from './authentik-client.js';
-import { ProvisionError, provision } from './provision.js';
+import { DEFAULT_GROUP_PREFIX, ProvisionError, provision } from './provision.js';
 import { SecretsManagerSecretStore, type SecretStore } from './secret-store.js';
 
 export const PHYSICAL_RESOURCE_ID = 'ai-infra-bot-provisioner';
@@ -68,6 +68,7 @@ export async function onEvent(event: ProvisionerEvent, deps: HandlerDeps = defau
     'AUTHENTIK_TOKEN_SECRET_ARN',
   ]);
   const kmsKeyId = deps.env.KMS_KEY_ARN || undefined;
+  const groupPrefix = deps.env.AUTHENTIK_GROUP_PREFIX ?? DEFAULT_GROUP_PREFIX;
 
   let config;
   try {
@@ -81,7 +82,7 @@ export async function onEvent(event: ProvisionerEvent, deps: HandlerDeps = defau
   const authentik = deps.createAuthentik(env.AUTHENTIK_URL, token);
 
   try {
-    const summaries = await provision(config, { authentik, secrets: deps.secrets, kmsKeyId, log: deps.log });
+    const summaries = await provision(config, { authentik, secrets: deps.secrets, kmsKeyId, groupPrefix, log: deps.log });
     deps.log('Provisioning finished', { summaries });
     return { PhysicalResourceId: PHYSICAL_RESOURCE_ID, Data: { summary: JSON.stringify(summaries) } };
   } catch (error) {
