@@ -1,0 +1,54 @@
+# Provisioning bot accounts
+
+Each bot signs in to TAK Server as an Authentik service account. The provisioner creates these accounts at deploy time. It is optional (`provisioner.enabled`, off when unset). It has not been run against a live Authentik; it is tested against a fake Authentik API.
+
+## Shape: option B, custom resource
+
+A Lambda-backed CDK custom resource (`cr.Provider` with a `NodejsFunction`, Node 22). CloudFormation invokes it when the stack is created or updated.
+
+| Event | Behaviour |
+|---|---|
+| Create, Update | Read `bots.yaml` from S3, provision every enabled bot |
+| Delete | Returns success and does nothing. Never deletes accounts, secrets or memberships |
+
+The config file lives in S3, outside the template, so changing it does not change the template. The resource takes a `Revision` property (context `provisionerRevision`, the GitHub run id in the deploy workflows, default `unset`) so every deploy runs the provisioner again.
+
+### Why a custom resource and not a separate Lambda
+
+| Option | Assessment |
+|---|---|
+| Custom resource (chosen) | Runs at deploy time, which is the requirement. No scheduler. A failure fails the deploy, so a bot that cannot be provisioned is visible. Same shape as `webtak-oidc-setup.ts` in tak-infra and `media-cluster-drain.ts` in media-infra |
+| Separate Lambda | Needs a trigger (schedule or event), and a failure does not surface in the deploy |
+
+## Authentik calls
+
+| Purpose | Call |
+|---|---|
+| Find account | `GET /api/v3/core/users/?username=<name>` |
+| Create account | `POST /api/v3/core/users/` with `type: service_account` |
+| Set password | `POST /api/v3/core/users/{pk}/set_password/` |
+| Find group | `GET /api/v3/core/groups/?name=<name>` |
+| Add to group | `POST /api/v3/core/groups/{pk}/add_user/` with `{pk}` |
+
+Users and groups are matched exactly on username and name. Requests retry on 429 and 5xx. Error messages carry the method, path and status, not bodies. The provisioner never deletes users or groups, never removes group members and never changes users.
+
+## Behaviour
+
+| Topic | Behaviour |
+|---|---|
+| Idempotency | A second run with the same state changes nothing |
+| Takeover guard | New accounts get the attribute `managed_by = ai-infra`. An existing account without it fails that bot and is not touched |
+| Password, once | The secret is created first with tag `passwordApplied=false`, the password is set in Authentik, then the tag becomes `true`. A crash between the steps resumes with the same password. A secret already marked applied is not read, rotated or overwritten. A newly created account always gets the stored password |
+| Password format | 48 characters from `A-Za-z0-9-_`. The secret value is the plain string |
+| Membership | Additive. The account is added to each configured group it is not in |
+| Missing group | A warning in the result. The deploy continues and the bot stays not ready |
+| Failures | Every bot is attempted, then the run fails with all summaries. Summaries carry no secrets |
+| Disabled bots | Skipped |
+
+## TAKTeamManager
+
+TAKTeamManager replaces the membership of `Response - <region>` and `Coordination - <region>` on every reconcile. Members it does not pin are removed, so the additive membership set here does not persist for those groups until the bot accounts are pinned. See [TAKTEAMMANAGER-REQUIREMENTS.md](follow-ups/TAKTEAMMANAGER-REQUIREMENTS.md). Until then the bot's startup check keeps failing and `BotsNotReady` alarms.
+
+## Requirements on AuthInfra
+
+A scoped token and its export are required: [AUTH-INFRA-REQUIREMENTS.md](follow-ups/AUTH-INFRA-REQUIREMENTS.md). The provisioner Lambda role reads the token secret and uses the BaseInfra key only. If the token secret is encrypted with another key, the role needs access to that key; this is not verified.

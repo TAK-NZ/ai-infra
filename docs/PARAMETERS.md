@@ -1,0 +1,60 @@
+# Parameters
+
+Settings come from the `cdk.json` context profile (`dev-test` for Demo and Test, `prod`) and can be overridden on the command line with `--context key=value`. Optional settings are off when unset.
+
+Select a profile with `--context envType=dev-test` or `--context envType=prod`.
+
+## Profile keys in `cdk.json`
+
+| Key | Default (`dev-test` / `prod`) | Effect |
+|---|---|---|
+| `stackName` | `Demo` / `Prod` | Environment part of the stack id `TAK-<stackName>-AiInfra` and of the import names |
+| `usePreBuiltImages` | `false` / `true` | `true` pulls the image from the BaseInfra ECR repository. `false` builds `docker/ai-infra/Dockerfile` at deploy |
+| `ecs.taskCpu`, `ecs.taskMemory` | 256, 512 | Fargate task size |
+| `ecs.desiredCount` | 1 | 1 runs the bots, 0 stops them. The alarm treats missing data as breaching only when this is 1 |
+| `ecs.enableDetailedLogging` | `true` / `false` | Log level `debug` when true, `info` otherwise |
+| `ecs.enableEcsExec` | `true` / `false` | ECS Exec on the task |
+| `bot.imageTag` | `latest` | Tag pulled when `usePreBuiltImages` is true |
+| `bot.imageRevision` | 1 | Part of the image tag `bot-<version>-r<imageRevision>` the build workflows push. Raise it to publish a new image without a package version change |
+| `bedrock.region` | `ap-southeast-2` | Region in the IAM ARNs. Must match the `region` of each bot in the config |
+| `bedrock.agentIds` | Demo ids / empty | Agents the task role may invoke. Empty means no Bedrock permission and a synth warning |
+| `bedrock.knowledgeBaseIds` | Demo ids / empty | Knowledge bases the role may retrieve from |
+| `provisioner.enabled` | unset (off) | Creates the provisioner Lambda and custom resource |
+| `provisioner.authentikTokenSecretArn` | unset | Secret with the Authentik token. Unset means the AuthInfra export `AuthentikAiInfraTokenArn` |
+| `provisioner.revision` | `unset` | Revision property of the custom resource. A new value re-runs the provisioner |
+| `monitoring.alarmTopicArn` | unset (no action) | SNS topic notified by the alarm |
+| `takServer.hostOverride` | unset | Host to connect to instead of the TakInfra `TakServiceName` export |
+| `takServer.tlsServerName` | unset | Name checked against the server certificate when it differs from the host |
+| `general.removalPolicy` | `destroy` / `retain` | Removal policy for log groups |
+| `general.enableDetailedLogging`, `general.enableContainerInsights` | `true`, `false` / `false`, `false` | Logging detail and Container Insights |
+| `ecr.imageRetentionCount`, `ecr.scanOnPush` | 5, true / 10, true | ECR settings kept for parity with the sibling repositories |
+
+## Context overrides
+
+| Context key | Overrides |
+|---|---|
+| `stackName` | `stackName` |
+| `usePreBuiltImages` | `usePreBuiltImages` |
+| `desiredCount` | `ecs.desiredCount` |
+| `botImageTag` | `bot.imageTag` |
+| `bedrockRegion` | `bedrock.region` |
+| `bedrockAgentIds`, `bedrockKnowledgeBaseIds` | The lists. Comma-separated string or JSON array |
+| `provisionerEnabled` | `provisioner.enabled` |
+| `provisionerAuthentikTokenSecretArn` | `provisioner.authentikTokenSecretArn` |
+| `provisionerRevision` | `provisioner.revision`. The deploy workflows pass the GitHub run id |
+| `alarmTopicArn` | `monitoring.alarmTopicArn` |
+| `takServerHostOverride`, `takServerTlsServerName` | `takServer.*` |
+
+Invalid values (ARNs, host names, counts) fail validation at synth.
+
+## Container environment
+
+Set by the stack. Required: `CONFIG_BUCKET`, `CONFIG_KEY`, `SECRET_PREFIX`, `TAK_HOST`, `ENVIRONMENT_NAME`. Optional: `TAK_COT_PORT` (8089), `TAK_ENROLL_PORT` (8446), `TAK_API_PORT` (8443), `TAK_TLS_SERVER_NAME`, `KMS_KEY_ARN`, `LOG_LEVEL` (`info`), `HEARTBEAT_FILE` (`/tmp/ai-infra-heartbeat`).
+
+## Imports
+
+| From | Export |
+|---|---|
+| BaseInfra | `VpcId`, `VpcCidrIpv4`, `SubnetPrivateA`, `SubnetPrivateB`, `EcsClusterArn`, `EcsClusterName`, `EcrArtifactsRepoArn`, `KmsKeyArn`, `S3EnvConfigArn` |
+| TakInfra | `TakServiceName` |
+| AuthInfra (provisioner only) | `AuthentikUrl`, `AuthentikAiInfraTokenArn`. AuthInfra does not export these yet ([follow-up](follow-ups/AUTH-INFRA-REQUIREMENTS.md)) |

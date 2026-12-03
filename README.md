@@ -2,14 +2,18 @@
 
 <p align='center'>AI features for TAK.NZ: chat bot, agents, knowledge bases and tools</p>
 
-> **Status: design phase.** No code yet. The TAK-GPT bots (RELAY, SENTINEL) still
-> run as a plugin inside TAK Server, deployed from
-> [tak-infra](https://github.com/TAK-NZ/tak-infra). This repository will replace
-> that plugin with a standalone bot service and take over the Bedrock resources.
+> **Status: bot service implemented, not yet tested against a live TAK Server or
+> Authentik.** This repository contains the standalone bot service, its S3
+> configuration, the Authentik account provisioner and the stack (migration
+> steps 1 and 3 of the [design](docs/DESIGN.md)). The TAK-GPT bots (RELAY,
+> SENTINEL) still run as a plugin inside TAK Server, deployed from
+> [tak-infra](https://github.com/TAK-NZ/tak-infra), until cutover. The agent
+> (AgentCore) and the Bedrock resources are not part of this repository yet.
+> See [open points](docs/OPEN-POINTS.md).
 
 ## Overview
 
-This repository will deploy the AI layer of a TAK.NZ stack:
+This repository deploys (and will deploy) the AI layer of a TAK.NZ stack:
 
 - the TAK-GPT chat bot, a separate service that connects to TAK Server as a normal
   client with its own certificate
@@ -23,6 +27,17 @@ It is targeted at the deployment of [TAK.NZ](https://tak.nz) via a CI/CD pipelin
 
 - [Design](docs/DESIGN.md): why the bot leaves TAK Server, architecture, the
   verified enrollment flow, open items and migration order
+- [Architecture](docs/ARCHITECTURE.md): stack, data flow, Regions, IAM, secrets, metrics
+- [Bot behaviour](docs/BOT.md): chat, agent calls, presence, limits, readiness
+- [Configuration](docs/CONFIG.md): the S3 `bots.yaml` file, validation and upload
+- [Parameters](docs/PARAMETERS.md): `cdk.json` and context settings
+- [Deployment guide](docs/DEPLOYMENT_GUIDE.md): order, prerequisites, first run, roll-out
+- [Provisioning](docs/PROVISIONING.md): the deploy-time Authentik account provisioner
+- [Open points](docs/OPEN-POINTS.md): decisions and what is unverified
+- Follow-up requirements for other repositories:
+  [auth-infra](docs/follow-ups/AUTH-INFRA-REQUIREMENTS.md),
+  [TAKTeamManager](docs/follow-ups/TAKTEAMMANAGER-REQUIREMENTS.md),
+  [tak-infra](docs/follow-ups/TAK-INFRA-REQUIREMENTS.md)
 - [AgentCore migration plan](docs/roadmap/AGENTCORE-MIGRATION.md): Bedrock Agents
   Classic to AgentCore (moved here from tak-infra)
 

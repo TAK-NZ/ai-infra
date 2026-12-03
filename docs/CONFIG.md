@@ -1,0 +1,84 @@
+# Bot configuration
+
+The bots are configured by one YAML file in S3, as the TAK-GPT plugin is. The file is read once when the service starts. To apply a change, upload the file and restart the service.
+
+Location: `s3://<BaseInfra config bucket>/ai-infra/bots.yaml`.
+
+The file holds no secrets. Passwords and certificates live in Secrets Manager ([ARCHITECTURE.md](ARCHITECTURE.md)).
+
+## Top level
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `version` | `1` | unset | Optional |
+| `limits` | object | unset | Optional, see below |
+| `bots` | list | required | At least one entry |
+
+Unknown keys are rejected so a typo cannot silently disable a bot.
+
+## `limits`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `perSenderPerMinute` | integer, 1 or more | off | Messages per sender per minute, per bot |
+| `maxAgentCallsPerDay` | integer, 1 or more | off | Agent calls per UTC day, per bot |
+
+## `bots[]`
+
+| Key | Type | Default | Legacy key |
+|---|---|---|---|
+| `botName` | string | required | `botName` |
+| `callsign` | string | `botName` | new. The legacy plugin used `botName` as the callsign |
+| `enabled` | boolean | off when unset | new |
+| `latitude`, `longitude` | number, -90..90 and -180..180 | required | same |
+| `groups` | list of strings, at least 1 | required | `groups` |
+| `groupName` | string | required | `groupName` |
+| `role` | string | required | `role` |
+| `cotType` | string | required | `cotType` |
+| `region` | string | required | `region` (Bedrock Region) |
+| `agentId` | 10 characters, A-Z and 0-9 | required | `agentId` |
+| `agentAliasId` | string | required | `agentAliasId` |
+| `knowledgeBaseId` | 10 characters | unset | `knowledgeBaseId`. Not together with `knowledgeBaseIds` |
+| `knowledgeBaseIds` | list of ids | unset | `knowledgeBaseIds` |
+| `knowledgeBaseResults` | integer 1..100 | unset | `knowledgeBaseResults` |
+| `serviceAccount` | lower-case letters, digits and dashes, not starting with `etl-` | required | new. The Authentik account the bot signs in with |
+| `passwordSecretName` | string | `<prefix>/password/<serviceAccount>` | new |
+| `certSecretName` | string | `<prefix>/cert/<serviceAccount>` | new |
+
+Secret names given explicitly must start with the environment's secret prefix (`TAK-<stackName>-AiInfra/bots/password/` or `.../cert/`), otherwise the file is rejected.
+
+## Dropped from the legacy file
+
+`modelType` and `modelName`. The bot talks only to Bedrock agents.
+
+## Validation
+
+```bash
+cd service
+npm run config:validate -- ../config/examples/demo.bots.yaml --secret-prefix TAK-Demo-AiInfra/bots
+npm run config:validate -- bots.yaml --env-config ../cdk.json --profile dev-test
+```
+
+Exit code 0 is valid, 1 means violations (listed), 2 is a usage error. With `--env-config` the check also requires every agent and knowledge base id to be in the `bedrock` allow-list of that profile, because IAM only allows those.
+
+## Upload
+
+```bash
+AWS_PROFILE=<profile> scripts/upload-config.sh Demo config/examples/demo.bots.yaml
+scripts/upload-config.sh --dry-run Demo config/examples/demo.bots.yaml
+```
+
+The script validates first, reads the bucket from the BaseInfra output `S3EnvConfigArnOutput` of `TAK-<env>-BaseInfra`, copies the file to `ai-infra/bots.yaml` and prints the restart command. `--dry-run` still makes the read-only CloudFormation lookup, but never copies.
+
+Restart to apply:
+
+```bash
+aws ecs update-service \
+  --cluster TAK-<env>-BaseInfra-EcsCluster \
+  --service TAK-<env>-AiInfra-Bot \
+  --force-new-deployment
+```
+
+## Seeds and running next to the plugin
+
+`config/examples/demo.bots.yaml` and `test.bots.yaml` are converted from the legacy files of Demo and Test. Every bot is `enabled: false` and uses a different callsign (`RELAY-2`, `SENTINEL-2`). While the plugin bot runs, keep a different callsign here, otherwise two bots answer the same chat. At cutover, disable the plugin bot, then set the callsign to the original name and `enabled: true`.

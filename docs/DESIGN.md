@@ -1,9 +1,10 @@
 # AI Infra design: a standalone TAK-GPT bot
 
-> **Status: design, not implemented.** Nothing in this document is deployed
-> from this repository yet. The existing TAK-GPT bots (RELAY, SENTINEL) still
-> run as a plugin inside TAK Server, built from `tak-infra`. Check the issues in
-> this repository for current status.
+> **Status: migration steps 1 and 3 are implemented** (standalone bot, S3
+> config, Authentik provisioner, stack). Nothing was tested against a live TAK
+> Server or Authentik. The existing TAK-GPT bots (RELAY, SENTINEL) still run as
+> a plugin inside TAK Server, built from `tak-infra`, until cutover. Decisions
+> and unverified items are in [OPEN-POINTS.md](OPEN-POINTS.md).
 >
 > Written 2026-11-24 after a spike on the Dev (Auckland) deployment. The
 > [AgentCore migration plan](roadmap/AGENTCORE-MIGRATION.md) is a companion
