@@ -32,6 +32,7 @@ describe.each(styles)('bot service stack, $name', ({ template: build, region, ag
   it('runs one Fargate task that is stopped before the new one starts, in private subnets', () => {
     template.resourceCountIs('AWS::ECS::Service', 1);
     template.hasResourceProperties('AWS::ECS::Service', {
+      ServiceName: 'TAK-Demo-AiInfra-Bot',
       DesiredCount: 1,
       LaunchType: 'FARGATE',
       DeploymentConfiguration: {

@@ -42,6 +42,7 @@ describe('upload-config.sh', () => {
     const result = run(['--dry-run', 'Demo', demoSeed]);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /aws s3 cp .* s3:\/\/fake-config-bucket\/ai-infra\/bots\.yaml/);
+    assert.match(result.stdout, /--cluster TAK-Demo-BaseInfra \\/);
     assert.match(result.stdout, /--service TAK-Demo-AiInfra-Bot/);
     assert.ok(!result.calls.some((c) => c.startsWith('s3 ')), result.calls.join('\n'));
   });

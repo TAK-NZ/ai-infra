@@ -218,6 +218,8 @@ export class BotService extends Construct {
     // SERVICE
     // =================
     this.service = new ecs.FargateService(this, 'BotService', {
+      // A fixed name: the restart command in docs/CONFIG.md and scripts/upload-config.sh uses it
+      serviceName: `${stackId}-Bot`,
       cluster: props.cluster,
       taskDefinition: this.taskDefinition,
       desiredCount: envConfig.ecs.desiredCount,

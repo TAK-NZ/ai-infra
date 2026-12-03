@@ -31,7 +31,7 @@ Unknown keys are rejected so a typo cannot silently disable a bot.
 | `callsign` | string | `botName` | new. The legacy plugin used `botName` as the callsign |
 | `enabled` | boolean | off when unset | new |
 | `latitude`, `longitude` | number, -90..90 and -180..180 | required | same |
-| `groups` | list of strings, at least 1 | required | `groups` |
+| `groups` | list of strings, at least 1. `__ANON__` is rejected | required | `groups` |
 | `groupName` | string | required | `groupName` |
 | `role` | string | required | `role` |
 | `cotType` | string | required | `cotType` |
@@ -62,6 +62,8 @@ npm run config:validate -- bots.yaml --env-config ../cdk.json --profile dev-test
 Exit code 0 is valid, 1 means violations (listed), 2 is a usage error. With `--env-config` the check also requires every agent and knowledge base id to be in the `bedrock` allow-list of that profile, because IAM only allows those.
 
 ## Upload
+Run `npm ci` in `service/` once first: the script runs the validator through `npm --prefix service run`.
+
 
 ```bash
 AWS_PROFILE=<profile> scripts/upload-config.sh Demo config/examples/demo.bots.yaml
@@ -74,7 +76,7 @@ Restart to apply:
 
 ```bash
 aws ecs update-service \
-  --cluster TAK-<env>-BaseInfra-EcsCluster \
+  --cluster TAK-<env>-BaseInfra \
   --service TAK-<env>-AiInfra-Bot \
   --force-new-deployment
 ```

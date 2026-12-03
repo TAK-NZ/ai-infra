@@ -65,6 +65,6 @@ fi
 echo ""
 echo "To apply the configuration, restart the bot ECS service:"
 echo "  aws ecs update-service \\"
-echo "    --cluster TAK-${ENVIRONMENT}-BaseInfra-EcsCluster \\"
+echo "    --cluster TAK-${ENVIRONMENT}-BaseInfra \\"
 echo "    --service TAK-${ENVIRONMENT}-AiInfra-Bot \\"
 echo "    --force-new-deployment"
