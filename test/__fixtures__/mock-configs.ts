@@ -1,0 +1,63 @@
+/**
+ * Mock configurations for AiInfra testing
+ */
+import { ContextEnvironmentConfig } from '../../lib/stack-config';
+
+/** Mirrors cdk.json context.dev-test */
+export const mockDemoConfig: ContextEnvironmentConfig = {
+  stackName: 'Demo',
+  usePreBuiltImages: false,
+  ecs: {
+    taskCpu: 256,
+    taskMemory: 512,
+    desiredCount: 1,
+    enableDetailedLogging: true,
+    enableEcsExec: true
+  },
+  bot: {
+    imageTag: 'latest'
+  },
+  bedrock: {
+    region: 'ap-southeast-2',
+    agentIds: ['DVZVXNLGEU', '1I0ZNUIYMJ'],
+    knowledgeBaseIds: ['2FJXYNTYOF', 'CQMFKJIFTY']
+  },
+  general: {
+    removalPolicy: 'destroy',
+    enableDetailedLogging: true,
+    enableContainerInsights: false
+  },
+  ecr: {
+    imageRetentionCount: 5,
+    scanOnPush: true
+  }
+};
+
+export const mockProdConfig: ContextEnvironmentConfig = {
+  stackName: 'Prod',
+  usePreBuiltImages: true,
+  ecs: {
+    taskCpu: 256,
+    taskMemory: 512,
+    desiredCount: 1,
+    enableDetailedLogging: false,
+    enableEcsExec: false
+  },
+  bot: {
+    imageTag: 'latest'
+  },
+  bedrock: {
+    region: 'ap-southeast-2',
+    agentIds: [],
+    knowledgeBaseIds: []
+  },
+  general: {
+    removalPolicy: 'retain',
+    enableDetailedLogging: false,
+    enableContainerInsights: false
+  },
+  ecr: {
+    imageRetentionCount: 10,
+    scanOnPush: true
+  }
+};

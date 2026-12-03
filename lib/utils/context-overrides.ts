@@ -1,0 +1,70 @@
+/**
+ * Dynamic context override utilities for AiInfra
+ * Simplified flat parameter system for command-line context overrides
+ */
+import * as cdk from 'aws-cdk-lib';
+import { ContextEnvironmentConfig } from '../stack-config';
+
+export function applyContextOverrides(
+  app: cdk.App,
+  baseConfig: ContextEnvironmentConfig
+): ContextEnvironmentConfig {
+  const topLevelOverrides = {
+    stackName: app.node.tryGetContext('stackName'),
+    usePreBuiltImages: parseContextBoolean(app.node.tryGetContext('usePreBuiltImages')),
+  };
+
+  const agentIds = parseContextList(app.node.tryGetContext('bedrockAgentIds'));
+  const knowledgeBaseIds = parseContextList(app.node.tryGetContext('bedrockKnowledgeBaseIds'));
+
+  return {
+    ...baseConfig,
+    ...Object.fromEntries(Object.entries(topLevelOverrides).filter(([_, v]) => v !== undefined)),
+    ecs: {
+      ...baseConfig.ecs,
+      desiredCount: parseContextNumber(app.node.tryGetContext('desiredCount')) ?? baseConfig.ecs.desiredCount,
+    },
+    bot: {
+      ...baseConfig.bot,
+      imageTag: app.node.tryGetContext('botImageTag') ?? baseConfig.bot?.imageTag,
+    },
+    bedrock: {
+      ...baseConfig.bedrock,
+      region: app.node.tryGetContext('bedrockRegion') ?? baseConfig.bedrock?.region,
+      agentIds: agentIds ?? baseConfig.bedrock?.agentIds,
+      knowledgeBaseIds: knowledgeBaseIds ?? baseConfig.bedrock?.knowledgeBaseIds,
+    },
+  };
+}
+
+/**
+ * Parse context value to number, handling string inputs from CLI
+ */
+export function parseContextNumber(value: any): number | undefined {
+  if (value === undefined || value === null) return undefined;
+  const parsed = typeof value === 'string' ? parseInt(value, 10) : value;
+  return isNaN(parsed) ? undefined : parsed;
+}
+
+/**
+ * Parse context value to boolean, handling string inputs from CLI
+ */
+export function parseContextBoolean(value: any): boolean | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'string') {
+    return value.toLowerCase() === 'true';
+  }
+  return undefined;
+}
+
+/**
+ * Parse a comma separated string (CLI) or an array (cdk.json) to a list of trimmed, non-empty strings.
+ * An empty string yields an empty list, so a CLI override can clear a list.
+ */
+export function parseContextList(value: any): string[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  const items = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : undefined;
+  if (items === undefined) return undefined;
+  return items.map((item) => String(item).trim()).filter((item) => item.length > 0);
+}

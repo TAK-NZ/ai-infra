@@ -1,0 +1,62 @@
+{
+  "name": "@tak-nz/ai-infra",
+  "version": "0.1.0",
+  "description": "AI infrastructure for TAK-NZ project using AWS CDK: the TAK-GPT bot service",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc -w",
+    "test": "unset CDK_DEFAULT_ACCOUNT && unset CDK_DEFAULT_REGION && jest",
+    "test:watch": "unset CDK_DEFAULT_ACCOUNT && unset CDK_DEFAULT_REGION && jest --watch",
+    "test:coverage": "unset CDK_DEFAULT_ACCOUNT && unset CDK_DEFAULT_REGION && jest --coverage",
+    "cdk": "cdk",
+    "dev": "npm run build && npm run test",
+    "deploy:dev": "npm run build && cdk deploy --context envType=dev-test --no-warnings",
+    "deploy:prod": "npm run build && cdk deploy --context envType=prod --no-warnings",
+    "synth:dev": "npm run build && cdk synth --context envType=dev-test",
+    "synth:prod": "npm run build && cdk synth --context envType=prod",
+    "cdk:diff:dev": "npm run build && cdk diff --context envType=dev-test",
+    "cdk:diff:prod": "npm run build && cdk diff --context envType=prod",
+    "cdk:bootstrap": "cdk bootstrap",
+    "deploy": "cdk deploy",
+    "destroy": "cdk destroy",
+    "diff": "cdk diff",
+    "synth": "cdk synth"
+  },
+  "engines": {
+    "node": ">= 22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TAK-NZ/ai-infra.git"
+  },
+  "author": "Christian Elsen <chris@elsen.nz>",
+  "license": "AGPL-3.0-only",
+  "bugs": {
+    "url": "https://github.com/TAK-NZ/ai-infra/issues"
+  },
+  "homepage": "https://github.com/TAK-NZ/ai-infra#readme",
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^26.6.11",
+    "aws-cdk": "^2.1149.0",
+    "esbuild": "^0.28.2",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
+    "ts-node": "^10.9.2",
+    "typescript": "~6.0.3",
+    "yaml": "^2.9.1"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.278.0",
+    "constructs": "^10.8.1",
+    "source-map-support": "^0.5.21"
+  },
+  "overrides": {
+    "brace-expansion": "^2.0.1",
+    "picomatch": "^4.0.2",
+    "js-yaml": "^4.1.1",
+    "minimatch": "^11.0.1",
+    "glob": "^14.0.2"
+  }
+}
