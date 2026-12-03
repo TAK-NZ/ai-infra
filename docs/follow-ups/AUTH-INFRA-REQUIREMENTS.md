@@ -37,7 +37,7 @@ Explicitly not granted: `delete_user`, `remove_user_from_group`, `change_user`, 
 | `GET /api/v3/core/users/?username=<name>` | `view_user` |
 | `POST /api/v3/core/users/` | `add_user` |
 | `POST /api/v3/core/users/{pk}/set_password/` | `reset_user_password` |
-| `GET /api/v3/core/groups/?name=<name>` | `view_group` |
+| `GET /api/v3/core/groups/?name=<prefix><name>` | `view_group` |
 | `POST /api/v3/core/groups/{pk}/add_user/` | `add_user_to_group` |
 
 ## Open question: limiting group membership to a list of groups
@@ -47,7 +47,7 @@ Unverified: whether the group-add permission of a token can be limited to a list
 What the provisioner does to stay within the configured list, independent of the answer:
 
 - It only adds the account to groups named in the `groups` of an enabled bot in the config file.
-- It looks groups up by exact name and does nothing when the group is missing.
+- It looks groups up by exact name `<prefix><name>` (default prefix `tak_`, see [PROVISIONING.md](../PROVISIONING.md)) and does nothing when the group is missing.
 - It never removes members, never creates or deletes groups, and never changes users.
 - It only touches accounts it created itself (`managed_by = ai-infra`).
 

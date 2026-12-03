@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ConfigSource } from '../../src/config/load.js';
 import { FetchAuthentikClient } from '../../src/provisioner/authentik-client.js';
-import { PHYSICAL_RESOURCE_ID, onEvent, type HandlerDeps } from '../../src/provisioner/handler.js';
+import { MAX_SUMMARY_BYTES, PHYSICAL_RESOURCE_ID, onEvent, responseSummary, type HandlerDeps } from '../../src/provisioner/handler.js';
+import type { BotSummary } from '../../src/provisioner/provision.js';
 import { FakeAuthentik, MemorySecretStore } from '../helpers/fake-authentik.js';
 
 const YAML_TEXT = `
@@ -74,10 +75,11 @@ describe('provisioner handler', () => {
     assert.equal(result.PhysicalResourceId, PHYSICAL_RESOURCE_ID);
     assert.deepEqual(reads, [{ bucket: 'config-bucket', key: 'ai-infra/bots.yaml' }]);
     assert.deepEqual(tokenReads, [TOKEN_ARN]);
-    const summary = JSON.parse(result.Data?.summary ?? '[]') as Array<{ botName: string; created: boolean; added: string[] }>;
+    const summary = JSON.parse(result.Data?.summary ?? '[]') as Array<{ botName: string; created: boolean; added: number }>;
     assert.equal(summary[0]?.botName, 'RELAY');
     assert.equal(summary[0]?.created, true);
-    assert.deepEqual(summary[0]?.added, ['Team 1']);
+    assert.equal(summary[0]?.added, 1);
+    assert.equal(result.Data?.summary.includes('Team 1'), false);
     const password = secrets.secrets.get('TAK-Demo-AiInfra/bots/password/svc-test')?.value ?? '';
     assert.equal(password.length, 48);
     assert.equal(result.Data?.summary.includes(password), false);
@@ -87,9 +89,9 @@ describe('provisioner handler', () => {
   it('uses the group prefix from the environment', async () => {
     authentik.addGroup('other_Team 1');
     const result = await onEvent({ RequestType: 'Create' }, { ...deps, env: { ...deps.env, AUTHENTIK_GROUP_PREFIX: 'other_' } });
-    const summary = JSON.parse(result.Data?.summary ?? '[]') as Array<{ added: string[]; missingGroups: string[] }>;
-    assert.deepEqual(summary[0]?.added, ['Team 1']);
-    assert.deepEqual(summary[0]?.missingGroups, []);
+    const summary = JSON.parse(result.Data?.summary ?? '[]') as Array<{ added: number; missingGroups: number }>;
+    assert.equal(summary[0]?.added, 1);
+    assert.equal(summary[0]?.missingGroups, 0);
   });
   it('Update run after Create makes no create, set_password or add_user call', async () => {
     await onEvent({ RequestType: 'Create' }, deps);
@@ -127,5 +129,34 @@ describe('provisioner handler', () => {
   it('fails the run when a bot is refused', async () => {
     authentik.addUser('svc-test', {});
     await assert.rejects(onEvent({ RequestType: 'Create' }, deps), /takeover refused/);
+  });
+});
+
+describe('responseSummary', () => {
+  const bot = (index: number, groups: number): BotSummary => ({
+    botName: `Bot number ${index}`,
+    serviceAccount: `svc-${index}`,
+    created: false,
+    passwordSet: false,
+    added: Array.from({ length: groups }, (_, i) => `Response - Region ${i}`),
+    alreadyMember: [],
+    missingGroups: [],
+  });
+  it('stays far below the 4096 byte CloudFormation limit for 37 groups on two bots', () => {
+    const text = responseSummary([bot(1, 37), bot(2, 1)]);
+    assert.ok(Buffer.byteLength(text) < 600);
+    assert.equal(text.includes('Response - Region'), false);
+  });
+  it('drops to totals when the per-bot counts are too large', () => {
+    const summaries = Array.from({ length: 60 }, (_, i) => bot(i, 3));
+    const text = responseSummary(summaries);
+    assert.ok(Buffer.byteLength(text) <= MAX_SUMMARY_BYTES);
+    const totals = JSON.parse(text) as { bots: number; added: number };
+    assert.equal(totals.bots, 60);
+    assert.equal(totals.added, 180);
+  });
+  it('keeps the error text of a failed bot short', () => {
+    const failed: BotSummary = { ...bot(1, 0), error: 'x'.repeat(5000) };
+    assert.ok(Buffer.byteLength(responseSummary([failed])) < 400);
   });
 });

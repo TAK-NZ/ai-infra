@@ -9,6 +9,7 @@
 | Path to TAK Server | Public service name from private subnets through the NAT gateway. Egress limited to ports 8089, 8446, 8443, 443 and 53, no ingress | tak-infra admits TAK Server ports only from the NLB security group and the NLB is internet-facing. No internal name exists. Host and ports are settings, so an internal name later is a configuration change ([follow-up](follow-ups/TAK-INFRA-REQUIREMENTS.md)) |
 | IAM scope for agents and knowledge bases | Lists in `cdk.json` (`bedrock.*`) | The S3 file is not visible at synth. The validator and a unit test check the config against the lists |
 | Startup check | `GET /Marti/api/groups/all` with the client certificate on 8443, behind a `GroupProbe` interface | Matches the group schema (`name`, `direction`, `active`) used by `node-tak`. The shape is unverified, so it is replaceable |
+| ECS service name | Fixed: `TAK-<stackName>-AiInfra-Bot` | The restart command in [CONFIG.md](CONFIG.md) needs a name that does not change. CloudFormation cannot replace a service that has a fixed name, so a later change that forces a replacement needs the name changed in the same deploy ([PARAMETERS.md](PARAMETERS.md)) |
 | One task for all bots | Single Fargate task, one connection per bot | Bots are unknown at synth time |
 | Rate limit and cost cap | Per-sender per-minute and per-bot daily call budget, off when unset | `InvokeAgent` returns no token counts |
 
@@ -23,6 +24,7 @@ Everything below is covered by unit tests with fakes only.
 | `groups/all` | Response shape, acceptance of the client certificate on 8443, whether group changes need a reconnect |
 | Server certificate name | Whether the SAN covers the service name (otherwise set `takServer.tlsServerName`) |
 | Authentik calls | User `groups` as a list of primary keys, `set_password` response, `add_user` body, `POST /core/users/` with `type: service_account` |
+| Authentik group names | Whether the group name is `tak_<name>` and whether the bot belongs in the plain group (read and write) and not in `_READ` or `_WRITE`. The provisioner reports a group as missing when the name does not match, and the deploy still succeeds. The only signal is then the `BotsNotReady` alarm. Confirm with the TAKTeamManager owners and see [PROVISIONING.md](PROVISIONING.md) |
 | Token scope | Whether a token's group-add permission can be limited to a list of groups |
 | `AuthentikAiInfraTokenArn` | Proposed export. Does not exist in AuthInfra yet |
 | Token secret key | Whether the token secret uses a KMS key other than the BaseInfra key |

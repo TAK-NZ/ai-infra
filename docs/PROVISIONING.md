@@ -13,6 +13,8 @@ A Lambda-backed CDK custom resource (`cr.Provider` with a `NodejsFunction`, Node
 
 The config file lives in S3, outside the template, so changing it does not change the template. The resource takes a `Revision` property (context `provisionerRevision`, the GitHub run id in the deploy workflows, default `unset`) so every deploy runs the provisioner again.
 
+The custom resource response carries counts per bot (accounts created, passwords set, groups added, already a member, missing) and no group names, because CloudFormation rejects a response above 4096 bytes. If the per-bot counts exceed 2500 bytes the response drops to totals. The full detail, including the group names, is in the provisioner log group.
+
 ### Why a custom resource and not a separate Lambda
 
 | Option | Assessment |

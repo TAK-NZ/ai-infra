@@ -30,6 +30,8 @@ Select a profile with `--context envType=dev-test` or `--context envType=prod`.
 | `general.enableDetailedLogging`, `general.enableContainerInsights` | `true`, `false` / `false`, `false` | Logging detail and Container Insights |
 | `ecr.imageRetentionCount`, `ecr.scanOnPush` | 5, true / 10, true | ECR settings kept for parity with the sibling repositories |
 
+**Fixed ECS service name.** The service is named `TAK-<stackName>-AiInfra-Bot` so the restart command in [CONFIG.md](CONFIG.md) works. CloudFormation cannot replace a resource that has a fixed name. A change that forces a replacement of the service (for example a different launch type or cluster) fails with a name conflict. Make that change by changing `serviceName` in `lib/constructs/bot-service.ts` in the same deploy, or by deleting the service first.
+
 ## Context overrides
 
 | Context key | Overrides |

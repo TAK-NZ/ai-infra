@@ -7,6 +7,7 @@ import type { LimitsConfig } from '../../src/config/schema.js';
 import { silentLogger } from '../../src/log.js';
 import type { CertStore, StoredCredentials } from '../../src/tak/cert-store.js';
 import { parseEvent } from '../../src/tak/cot.js';
+import { enroll as realEnroll, type EnrollOptions, type EnrollResult } from '../../src/tak/enroll.js';
 import { makeBot } from '../helpers/bots.js';
 import { chatEvent } from '../helpers/events.js';
 import { FakeAgent, type AgentScript } from '../helpers/fake-agent.js';
@@ -45,7 +46,7 @@ interface Harness {
 
 const running: Harness[] = [];
 
-async function start(options: { groups?: GroupEntry[]; bot?: Partial<ResolvedBot>; limits?: LimitsConfig; agent?: AgentScript; rejectEnrollments?: number; store?: CertStore } = {}): Promise<Harness> {
+async function start(options: { groups?: GroupEntry[]; bot?: Partial<ResolvedBot>; limits?: LimitsConfig; agent?: AgentScript; rejectEnrollments?: number; store?: CertStore; enroll?: (options: EnrollOptions) => Promise<EnrollResult> } = {}): Promise<Harness> {
   const tak = await FakeTakServer.start({ groups: options.groups ?? TEAM_1 });
   tak.rejectEnrollments = options.rejectEnrollments ?? 0;
   const agent = new FakeAgent(options.agent);
@@ -55,6 +56,7 @@ async function start(options: { groups?: GroupEntry[]; bot?: Partial<ResolvedBot
     limits: options.limits,
     tak: { host: 'localhost', cotPort: tak.cotPort, enrollPort: tak.enrollPort, apiPort: tak.apiPort, enrollmentCaPem: tak.ca.join('\n') },
     store: options.store ?? new MemoryStore(),
+    enroll: options.enroll,
     passwords: { get: async () => 'secret' },
     agent,
     log: silentLogger,
@@ -301,6 +303,19 @@ describe('certificate save', () => {
     assert.equal(store.attempts, 3);
     assert.equal(h.tak.enrollments.length, 1);
     assert.ok(store.value);
+  });
+});
+describe('certificate that cannot be read', () => {
+  it('is not kept: the next attempt enrolls again and the bot connects', async () => {
+    let calls = 0;
+    const enroll = async (options: EnrollOptions): Promise<EnrollResult> => {
+      calls++;
+      const issued = await realEnroll(options);
+      return calls === 1 ? { ...issued, certPem: 'not a certificate' } : issued;
+    };
+    const h = await start({ enroll });
+    await ready(h);
+    assert.equal(calls, 2);
   });
 });
 describe('presence', () => {

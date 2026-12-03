@@ -1,7 +1,7 @@
 import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { ConfigError, S3ConfigSource, loadConfigFromS3, type ConfigSource } from '../config/load.js';
 import { FetchAuthentikClient, type AuthentikClient } from './authentik-client.js';
-import { DEFAULT_GROUP_PREFIX, ProvisionError, provision } from './provision.js';
+import { DEFAULT_GROUP_PREFIX, ProvisionError, provision, type BotSummary } from './provision.js';
 import { SecretsManagerSecretStore, type SecretStore } from './secret-store.js';
 
 export const PHYSICAL_RESOURCE_ID = 'ai-infra-bot-provisioner';
@@ -15,6 +15,36 @@ export interface ProvisionerEvent {
 export interface ProvisionerResult {
   PhysicalResourceId: string;
   Data?: { summary: string };
+}
+
+/**
+ * CloudFormation rejects a custom resource response above 4096 bytes. Keep the response to counts per bot
+ * (the group names are in the Lambda log) and drop to totals if even that grows too large.
+ */
+export const MAX_SUMMARY_BYTES = 2500;
+
+export function responseSummary(summaries: BotSummary[]): string {
+  const perBot = JSON.stringify(
+    summaries.map((s) => ({
+      botName: s.botName,
+      created: s.created,
+      passwordSet: s.passwordSet,
+      added: s.added.length,
+      alreadyMember: s.alreadyMember.length,
+      missingGroups: s.missingGroups.length,
+      ...(s.error === undefined ? {} : { error: s.error.slice(0, 120) }),
+    })),
+  );
+  if (Buffer.byteLength(perBot) <= MAX_SUMMARY_BYTES) return perBot;
+  return JSON.stringify({
+    bots: summaries.length,
+    created: summaries.filter((s) => s.created).length,
+    passwordsSet: summaries.filter((s) => s.passwordSet).length,
+    added: summaries.reduce((n, s) => n + s.added.length, 0),
+    alreadyMember: summaries.reduce((n, s) => n + s.alreadyMember.length, 0),
+    missingGroups: summaries.reduce((n, s) => n + s.missingGroups.length, 0),
+    note: 'Per-bot detail is in the provisioner log',
+  });
 }
 
 /** Everything that touches AWS or Authentik, replaceable in tests */
@@ -84,7 +114,7 @@ export async function onEvent(event: ProvisionerEvent, deps: HandlerDeps = defau
   try {
     const summaries = await provision(config, { authentik, secrets: deps.secrets, kmsKeyId, groupPrefix, log: deps.log });
     deps.log('Provisioning finished', { summaries });
-    return { PhysicalResourceId: PHYSICAL_RESOURCE_ID, Data: { summary: JSON.stringify(summaries) } };
+    return { PhysicalResourceId: PHYSICAL_RESOURCE_ID, Data: { summary: responseSummary(summaries) } };
   } catch (error) {
     if (error instanceof ProvisionError) deps.log('Provisioning finished with errors', { summaries: error.summaries });
     throw error;

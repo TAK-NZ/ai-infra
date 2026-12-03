@@ -23,3 +23,6 @@
 - :white_check_mark: Tests for the config schema, TAK client, bot runtime and agent client against fakes
 - :pencil2: Architecture, bot, configuration, parameters, deployment, provisioning and open-point documents, and requirement documents for auth-infra, TAKTeamManager and tak-infra
 - :pencil2: Not tested against a live TAK Server or Authentik; see `docs/OPEN-POINTS.md`
+- :bug: The provisioner response to CloudFormation carries counts per bot, not group names, and drops to totals when it grows, so many bots or groups cannot exceed the 4096 byte limit
+- :bug: The bot discards an issued certificate that cannot be read instead of reusing it on every retry
+- :pencil2: Document the fixed ECS service name, the unverified Authentik group name decision, and the group lookup name in the auth-infra requirements

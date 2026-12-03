@@ -1,3 +1,4 @@
+import { X509Certificate } from 'node:crypto';
 import type { AgentClient } from '../agent/agent-client.js';
 import type { ResolvedBot } from '../config/load.js';
 import type { LimitsConfig } from '../config/schema.js';
@@ -194,6 +195,8 @@ export class BotSupervisor {
           password,
           trustedCaPem: tak.enrollmentCaPem,
         });
+        // A certificate that cannot be read is never kept: reusing it would fail every retry the same way
+        new X509Certificate(issued.certPem);
         this.unsavedEnrollment = issued;
         return issued;
       },
