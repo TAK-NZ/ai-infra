@@ -5,7 +5,7 @@ import {
   parseContextList,
   parseContextNumber
 } from '../../lib/utils/context-overrides';
-import { mockDemoConfig } from '../__fixtures__/mock-configs';
+import { mockDemoConfig, mockProdConfig } from '../__fixtures__/mock-configs';
 
 function appWith(context: Record<string, unknown>): App {
   return new App({ context });
@@ -70,6 +70,60 @@ describe('applyContextOverrides', () => {
     });
     expect(result.monitoring?.alarmTopicArn).toBe('arn:aws:sns:ap-southeast-2:123456789012:ops');
     expect(result.takServer).toEqual({ hostOverride: 'tak.internal.example', tlsServerName: 'ops.demo.tak.nz' });
+  });
+});
+
+describe('applyContextOverrides for the bedrockStack block', () => {
+  it('keeps the base values when no override is set', () => {
+    const result = applyContextOverrides(appWith({}), mockDemoConfig);
+    expect(result.bedrockStack).toMatchObject(mockDemoConfig.bedrockStack!);
+    expect(result.bedrockStack?.arcgis?.secretName).toBeUndefined();
+  });
+
+  it('leaves every value undefined when neither the base nor the context sets it', () => {
+    const { bedrockStack: _unused, ...withoutBlock } = mockDemoConfig;
+    const result = applyContextOverrides(appWith({}), withoutBlock);
+    expect(result.bedrockStack?.enabled).toBeUndefined();
+    expect(result.bedrockStack?.knowledgeBases).toBeUndefined();
+    expect(result.bedrockStack?.removalPolicy).toBeUndefined();
+    expect(result.bedrockStack?.documentsBucket?.versioned).toBeUndefined();
+    expect(result.bedrockStack?.documentsBucket?.autoDeleteObjects).toBeUndefined();
+    expect(result.bedrockStack?.arcgis?.secretName).toBeUndefined();
+  });
+
+  it('lets bedrockStackEnabled=false override a true profile value', () => {
+    expect(applyContextOverrides(appWith({ bedrockStackEnabled: 'false' }), mockDemoConfig).bedrockStack?.enabled).toBe(false);
+    expect(applyContextOverrides(appWith({ bedrockStackEnabled: false }), mockProdConfig).bedrockStack?.enabled).toBe(false);
+  });
+
+  it('turns the stack on from the context', () => {
+    const { bedrockStack: _unused, ...withoutBlock } = mockDemoConfig;
+    expect(applyContextOverrides(appWith({ bedrockStackEnabled: 'true' }), withoutBlock).bedrockStack?.enabled).toBe(true);
+  });
+
+  it('applies the knowledge base list and lets an empty string clear it', () => {
+    expect(
+      applyContextOverrides(appWith({ bedrockKnowledgeBases: 'a-kb, b-kb' }), mockDemoConfig).bedrockStack?.knowledgeBases
+    ).toEqual(['a-kb', 'b-kb']);
+    expect(applyContextOverrides(appWith({ bedrockKnowledgeBases: '' }), mockDemoConfig).bedrockStack?.knowledgeBases).toEqual([]);
+    expect(
+      applyContextOverrides(appWith({ bedrockKnowledgeBases: ['x-kb'] }), mockDemoConfig).bedrockStack?.knowledgeBases
+    ).toEqual(['x-kb']);
+  });
+
+  it('applies the removal policy, bucket and secret name overrides, false overriding true', () => {
+    const result = applyContextOverrides(
+      appWith({
+        bedrockStackRemovalPolicy: 'retain',
+        bedrockDocumentsVersioned: 'true',
+        bedrockDocumentsAutoDelete: 'false',
+        bedrockArcgisSecretName: 'my-arcgis',
+      }),
+      mockDemoConfig
+    );
+    expect(result.bedrockStack?.removalPolicy).toBe('retain');
+    expect(result.bedrockStack?.documentsBucket).toEqual({ versioned: true, autoDeleteObjects: false });
+    expect(result.bedrockStack?.arcgis?.secretName).toBe('my-arcgis');
   });
 });
 

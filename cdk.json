@@ -42,6 +42,17 @@
           "CQMFKJIFTY"
         ]
       },
+      "bedrockStack": {
+        "enabled": true,
+        "knowledgeBases": [
+          "nema-cdem"
+        ],
+        "removalPolicy": "destroy",
+        "documentsBucket": {
+          "versioned": false,
+          "autoDeleteObjects": true
+        }
+      },
       "general": {
         "removalPolicy": "destroy",
         "enableDetailedLogging": true,
@@ -70,6 +81,18 @@
         "region": "ap-southeast-2",
         "agentIds": [],
         "knowledgeBaseIds": []
+      },
+      "bedrockStack": {
+        "enabled": true,
+        "knowledgeBases": [
+          "nema-cdem",
+          "nzdf"
+        ],
+        "removalPolicy": "retain",
+        "documentsBucket": {
+          "versioned": false,
+          "autoDeleteObjects": false
+        }
       },
       "general": {
         "removalPolicy": "retain",

@@ -8,6 +8,7 @@
     "watch": "tsc -w",
     "test": "unset CDK_DEFAULT_ACCOUNT && unset CDK_DEFAULT_REGION && jest",
     "test:watch": "unset CDK_DEFAULT_ACCOUNT && unset CDK_DEFAULT_REGION && jest --watch",
+    "test:python": "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s test/python -p \"test_*.py\"",
     "test:coverage": "unset CDK_DEFAULT_ACCOUNT && unset CDK_DEFAULT_REGION && jest --coverage",
     "cdk": "cdk",
     "dev": "npm run build && npm run test",

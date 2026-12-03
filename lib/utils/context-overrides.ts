@@ -17,6 +17,9 @@ export function applyContextOverrides(
   const agentIds = parseContextList(app.node.tryGetContext('bedrockAgentIds'));
   const knowledgeBaseIds = parseContextList(app.node.tryGetContext('bedrockKnowledgeBaseIds'));
 
+  const bedrockKnowledgeBases = parseContextList(app.node.tryGetContext('bedrockKnowledgeBases'));
+  const base = baseConfig.bedrockStack;
+
   return {
     ...baseConfig,
     ...Object.fromEntries(Object.entries(topLevelOverrides).filter(([_, v]) => v !== undefined)),
@@ -50,6 +53,22 @@ export function applyContextOverrides(
       region: app.node.tryGetContext('bedrockRegion') ?? baseConfig.bedrock?.region,
       agentIds: agentIds ?? baseConfig.bedrock?.agentIds,
       knowledgeBaseIds: knowledgeBaseIds ?? baseConfig.bedrock?.knowledgeBaseIds,
+    },
+    bedrockStack: {
+      ...base,
+      enabled: parseContextBoolean(app.node.tryGetContext('bedrockStackEnabled')) ?? base?.enabled,
+      knowledgeBases: bedrockKnowledgeBases ?? base?.knowledgeBases,
+      removalPolicy: stringOrUndefined(app.node.tryGetContext('bedrockStackRemovalPolicy')) ?? base?.removalPolicy,
+      documentsBucket: {
+        ...base?.documentsBucket,
+        versioned: parseContextBoolean(app.node.tryGetContext('bedrockDocumentsVersioned')) ?? base?.documentsBucket?.versioned,
+        autoDeleteObjects:
+          parseContextBoolean(app.node.tryGetContext('bedrockDocumentsAutoDelete')) ?? base?.documentsBucket?.autoDeleteObjects,
+      },
+      arcgis: {
+        ...base?.arcgis,
+        secretName: stringOrUndefined(app.node.tryGetContext('bedrockArcgisSecretName')) ?? base?.arcgis?.secretName,
+      },
     },
   };
 }

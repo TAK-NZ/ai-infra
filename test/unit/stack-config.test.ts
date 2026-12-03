@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { ContextEnvironmentConfig } from '../../lib/stack-config';
-import { validateBotConfig } from '../../lib/utils/validation';
+import { validateBedrockStackConfig, validateBotConfig } from '../../lib/utils/validation';
 import { mockDemoConfig, mockProdConfig } from '../__fixtures__/mock-configs';
 
 const cdkJson = JSON.parse(readFileSync(join(__dirname, '../../cdk.json'), 'utf8'));
@@ -31,6 +31,28 @@ describe('cdk.json context profiles', () => {
     expect(() => validateBotConfig(cdkJson.context['dev-test'])).not.toThrow();
     expect(() => validateBotConfig(cdkJson.context.prod)).not.toThrow();
     expect(() => validateBotConfig(mockProdConfig)).not.toThrow();
+  });
+
+  it('enables the bedrockStack block in both profiles', () => {
+    expect(cdkJson.context['dev-test'].bedrockStack).toEqual({
+      enabled: true,
+      knowledgeBases: ['nema-cdem'],
+      removalPolicy: 'destroy',
+      documentsBucket: { versioned: false, autoDeleteObjects: true },
+    });
+    expect(cdkJson.context.prod.bedrockStack).toEqual({
+      enabled: true,
+      knowledgeBases: ['nema-cdem', 'nzdf'],
+      removalPolicy: 'retain',
+      documentsBucket: { versioned: false, autoDeleteObjects: false },
+    });
+    expect(cdkJson.context['dev-test'].bedrockStack).toEqual(mockDemoConfig.bedrockStack);
+    expect(cdkJson.context.prod.bedrockStack).toEqual(mockProdConfig.bedrockStack);
+  });
+
+  it('passes bedrockStack validation for both profiles', () => {
+    expect(() => validateBedrockStackConfig(cdkJson.context['dev-test'])).not.toThrow();
+    expect(() => validateBedrockStackConfig(cdkJson.context.prod)).not.toThrow();
   });
 
   it('has no provisioner, monitoring or takServer keys yet', () => {

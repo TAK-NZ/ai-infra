@@ -2,6 +2,8 @@
  * Validation utilities for AiInfra stack
  */
 import { ContextEnvironmentConfig } from '../stack-config';
+import { BEDROCK_KB_UNSUPPORTED_REGIONS, KB_NAME_PATTERN } from './constants';
+import { knowledgeBaseOutputSuffix } from './bedrock-stack';
 
 /** Valid Fargate memory (MiB) per CPU unit value */
 const FARGATE_MEMORY_RANGES: Record<number, { min: number; max: number; step: number }> = {
@@ -17,6 +19,7 @@ const FARGATE_MEMORY_RANGES: Record<number, { min: number; max: number; step: nu
 const BEDROCK_ID_PATTERN = /^[A-Z0-9]{10}$/;
 const HOSTNAME_PATTERN = /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$/;
 const REGION_PATTERN = /^[a-z]{2}(-[a-z]+)+-\d+$/;
+const SECRET_NAME_PATTERN = /^[A-Za-z0-9/_+=.@-]{1,512}$/;
 
 /**
  * Validate environment type
@@ -96,6 +99,69 @@ export function validateBotConfig(config: ContextEnvironmentConfig): void {
   for (const [name, value] of [['takServer.hostOverride', takServer?.hostOverride], ['takServer.tlsServerName', takServer?.tlsServerName]] as const) {
     if (value !== undefined && !HOSTNAME_PATTERN.test(value)) {
       throw new Error(`Invalid ${name}: ${value}`);
+    }
+  }
+}
+
+/**
+ * Validate the bedrockStack block. Runs whenever the block exists, enabled or not.
+ */
+export function validateBedrockStackConfig(config: ContextEnvironmentConfig): void {
+  const block = config.bedrockStack;
+  if (!block) return;
+
+  const names = block.knowledgeBases ?? [];
+  const seen = new Set<string>();
+  const seenSuffixes = new Map<string, string>();
+  for (const name of names) {
+    if (!KB_NAME_PATTERN.test(name)) {
+      throw new Error(
+        `Invalid bedrockStack.knowledgeBases entry '${name}': use 3 to 63 lower-case letters, digits and hyphens, ` +
+        'starting and ending with a letter or digit'
+      );
+    }
+    if (seen.has(name)) {
+      throw new Error(`Duplicate bedrockStack.knowledgeBases entry: ${name}`);
+    }
+    seen.add(name);
+    const suffix = knowledgeBaseOutputSuffix(name);
+    const other = seenSuffixes.get(suffix);
+    if (other !== undefined) {
+      throw new Error(
+        `bedrockStack.knowledgeBases entries '${other}' and '${name}' give the same output name suffix '${suffix}'`
+      );
+    }
+    seenSuffixes.set(suffix, name);
+  }
+
+  if (block.removalPolicy !== undefined && !['destroy', 'retain'].includes(block.removalPolicy.toLowerCase())) {
+    throw new Error(`Invalid bedrockStack.removalPolicy: ${block.removalPolicy}. Must be destroy or retain`);
+  }
+
+  if (block.documentsBucket?.autoDeleteObjects === true) {
+    const effective = (block.removalPolicy ?? config.general.removalPolicy).toLowerCase();
+    if (effective !== 'destroy') {
+      throw new Error('bedrockStack.documentsBucket.autoDeleteObjects needs a destroy removal policy');
+    }
+  }
+
+  const secretName = block.arcgis?.secretName;
+  if (secretName !== undefined && !SECRET_NAME_PATTERN.test(secretName)) {
+    throw new Error(`Invalid bedrockStack.arcgis.secretName: ${secretName}`);
+  }
+
+  if (block.enabled === true) {
+    const region = config.bedrock?.region;
+    if (!region) {
+      throw new Error('bedrockStack.enabled needs bedrock.region');
+    }
+    if (!REGION_PATTERN.test(region)) {
+      throw new Error(`Invalid bedrock.region: ${region}`);
+    }
+    if (BEDROCK_KB_UNSUPPORTED_REGIONS.includes(region)) {
+      throw new Error(
+        `bedrock.region ${region} (Auckland) has no Bedrock Agents or Knowledge Bases. Use ap-southeast-2 (Sydney)`
+      );
     }
   }
 }

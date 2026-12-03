@@ -35,6 +35,30 @@ export interface ContextEnvironmentConfig {
     knowledgeBaseIds?: string[];
   };
   /**
+   * Bedrock resources for the bots (knowledge bases, action Lambdas, documents bucket) in the
+   * separate TAK-<stackName>-AiInfraBedrock stack. The stack is created only when `enabled` is true
+   * and bedrock.region differs from the TAK region. Off when unset. The stack region comes from
+   * bedrock.region.
+   */
+  bedrockStack?: {
+    /** Create the AiInfraBedrock stack. Off when unset. */
+    enabled?: boolean;
+    /** Knowledge base names: 3 to 63 lower-case letters, digits and hyphens. One knowledge base and data source each. */
+    knowledgeBases?: string[];
+    /** 'destroy' or 'retain'. Falls back to general.removalPolicy when unset. */
+    removalPolicy?: string;
+    documentsBucket?: {
+      /** Keep object versions in the documents bucket. Off when unset. */
+      versioned?: boolean;
+      /** Empty the bucket when the stack is deleted. Off when unset, needs a destroy removal policy. */
+      autoDeleteObjects?: boolean;
+    };
+    arcgis?: {
+      /** Name of the Secrets Manager secret holding the ArcGIS credentials. Defaults to 'tak-arcgis-credentials'. */
+      secretName?: string;
+    };
+  };
+  /**
    * Deploy-time Authentik account provisioning (custom resource and Lambda).
    * Off when unset: no Lambda and no custom resource are created.
    */
