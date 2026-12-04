@@ -51,7 +51,7 @@ Users and groups are matched exactly on username and name. Requests retry on 429
 
 ## TAKTeamManager
 
-TAKTeamManager replaces the membership of `Response - <region>` and `Coordination - <region>` on every reconcile. Members it does not pin are removed, so the additive membership set here does not persist for those groups until the bot accounts are pinned. See [TAKTEAMMANAGER-REQUIREMENTS.md](follow-ups/TAKTEAMMANAGER-REQUIREMENTS.md). Until then the bot's startup check keeps failing and `BotsNotReady` alarms.
+TAKTeamManager replaces the membership of its owned groups (`Response - <region>`, `Coordination - <region>`, `Teams - <name>`) in its sweep, every 60 minutes by default. It keeps members whose username starts with an ignored prefix. Add `svc-ai-` to `AUTHENTIK_SYNC_IGNORED_USERNAME_PREFIXES` in its config, restart it, then run the provisioner again. See [TAKTEAMMANAGER-REQUIREMENTS.md](follow-ups/TAKTEAMMANAGER-REQUIREMENTS.md). Without it the bot loses its groups at the next sweep, the startup check fails and `BotsNotReady` alarms.
 
 ## Requirements on AuthInfra
 
