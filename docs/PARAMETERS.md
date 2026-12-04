@@ -1,10 +1,124 @@
-# Parameters
+# ⚙ Configuration Guide
 
-Settings come from the `cdk.json` context profile (`dev-test` for Demo and Test, `prod`) and can be overridden on the command line with `--context key=value`. Optional settings are off when unset.
+## **Configuration System Overview**
+
+The TAK AI Infrastructure uses **AWS CDK context-based configuration** for consistent, version-controlled deployments. All configuration is stored in [`cdk.json`](../cdk.json) under the `context` section, in two profiles: `dev-test` for Demo and Test, and `prod`. Any value can be overridden on the command line with `--context key=value`. Optional settings are off when unset.
 
 Select a profile with `--context envType=dev-test` or `--context envType=prod`.
 
-## Profile keys in `cdk.json`
+The bots are not configured here. They are listed in `ai-infra/bots.yaml` in the BaseInfra config bucket, see [Bot configuration](CONFIG.md).
+
+---
+
+## **📋 Environment Configurations**
+
+### **Development Environment (`dev-test`)**
+```json
+{
+  "dev-test": {
+    "stackName": "Demo",
+    "usePreBuiltImages": false,
+    "ecs": {
+      "taskCpu": 256,
+      "taskMemory": 512,
+      "desiredCount": 1,
+      "enableDetailedLogging": true,
+      "enableEcsExec": true
+    },
+    "bot": {
+      "imageTag": "latest",
+      "imageRevision": 1
+    },
+    "bedrock": {
+      "region": "ap-southeast-2",
+      "agentIds": [
+        "DVZVXNLGEU",
+        "1I0ZNUIYMJ"
+      ],
+      "knowledgeBaseIds": [
+        "2FJXYNTYOF",
+        "CQMFKJIFTY"
+      ]
+    },
+    "bedrockStack": {
+      "enabled": true,
+      "knowledgeBases": [
+        "nema-cdem"
+      ],
+      "removalPolicy": "destroy",
+      "documentsBucket": {
+        "versioned": false,
+        "autoDeleteObjects": true
+      }
+    },
+    "general": {
+      "removalPolicy": "destroy",
+      "enableDetailedLogging": true,
+      "enableContainerInsights": false
+    },
+    "ecr": {
+      "imageRetentionCount": 5,
+      "scanOnPush": true
+    }
+  }
+}
+```
+### **Production Environment (`prod`)**
+```json
+{
+  "prod": {
+    "stackName": "Prod",
+    "usePreBuiltImages": true,
+    "ecs": {
+      "taskCpu": 256,
+      "taskMemory": 512,
+      "desiredCount": 1,
+      "enableDetailedLogging": false,
+      "enableEcsExec": false
+    },
+    "bot": {
+      "imageTag": "latest",
+      "imageRevision": 1
+    },
+    "bedrock": {
+      "region": "ap-southeast-2",
+      "agentIds": [],
+      "knowledgeBaseIds": []
+    },
+    "bedrockStack": {
+      "enabled": true,
+      "knowledgeBases": [
+        "nema-cdem",
+        "nzdf"
+      ],
+      "removalPolicy": "retain",
+      "documentsBucket": {
+        "versioned": false,
+        "autoDeleteObjects": false
+      }
+    },
+    "general": {
+      "removalPolicy": "retain",
+      "enableDetailedLogging": false,
+      "enableContainerInsights": false
+    },
+    "ecr": {
+      "imageRetentionCount": 10,
+      "scanOnPush": true
+    }
+  }
+}
+```
+
+The `bedrock` block is the allow-list of agents and knowledge bases the bot role may call, and the region they are in. The `dev-test` lists hold the Demo IDs. Test uses its own IDs through context overrides (see `config/examples/test.cdk-context.json`). The `prod` lists stay empty until the agents exist.
+
+The block `bedrockStack` (Bedrock stack settings) is not set in either profile and is off when unset. The Bedrock stack is created only when `bedrockStack.enabled` is true and `bedrock.region` differs from the TAK region.
+
+---
+
+## **🔧 Configuration Parameters**
+
+### **Profile keys in `cdk.json`**
 
 | Key | Default (`dev-test` / `prod`) | Effect |
 |---|---|---|
@@ -38,7 +152,9 @@ Select a profile with `--context envType=dev-test` or `--context envType=prod`.
 
 **Fixed ECS service name.** The service is named `TAK-<stackName>-AiInfra-Bot` so the restart command in [CONFIG.md](CONFIG.md) works. CloudFormation cannot replace a resource that has a fixed name. A change that forces a replacement of the service (for example a different launch type or cluster) fails with a name conflict. Make that change by changing `serviceName` in `lib/constructs/bot-service.ts` in the same deploy, or by deleting the service first.
 
-## Context overrides
+---
+
+## **🚀 Runtime Configuration Overrides**
 
 | Context key | Overrides |
 |---|---|
@@ -62,15 +178,17 @@ Select a profile with `--context envType=dev-test` or `--context envType=prod`.
 
 Invalid values (ARNs, host names, counts) fail validation at synth.
 
-## Stack names and `cdk deploy`
+---
+
+## **📦 Stack Names and `cdk deploy`**
 With the Bedrock stack enabled, the app holds two stacks. `cdk deploy` and `cdk diff` without a name fail, and `cdk synth` writes the templates to the output directory instead of printing one. Name the stack: `TAK-<stackName>-AiInfra` or `TAK-<stackName>-AiInfraBedrock`. The workflows and `scripts/github/*.sh` do this.
-## Exports of the Bedrock stack
+## **📤 Exports of the Bedrock Stack**
 Exported as `TAK-<stackName>-AiInfraBedrock-<Name>`: `BedrockRegion`, `BedrockDocumentsBucketName`, `BedrockKmsKeyArn`, `BedrockGeoJsonLambdaArn`, `BedrockArcGisLambdaArn`, `BedrockArcGisSecretArn`, `BedrockKb<Name>Id`, `BedrockKb<Name>DataSourceId`. Nothing imports them. See [ARCHITECTURE.md](ARCHITECTURE.md).
-## Container environment
+## **🐳 Container Environment**
 
 Set by the stack. Required: `CONFIG_BUCKET`, `CONFIG_KEY`, `SECRET_PREFIX`, `TAK_HOST`, `ENVIRONMENT_NAME`. Optional: `TAK_COT_PORT` (8089), `TAK_ENROLL_PORT` (8446), `TAK_API_PORT` (8443), `TAK_TLS_SERVER_NAME`, `KMS_KEY_ARN`, `LOG_LEVEL` (`info`), `HEARTBEAT_FILE` (`/tmp/ai-infra-heartbeat`).
 
-## Imports
+## **📥 Imports**
 
 | From | Export |
 |---|---|

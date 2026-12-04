@@ -22,6 +22,9 @@
 - :pencil2: Not tested against a live account; see `docs/OPEN-POINTS.md`
 
 #### Add the bot service
+- :pencil2: Restructure the documentation like the sibling repositories: README with Quick Start, resources, environments, workflow and security sections; new Quick Reference, AWS & GitHub Setup and Docker Image Strategy guides; Configuration, Deployment and Architecture guides in the sibling layout
+- :pencil2: Record what was verified on Test and what is still open in `docs/OPEN-POINTS.md`; the status lines no longer say that nothing ran against a live environment
+- :pencil2: Document that TAK Server delivers a CloudTAK DM without the `marti` destination and how the bot recognises a DM
 - :bug: The bot recognises a direct message from the chat room id, the event uid or the second chat group member when TAK Server has removed the `marti` destination (the bot received a CloudTAK message on Test and ignored it); the ignore log lines now list the elements and fields it saw
 - :pencil2: Document that TAKTeamManager's sweep removes the bot from its owned groups on Test, and that adding the prefix `svc-ai-` to its ignored username prefixes keeps it (all group families, no pins needed)
 - :bug: The bot answers direct messages that CloudTAK addresses by `dest uid` (it only accepted `dest callsign`, so CloudTAK messages were ignored); a group chat that lists the bot as a member is still ignored

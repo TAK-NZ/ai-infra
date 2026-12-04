@@ -3,10 +3,11 @@
 > **Status: migration steps 1 and 3 are implemented** (standalone bot, S3
 > config, Authentik provisioner, stack). Step 6, "add the Sydney stack", is built
 > for Test and Prod (`TAK-<env>-AiInfraBedrock`, the documents sync script and the
-> agent script). Demo is not moved. Nothing was tested against a live TAK
-> Server, Authentik or AWS account. The existing TAK-GPT bots (RELAY, SENTINEL) still run as
-> a plugin inside TAK Server, built from `tak-infra`, until cutover. Decisions
-> and unverified items are in [OPEN-POINTS.md](OPEN-POINTS.md).
+> agent script). Demo is not moved. The bot and the Bedrock stack have run on
+> Test; Demo and Prod are not deployed. The existing TAK-GPT bots (RELAY,
+> SENTINEL) still run as a plugin inside TAK Server, built from `tak-infra`,
+> until cutover. Decisions, what was verified on Test and what is still open
+> are in [OPEN-POINTS.md](OPEN-POINTS.md).
 >
 > Written 2026-11-24 after a spike on the Dev (Auckland) deployment. The
 > [AgentCore migration plan](roadmap/AGENTCORE-MIGRATION.md) is a companion

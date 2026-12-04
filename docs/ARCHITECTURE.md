@@ -1,6 +1,24 @@
-# Architecture
+# Architecture Documentation
 
-What this repository deploys today. For the reasons behind the design see [DESIGN.md](DESIGN.md). Nothing here has been tested against a live TAK Server or Authentik; see [OPEN-POINTS.md](OPEN-POINTS.md).
+What this repository deploys today. For the reasons behind the design see [DESIGN.md](DESIGN.md). The bot stack and the Bedrock stack have run on Test; see [OPEN-POINTS.md](OPEN-POINTS.md) for what was verified and what was not.
+
+## System Architecture
+
+```
+          TAK region (Auckland, Portland for Test)                       Bedrock region (Sydney)
+ ┌───────────────────────────────────────────────────┐        ┌────────────────────────────────────┐
+ │ TAK Server (tak-infra)                            │        │ TAK-<n>-AiInfraBedrock             │
+ │   8089 CoT (mTLS)  8446 enrollment  8443 API      │        │   knowledge bases (S3 Vectors)     │
+ │        ▲                  ▲                       │        │   documents bucket + KMS key       │
+ │        │                  │                       │        │   action Lambdas + ArcGIS secret   │
+ │ ┌──────┴──────────────────┴────────┐  InvokeAgent │        │   Bedrock agent (script-created)   │
+ │ │ TAK-<n>-AiInfra: bot service     │──────────────┼───────►│                                    │
+ │ │ Fargate, one task, all bots      │              │        └────────────────────────────────────┘
+ │ └──────┬──────────────┬────────────┘              │
+ │  S3 bots.yaml   Secrets Manager (password, cert)  │        Provisioner Lambda (deploy time only):
+ │  (BaseInfra config bucket)                        │        S3 bots.yaml ─► Authentik (accounts, groups)
+ └───────────────────────────────────────────────────┘
+```
 
 ## Stack
 
@@ -48,7 +66,7 @@ The bot reaches TAK Server through the public service name from private subnets,
 
 ## Bedrock stack
 `TAK-<stackName>-AiInfraBedrock` is a second CloudFormation stack in `bedrock.region`. It exists because Auckland has no Bedrock Agents or Knowledge Bases. It is created when `bedrockStack.enabled` is true and `bedrock.region` differs from the TAK region (`CDK_DEFAULT_REGION`). When both are the same region, `bin/cdk.ts` prints one note and creates only the bot stack. The stack imports nothing from the other stacks and has no `Fn::ImportValue`, because CloudFormation cannot reference another region. Values pass through outputs, which the operator copies, and which the scripts read by exact name.
-Not tested against a live account.
+Deployed and checked on Test, see [OPEN-POINTS.md](OPEN-POINTS.md).
 | Resource | Notes |
 |---|---|
 | KMS key | Rotation on, alias `alias/TAK-<stackName>-AiInfraBedrock` |

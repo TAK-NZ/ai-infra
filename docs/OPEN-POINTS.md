@@ -8,7 +8,7 @@
 | Provisioner shape | Lambda-backed custom resource, run on every deploy | See [PROVISIONING.md](PROVISIONING.md) |
 | Path to TAK Server | Public service name from private subnets through the NAT gateway. Egress limited to ports 8089, 8446, 8443, 443 and 53, no ingress | tak-infra admits TAK Server ports only from the NLB security group and the NLB is internet-facing. No internal name exists. Host and ports are settings, so an internal name later is a configuration change ([follow-up](follow-ups/TAK-INFRA-REQUIREMENTS.md)) |
 | IAM scope for agents and knowledge bases | Lists in `cdk.json` (`bedrock.*`) | The S3 file is not visible at synth. The validator and a unit test check the config against the lists |
-| Startup check | `GET /Marti/api/groups/all` with the client certificate on 8443, behind a `GroupProbe` interface | Matches the group schema (`name`, `direction`, `active`) used by `node-tak`. The shape is unverified, so it is replaceable |
+| Startup check | `GET /Marti/api/groups/all` with the client certificate on 8443, behind a `GroupProbe` interface | Matches the group schema (`name`, `direction`, `active`) used by `node-tak`. Works on Test. The interface keeps it replaceable |
 | ECS service name | Fixed: `TAK-<stackName>-AiInfra-Bot` | The restart command in [CONFIG.md](CONFIG.md) needs a name that does not change. CloudFormation cannot replace a service that has a fixed name, so a later change that forces a replacement needs the name changed in the same deploy ([PARAMETERS.md](PARAMETERS.md)) |
 | One task for all bots | Single Fargate task, one connection per bot | Bots are unknown at synth time |
 | Rate limit and cost cap | Per-sender per-minute and per-bot daily call budget, off when unset | `InvokeAgent` returns no token counts |
@@ -27,37 +27,42 @@
 | Explicit stack names | `cdk deploy` and `cdk diff` name the stack | An app with two stacks needs it |
 | Test environment | Manual runbook, no workflow | See [RUNBOOK-TEST-BEDROCK.md](RUNBOOK-TEST-BEDROCK.md) |
 | Demo | Not moved | See the Demo section of the runbook |
-### Question for the user
-The agent script does not test on the draft alias and does not roll back. It updates the draft agent, prepares it, creates a new version through `update_agent_alias` and repoints the alias `live`. The task text described a test and an automatic rollback. The script was ported as it is. Whether to add a test call and a rollback is open.
-## Not tested against a live TAK Server or Authentik
-
-Everything below is covered by unit tests with fakes only.
-
+### Chat and provisioning (found on Test)
+| Point | Decision | Reason |
+|---|---|---|
+| Recognising a direct message | A chat is a DM to the bot when `dest callsign` matches, or when the chat room id or the recipient segment of the GeoChat event uid is the bot's uid. The second chat group member counts only without a room id | ATAK and WinTAK address a DM by callsign. CloudTAK addresses it by uid, and the bot received it without the `marti` destination. A group chat that lists the bot as a member has a group id there and is ignored |
+| Receipts | Delivered and read receipts carry `<marti><dest uid>` | CloudTAK's own receipts do, so TAK Server can route them to the sender |
+| Provisioner token on Test | The existing AuthInfra admin token secret (`AuthentikAdminTokenArn`) | Only the deploy-time Lambda reads it and the bot never holds it. The scoped token in [AUTH-INFRA-REQUIREMENTS.md](follow-ups/AUTH-INFRA-REQUIREMENTS.md) is the hardening step for Prod |
+| TAKTeamManager and the bot | `svc-ai-` in `AUTHENTIK_SYNC_IGNORED_USERNAME_PREFIXES` | The sweep replaces the membership of its owned groups; it keeps ignored-prefix members that are already there. See [TAKTEAMMANAGER-REQUIREMENTS.md](follow-ups/TAKTEAMMANAGER-REQUIREMENTS.md) |
+### Open decision
+The agent script does not test on the draft alias and does not roll back. It updates the draft agent, prepares it, creates a new version through `update_agent_alias` and repoints the alias `live`. It was ported as it is. Whether to add a test call and a rollback is open. The check script `scripts/bedrock/check-agent.py` covers the manual test.
+## Verified on Test
+Observed on Test (account in `us-west-2`, Bedrock stack in `ap-southeast-2`, bot `RELAY-2` in the real Response and Coordination groups). The operator confirmed that a CloudTAK direct message gets an answer.
+| Item | Observed |
+|---|---|
+| Enrollment on 8446 | Basic auth with the service account password works. The certificate subject is `CN=<account>,OU=TAK Unit,O=TAK`; it is valid for a year |
+| mTLS stream on 8089 | The enrollment CA chain is accepted as the only trust anchor. The service name `ops.test.tak.nz` matches the server certificate, so `takServer.tlsServerName` is not needed |
+| Group check | `GET /Marti/api/groups/all` on 8443 works. The bot is ready only when every group is present. New memberships reached the bot about 6 minutes after the provisioner ran, including the bot's reconnect backoff |
+| Provisioner | Creates the service account, sets the password once and adds the 37 groups as `tak_<name>`. Authentik's WAF did not block the Lambda. The password and certificate secrets were created |
+| TAKTeamManager | The sweep removed the bot from its owned groups. With `svc-ai-` in the ignored prefixes it kept them (the next sweep, around an hour later, is still to be observed) |
+| Chat | A CloudTAK DM reaches the bot without the `marti` destination and is answered |
+| Runtime | ARM64 Fargate with the Node 24 image, the S3 config source, the metric lines (the alarm exists and is `OK`) and the Node 22 Lambda |
+| Bedrock stack | Deployed in `ap-southeast-2`: S3 Vectors and Titan v2 work, 11 documents ingested, the ArcGIS Lambda geocodes and routes with the credentials |
+| Agent | The setup script created the agent. Knowledge base, route, GeoJSON and volcano questions and the marker call (`RETURN_CONTROL`) work through the `live` alias |
+| Bot to Sydney agent | A bot in `us-west-2` calls the agent in `ap-southeast-2` |
+## Not yet verified
 | Item | What is unknown |
 |---|---|
-| Enrollment on 8446 | Basic auth for service accounts, response shape, certificate subject (O, OU), whether `ca0..caN` arrive as PEM or bare base64 |
-| mTLS stream on 8089 | Acceptance of the stored chain. If the 8089 server certificate is not issued by the CA that signs client certificates, the connection fails |
-| `groups/all` | Response shape, acceptance of the client certificate on 8443, whether group changes need a reconnect |
-| Server certificate name | Whether the SAN covers the service name (otherwise set `takServer.tlsServerName`) |
-| Authentik calls | User `groups` as a list of primary keys, `set_password` response, `add_user` body, `POST /core/users/` with `type: service_account` |
-| Authentik group names | Whether the group name is `tak_<name>` and whether the bot belongs in the plain group (read and write) and not in `_READ` or `_WRITE`. The provisioner reports a group as missing when the name does not match, and the deploy still succeeds. The only signal is then the `BotsNotReady` alarm. Confirm with the TAKTeamManager owners and see [PROVISIONING.md](PROVISIONING.md) |
-| Token scope | Whether a token's group-add permission can be limited to a list of groups |
-| `AuthentikAiInfraTokenArn` | Proposed export. Does not exist in AuthInfra yet |
-| Token secret key | Whether the token secret uses a KMS key other than the BaseInfra key |
-| `InvokeAgent` | Streaming and `RETURN_CONTROL` against the real service. Whether `knowledgeBaseConfigurations` needs `bedrock:Retrieve` (it is granted on the allow-list) |
-| EMF | Ingestion of the metric lines |
-| Container | ARM64 Fargate run (the image was built and started on the build host architecture only), Node 22 test run, bundled Lambda in the Lambda runtime |
-| S3 | The S3 config source against real S3 |
-| CI | The GitHub workflows have not run, including the new Python, shellcheck and synth steps and the production deploy order |
-| Bedrock stack deploy | `TAK-<env>-AiInfraBedrock` has not been deployed. Only synthesis and unit tests ran |
-| S3 Vectors and Titan v2 in Sydney | Availability in the Test account in `ap-southeast-2` |
-| Agent script run | The script has not run against a live account. Only unit tests with fakes ran |
-| Document ingestion | Sync script and ingestion jobs against the new bucket |
-| Agent answers | Replies of the Sydney agent, including the action groups |
-| Inference profile | `au.anthropic.claude-sonnet-5-5` in Sydney from the Test account |
-| Bot to Sydney agent | A bot in `us-west-2` calling an agent in `ap-southeast-2` |
+| Receipts and markers in a client | That delivered and read receipts and markers from the bot show up in CloudTAK, ATAK and WinTAK |
+| ATAK and WinTAK | Direct messages addressed by callsign. Only CloudTAK was used |
+| `marti` removal | The bot saw no `marti` element in a CloudTAK message. That TAK Server removes it on delivery is inferred, not confirmed |
+| Long run | Connection stability over days, reconnect after a TAK Server restart, certificate renewal (60 days before expiry) |
+| TAKTeamManager sweep | That the bot survives the next sweeps with `svc-ai-` ignored |
+| SENTINEL, Demo and Prod | The second bot, group `Teams - NZDF`, the Demo and Prod stacks |
+| Token scope | Whether a token's group-add permission can be limited to a list of groups. `AuthentikAiInfraTokenArn` does not exist in AuthInfra yet |
+| CI | The GitHub workflows have not run, including the Python, shellcheck and synth steps and the production deploy order |
+| Limits | The per-sender rate limit and the daily cap against real traffic. They are off when unset |
 | Model note in the script | A comment in the script points at `docs/TAK_GPT_MODEL_BENCHMARK.md`, which is not in this repository |
-
 ## Follow-ups in other repositories
 
 Written as requirements in this repository. No change was made in those repositories.

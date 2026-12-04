@@ -1,16 +1,16 @@
 # Bot behaviour
 
-The bot is ported from the TAK-GPT plugin in `tak-infra` (`plugins/tak-gpt`). This page lists the behaviour as implemented. It is covered by unit tests against a fake TAK Server and a fake agent only. It has not run against a live TAK Server.
+The bot is ported from the TAK-GPT plugin in `tak-infra` (`plugins/tak-gpt`). This page lists the behaviour as implemented. It is covered by unit tests against a fake TAK Server and a fake agent, and it has run against the Test TAK Server with a CloudTAK user. [OPEN-POINTS.md](OPEN-POINTS.md) lists what was verified there and what was not (ATAK and WinTAK, receipts and markers in a client, long runs).
 
 ## Chat
 
 | Topic | Behaviour |
 |---|---|
-| Addressing | A chat event is for the bot when the destination callsign equals the configured callsign, or the callsign with spaces replaced by dashes |
+| Addressing | A chat event is a DM to the bot when a `dest callsign` equals the configured callsign or the callsign with spaces replaced by dashes (ATAK, WinTAK), or when the chat room id (`__chat@id`) or the recipient segment of the event uid (`GeoChat.<sender>.<recipient>.<id>`) is the bot uid (CloudTAK; TAK Server delivers it without the `marti` destination). Without a room id, the second chat group member (`uid1`) counts too. A group chat has a group or room id there, so it is ignored even when the bot is a member |
 | Bot uid | The callsign with spaces replaced by dashes. Presence `uid`, chat `uid0` and the `link` uid use it |
 | Session id | `<botName>:<senderUid>`. The sender uid is the `sourceID` in remarks if present, else `uid0`, else the event uid |
 | Reply destination and receipts | `uid0`, falling back to the event uid when it has the form `GeoChat.<src>.<bot>.<id>`. A chat with no usable sender uid is dropped with a warning |
-| Receipts | Delivered and read receipts are sent before the reply. Refused messages (rate limit, daily cap) get none |
+| Receipts | Delivered and read receipts are sent before the reply, each with `<marti><dest uid>` for the sender. Refused messages (rate limit, daily cap) get none |
 | Reply text | Characters above U+FFFF are removed (WinTAK), `& < >` escaped, text trimmed. Control characters that are invalid in XML are stripped |
 | Incoming text | Decoded once by the XML parser. Events containing `<!DOCTYPE` or `<!ENTITY`, and events over 1 MiB, are rejected before parsing |
 | Position | The prefix `[User: <callsign>, Location: <lat>, <lon>] ` is added only when both coordinates are non-zero |
