@@ -22,6 +22,7 @@
 - :pencil2: Not tested against a live account; see `docs/OPEN-POINTS.md`
 
 #### Add the bot service
+- :rocket: Add the `clean` script (removes compiled output next to the sources and the contents of `cdk.out`), so the sibling repos' chain `npm audit && npm ci && npm install && npm run clean && npm run build && npm run test:coverage` works
 - :tada: Scaffold the CDK app in the `media-infra` shape: context profiles `dev-test` (Demo) and `prod`, context overrides, validation, standard tags, and CloudFormation imports from BaseInfra, TakInfra and AuthInfra. The stack imports the VPC, ECS cluster, KMS key and config bucket from BaseInfra.
 - :white_check_mark: Unit tests for imports, context overrides, tags, stack config and configuration validation
 - :tada: Bot service stack: one ARM64 Fargate task (stop before start, circuit breaker, private subnets, no public IP) with a task role scoped to the config object, the bot password and certificate secrets, the BaseInfra key and the configured Bedrock agents and knowledge bases; a security group without ingress; a `BotsNotReady` alarm with an optional SNS action (`monitoring.alarmTopicArn`)

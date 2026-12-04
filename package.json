@@ -11,6 +11,7 @@
     "test:python": "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s test/python -p \"test_*.py\"",
     "test:coverage": "unset CDK_DEFAULT_ACCOUNT && unset CDK_DEFAULT_REGION && jest --coverage",
     "cdk": "cdk",
+    "clean": "find bin lib test -type f \\( -name '*.js' -o -name '*.d.ts' \\) -not -path '*/node_modules/*' -delete; find cdk.out -mindepth 1 -delete 2>/dev/null || true",
     "dev": "npm run build && npm run test",
     "deploy:dev": "npm run build && cdk deploy --context envType=dev-test --no-warnings",
     "deploy:prod": "npm run build && cdk deploy --context envType=prod --no-warnings",
