@@ -43,6 +43,11 @@ jobs:
           if ! aws cloudformation describe-stacks --stack-name CDKToolkit 2>/dev/null; then
             npx cdk bootstrap aws://${{ secrets.PROD_AWS_ACCOUNT_ID }}/${{ secrets.PROD_AWS_REGION }} --context environment=prod
           fi
+          # The Bedrock stack deploys to bedrock.region, which differs from the TAK region
+          BEDROCK_REGION=$(jq -r '.context.prod.bedrock.region' cdk.json)
+          if ! aws cloudformation describe-stacks --stack-name CDKToolkit --region "$BEDROCK_REGION" 2>/dev/null; then
+            npx cdk bootstrap aws://${{ secrets.PROD_AWS_ACCOUNT_ID }}/"$BEDROCK_REGION" --context environment=prod
+          fi
 
       - name: Extract Image Tag
         id: images
@@ -60,5 +65,10 @@ jobs:
             ./scripts/github/validate-changeset.sh TAK-${{ vars.PROD_STACK_NAME }}-AiInfra
           fi
 
+      # The first tag creates the Bedrock stack with empty agent id lists in cdk.json.
+      # The ids are added afterwards (see docs/DEPLOYMENT_GUIDE.md).
+      - name: Deploy Production Bedrock stack
+        run: npm run cdk deploy -- TAK-${{ vars.PROD_STACK_NAME }}-AiInfraBedrock --context envType=prod --context stackName=${{ vars.PROD_STACK_NAME }} --require-approval never
+
       - name: Deploy Production
-        run: npm run cdk deploy -- --context envType=prod --context stackName=${{ vars.PROD_STACK_NAME }} --context usePreBuiltImages=true --context botImageTag=${{ steps.images.outputs.bot-tag }} --context provisionerRevision=${{ github.run_id }} --require-approval never
+        run: npm run cdk deploy -- TAK-${{ vars.PROD_STACK_NAME }}-AiInfra --context envType=prod --context stackName=${{ vars.PROD_STACK_NAME }} --context usePreBuiltImages=true --context botImageTag=${{ steps.images.outputs.bot-tag }} --context provisionerRevision=${{ github.run_id }} --require-approval never

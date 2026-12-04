@@ -2,6 +2,9 @@
 # CloudFormation change set validation
 
 STACK_NAME=${1}
+# TAK-<name>-AiInfra gives <name>
+ENV_NAME=${STACK_NAME#TAK-}
+ENV_NAME=${ENV_NAME%-AiInfra}
 CHANGE_SET_NAME="breaking-change-check-$(date +%s)"
 
 echo "🔍 Creating CloudFormation change set for $STACK_NAME..."
@@ -13,7 +16,7 @@ if ! aws cloudformation describe-stacks --stack-name "$STACK_NAME" >/dev/null 2>
 fi
 
 # Generate CDK template with same context as deployment
-npm run cdk synth -- --context envType=prod --context stackName=Demo > template.json
+npm run cdk synth -- "$STACK_NAME" --context envType=prod --context stackName="$ENV_NAME" --context bedrockStackEnabled=false > template.json
 
 # Create change set
 aws cloudformation create-change-set \

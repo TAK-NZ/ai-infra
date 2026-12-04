@@ -72,3 +72,31 @@ jobs:
 
       - name: Run CDK synthesis test
         run: npm run synth -- --context envType=dev-test --context usePreBuiltImages=true
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Run Python tests (Lambdas and agent script)
+        run: npm run test:python
+      - name: Shellcheck
+        run: shellcheck scripts/*.sh scripts/github/*.sh
+
+      # The Bedrock stack exists only when bedrock.region differs from the TAK region.
+      # Each layout below must write both templates, into its own output directory.
+      - name: Synthesize the Test layout
+        env:
+          CDK_DEFAULT_ACCOUNT: '123456789012'
+          CDK_DEFAULT_REGION: us-west-2
+        run: |
+          npm run synth -- --context envType=dev-test --context stackName=Demo --context usePreBuiltImages=true --output "$RUNNER_TEMP/cdk-test-layout"
+          test -f "$RUNNER_TEMP/cdk-test-layout/TAK-Demo-AiInfra.template.json"
+          test -f "$RUNNER_TEMP/cdk-test-layout/TAK-Demo-AiInfraBedrock.template.json"
+      - name: Synthesize the Prod layout
+        env:
+          CDK_DEFAULT_ACCOUNT: '123456789012'
+          CDK_DEFAULT_REGION: ap-southeast-6
+        run: |
+          npm run synth -- --context envType=prod --context usePreBuiltImages=true --output "$RUNNER_TEMP/cdk-prod-layout"
+          test -f "$RUNNER_TEMP/cdk-prod-layout/TAK-Prod-AiInfra.template.json"
+          test -f "$RUNNER_TEMP/cdk-prod-layout/TAK-Prod-AiInfraBedrock.template.json"
