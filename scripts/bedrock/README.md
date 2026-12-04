@@ -53,15 +53,11 @@ python3 scripts/bedrock/setup-bedrock-agent.py \
 5. Creates the agent or updates the DRAFT (instruction, model, orchestration prompt, knowledge bases, action groups) and prepares it. Then it updates the alias `live`: Bedrock creates a new version from DRAFT and points the alias at it.
 6. Writes the ids to SSM.
 
-The script does not send a test question and does not roll back. After a run, check the live alias yourself:
-
+The script does not send a test question and does not roll back. The AWS CLI has no `invoke-agent` command, so check the live alias with `check-agent.py`:
 ```bash
-aws bedrock-agent-runtime invoke-agent --region ap-southeast-2 \
-  --agent-id <agent-id> --agent-alias-id <agent-alias-id> \
-  --session-id check-1 --input-text "Where is the nearest fire station to Wellington?" /tmp/agent-answer.txt
-cat /tmp/agent-answer.txt
+python3 scripts/bedrock/check-agent.py --agent-id <agent-id> --alias-id <agent-alias-id> --region ap-southeast-2 \
+  "Where is the nearest fire station to Wellington?"
 ```
-
 To go back to the previous behaviour, point the alias at the previous agent version in the console or with `aws bedrock-agent update-agent-alias --routing-configuration agentVersion=<n>`.
 
 SSM parameters written to `/tak/<environment-lowercase>/bedrock/<kb-name>/`:

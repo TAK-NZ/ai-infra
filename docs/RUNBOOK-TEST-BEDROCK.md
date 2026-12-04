@@ -47,16 +47,14 @@ python3 scripts/bedrock/setup-bedrock-agent.py \
 ```
 Add `--profile <profile>` when needed. The script prints the agent id and the alias id and writes them to SSM. The service role is `BedrockAgentRole-nema-cdem-ap-southeast-2`, so the legacy role of the `us-west-2` agent is not reused.
 ## 5. Check the live alias
-The script runs no test call and does not roll back. Check the alias by hand:
+The script runs no test call and does not roll back. The AWS CLI has no `invoke-agent` command, so use the check script. It shows the answer, the tools the agent called and the knowledge base lookups:
 ```bash
-aws bedrock-agent-runtime invoke-agent --region ap-southeast-2 \
-  --agent-id <agent-id> --agent-alias-id <alias-id> \
-  --session-id runbook-check-1 \
-  --input-text "What is the role of NEMA?" \
-  /tmp/agent-answer.txt
-cat /tmp/agent-answer.txt
+python3 scripts/bedrock/check-agent.py --agent-id <agent-id> --alias-id <alias-id> --region ap-southeast-2 \
+  "What does the Group Controller do in CIMS?" \
+  "How long does it take to drive from Wellington Railway Station to Palmerston North?" \
+  "Create a hostile ground marker called Alpha at latitude -41.2865 and longitude 174.7762"
 ```
-The last argument is the file that receives the response. If the answer is wrong, repoint the alias to an earlier version with `aws bedrock-agent update-agent-alias` (see `scripts/bedrock/README.md`).
+Add `--profile <profile>` when needed. The marker question ends in `RETURN_CONTROL create_tak_map_marker`, which is what the bot service answers. If an answer is wrong, repoint the alias to an earlier version with `aws bedrock-agent update-agent-alias` (see `scripts/bedrock/README.md`).
 ## 6. Copy the ids
 In `cdk.json`, profile `dev-test`: `bedrock.region` is `ap-southeast-2`, `bedrock.agentIds` gets the agent id, `bedrock.knowledgeBaseIds` gets the `BedrockKbNemaCdemId` output. Or pass them on the command line in step 7: `--context bedrockRegion=ap-southeast-2 --context bedrockAgentIds=<id> --context bedrockKnowledgeBaseIds=<id>`.
 In the bots file (see [CONFIG.md](CONFIG.md)): `region: ap-southeast-2`, `agentId`, `agentAliasId`, `knowledgeBaseId`. Validate and upload:

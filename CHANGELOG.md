@@ -22,6 +22,7 @@
 - :pencil2: Not tested against a live account; see `docs/OPEN-POINTS.md`
 
 #### Add the bot service
+- :tada: Add `scripts/bedrock/check-agent.py` to question an agent alias and show its tools, knowledge base lookups and returned-control calls, because the AWS CLI has no `invoke-agent` command; the runbook and the script README use it
 - :rocket: Add the `clean` script (removes compiled output next to the sources and the contents of `cdk.out`), so the sibling repos' chain `npm audit && npm ci && npm install && npm run clean && npm run build && npm run test:coverage` works
 - :tada: Scaffold the CDK app in the `media-infra` shape: context profiles `dev-test` (Demo) and `prod`, context overrides, validation, standard tags, and CloudFormation imports from BaseInfra, TakInfra and AuthInfra. The stack imports the VPC, ECS cluster, KMS key and config bucket from BaseInfra.
 - :white_check_mark: Unit tests for imports, context overrides, tags, stack config and configuration validation
