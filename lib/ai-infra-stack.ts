@@ -127,6 +127,8 @@ export class AiInfraStack extends cdk.Stack {
         groupPrefix: envConfig.provisioner.groupPrefix ?? 'tak_',
         revision: envConfig.provisioner.revision ?? 'unset',
       });
+      // The accounts and password secrets must exist before the task starts
+      botService.service.node.addDependency(provisioner);
     }
 
     // =================

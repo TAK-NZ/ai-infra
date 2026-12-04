@@ -62,7 +62,7 @@ In the bots file (see [CONFIG.md](CONFIG.md)): `region: ap-southeast-2`, `agentI
 cd service && npm run config:validate -- <file> --env-config ../config/examples/test.cdk-context.json --profile test
 cd .. && scripts/upload-config.sh Demo <file>
 ```
-`config/examples/test.cdk-context.json` holds the Test allow-list (the Sydney agent and knowledge base), because `cdk.json` `dev-test` carries the Demo ids. `config/examples/test.bots.yaml` is the Test seed (disabled). `config/examples/test-isolated.bots.yaml` is the same bot enabled in the single group `AI-Test`, for the functional test in step 8.
+`config/examples/test.cdk-context.json` holds the Test allow-list (the Sydney agent and knowledge base), because `cdk.json` `dev-test` carries the Demo ids. `config/examples/test.bots.yaml` is the Test seed (disabled). Step 8 enables it.
 ## 7. Deploy the bot stack in us-west-2
 ```bash
 npm run build && npm run cdk deploy -- TAK-Demo-AiInfra \
@@ -77,8 +77,29 @@ npm run build && npm run cdk deploy -- TAK-Demo-AiInfra \
   --require-approval never
 ```
 The ids are the Test Sydney agent and knowledge base. There is no pre-built bot image in the BaseInfra ECR repository of Test (the build workflows have not run), so the command does not set `usePreBuiltImages`. The `dev-test` default `false` makes CDK build the `linux/arm64` image from `docker/ai-infra/Dockerfile` during the deploy. On an x86 machine this runs under qemu and takes several minutes. The first deploy of the stack needs `ai-infra/bots.yaml` in the config bucket and the `password/<account>` secret to exist (step 6 and step 8).
-## 8. Test without TAKTeamManager
-Upload `config/examples/test-isolated.bots.yaml` (see its header for the Authentik group, service account and password secret to create first). Otherwise follow the first-run steps in [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md): enable one bot with a callsign that differs from the plugin bot, upload the file, restart the service with the command that `upload-config.sh` prints (see [CONFIG.md](CONFIG.md)), then watch the log group and `BotsNotReady`. Create the account and the `password/<account>` secret by hand when the provisioner is off.
+## 8. Run RELAY-2 in the real groups on Test
+The bot joins the groups of the seed (17 "Response - ..." and 20 "Coordination - ..." groups, 37 in all). TAKTeamManager owns them and removes unknown members when its reconcile or sweep runs. The reconcile settings (`BULK_GROUP_RECONCILE_ENABLED`, `OWNED_GROUP_SWEEP_ENABLED`) are not set in the Test TeamManager task definitions, so nothing should remove the bot there. Check again when you see the bot lose a group.
+1. Enable the bot in a copy of the seed and upload it (the validator runs first):
+```bash
+sed 's/enabled: false/enabled: true/' config/examples/test.bots.yaml > /tmp/test-bots-enabled.yaml
+cd service && npm run config:validate -- /tmp/test-bots-enabled.yaml --env-config ../config/examples/test.cdk-context.json --profile test && cd ..
+scripts/upload-config.sh Demo /tmp/test-bots-enabled.yaml
+```
+2. Deploy the bot stack with the provisioner. The provisioner creates `svc-ai-relay`, the secret `TAK-Demo-AiInfra/bots/password/svc-ai-relay` and the memberships. The service starts after it:
+```bash
+export AWS_REGION=us-west-2
+ADMIN_TOKEN_ARN=$(aws cloudformation list-exports --query "Exports[?Name=='TAK-Demo-AuthInfra-AuthentikAdminTokenArn'].Value" --output text)
+npm run build && npm run cdk deploy -- TAK-Demo-AiInfra \
+  --context envType=dev-test --context stackName=Demo \
+  --context tak-project="TAK on AWS" --context tak-component="AiInfra" \
+  --context tak-region=us-west-2 --context bedrockRegion=ap-southeast-2 \
+  --context bedrockAgentIds=LFJGHQCKJS --context bedrockKnowledgeBaseIds=YODVLOMG5K \
+  --context provisionerEnabled=true --context provisionerAuthentikTokenSecretArn="$ADMIN_TOKEN_ARN" \
+  --require-approval never
+```
+3. Read the provisioner log for the summary. A group that does not exist as `tak_<name>` is counted as missing; the other groups are still joined.
+4. Wait about 4 minutes for TAK Server to see the memberships, then message `RELAY-2` from a user in one of the groups. Watch `/aws/ecs/TAK-Demo-AiInfra-Bot` and the alarm `BotsNotReady`.
+5. To stop it: set `enabled: false`, upload and restart (the command `upload-config.sh` prints).
 ## Prod
 The same commands with `envType=prod`, `tak-region=ap-southeast-6` and the prod `stackName`. Deploy the Bedrock stack first; the production tag workflow does this too and bootstraps the region. The first tag creates the stack with empty id lists. Do steps 2 to 6 afterwards, put the ids in `cdk.json` and `bots.yaml`, then deploy again. Prod has two knowledge bases, `nema-cdem` and `nzdf`. The SENTINEL agent uses both: `--kb-name nzdf --extra-kb-name nema-cdem --system-prompt-file scripts/bedrock/nzdf_rag_responder.txt`.
 ## Demo

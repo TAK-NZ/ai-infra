@@ -50,15 +50,6 @@ describe('seed configs', () => {
     assert.equal(test.bots[0]?.groups.length, 37);
   });
 
-  it('the isolated Test config enables one bot in AI-Test and passes the allow-list', () => {
-    const isolated = parseConfig(read('config/examples/test-isolated.bots.yaml'), env);
-    assert.equal(isolated.bots.length, 1);
-    assert.equal(isolated.bots[0]?.enabled, true);
-    assert.deepEqual(isolated.bots[0]?.groups, ['AI-Test']);
-    assert.equal(isolated.bots[0]?.callsign, 'RELAY-2');
-    assert.equal(isolated.bots[0]?.agentId, test.bots[0]?.agentId);
-    assert.deepEqual(checkAllowList(isolated, testContext.bedrock as never), []);
-  });
   it('Demo passes the allow-list from cdk.json context.dev-test', () => {
     assert.deepEqual(checkAllowList(demo, cdkJson.context['dev-test'].bedrock as never), []);
   });

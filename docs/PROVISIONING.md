@@ -55,4 +55,5 @@ TAKTeamManager replaces the membership of `Response - <region>` and `Coordinatio
 
 ## Requirements on AuthInfra
 
-A scoped token and its export are required: [AUTH-INFRA-REQUIREMENTS.md](follow-ups/AUTH-INFRA-REQUIREMENTS.md). The provisioner Lambda role reads the token secret and uses the BaseInfra key only. If the token secret is encrypted with another key, the role needs access to that key; this is not verified.
+The provisioner needs an Authentik API token in a Secrets Manager secret (a plain token string, readable with the BaseInfra key). Setting: `provisioner.authentikTokenSecretArn`, or the export `AuthentikAiInfraTokenArn` when AuthInfra provides it.
+**Test:** the provisioner is deployed with the existing AuthInfra admin token secret (export `AuthentikAdminTokenArn`). It is a superuser token, but only the deploy-time provisioner Lambda reads it. The running bot never holds it. This is the same use as AuthInfra's own automation. The scoped token in [AUTH-INFRA-REQUIREMENTS.md](follow-ups/AUTH-INFRA-REQUIREMENTS.md) limits what a leaked token can do. It is the hardening step for Prod and does not block Test. The provisioner Lambda role reads the token secret and uses the BaseInfra key only. If the token secret is encrypted with another key, the role needs access to that key; this is not verified.

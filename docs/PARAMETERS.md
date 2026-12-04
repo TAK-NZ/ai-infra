@@ -76,4 +76,4 @@ Set by the stack. Required: `CONFIG_BUCKET`, `CONFIG_KEY`, `SECRET_PREFIX`, `TAK
 |---|---|
 | BaseInfra | `VpcId`, `VpcCidrIpv4`, `SubnetPrivateA`, `SubnetPrivateB`, `EcsClusterArn`, `EcsClusterName`, `EcrArtifactsRepoArn`, `KmsKeyArn`, `S3EnvConfigArn` |
 | TakInfra | `TakServiceName` |
-| AuthInfra (provisioner only) | `AuthentikUrl`, `AuthentikAiInfraTokenArn`. AuthInfra does not export these yet ([follow-up](follow-ups/AUTH-INFRA-REQUIREMENTS.md)) |
+| AuthInfra (provisioner only) | `AuthentikUrl` (exists), `AuthentikAiInfraTokenArn` (does not exist yet, see the [follow-up](follow-ups/AUTH-INFRA-REQUIREMENTS.md); set `provisioner.authentikTokenSecretArn` instead) |

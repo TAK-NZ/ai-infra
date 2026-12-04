@@ -22,7 +22,7 @@ The Test commands are in [RUNBOOK-TEST-BEDROCK.md](RUNBOOK-TEST-BEDROCK.md). Wit
 | Bedrock agents and knowledge bases, their ids in `bedrock.agentIds` and `bedrock.knowledgeBaseIds`. Created by the Bedrock stack and the agent script, or by `tak-infra` in Demo | IAM scope |
 | CDK bootstrap in the Bedrock region | The Bedrock stack |
 | Image `bot-<version>-r<imageRevision>` in the BaseInfra ECR repository | `usePreBuiltImages` true |
-| For the provisioner: AuthInfra export `AuthentikAiInfraTokenArn` (or `provisionerAuthentikTokenSecretArn`) and `AuthentikUrl` | [PROVISIONING.md](PROVISIONING.md) |
+| For the provisioner: AuthInfra export `AuthentikUrl` (exists) and a token secret: the export `AuthentikAiInfraTokenArn` (does not exist yet) or `provisionerAuthentikTokenSecretArn` | [PROVISIONING.md](PROVISIONING.md) |
 | Groups in Authentik named `tak_<group>` for each `groups` entry of a bot (the prefix is `provisioner.groupPrefix`) | Membership |
 | A valid `ai-infra/bots.yaml` in the BaseInfra config bucket before the first deploy | The bot exits and the provisioner fails when the object is missing |
 | Pins in TAKTeamManager for bot accounts | [follow-up](follow-ups/TAKTEAMMANAGER-REQUIREMENTS.md) |

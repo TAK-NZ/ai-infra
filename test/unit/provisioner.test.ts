@@ -20,6 +20,13 @@ describe.each([
     });
   });
 
+  it('starts the bot service only after the provisioner has run', () => {
+    const resources = template.toJSON().Resources as Record<string, { Type: string; DependsOn?: string[] }>;
+    const customResource = Object.keys(resources).find((id) => resources[id]?.Type === 'AWS::CloudFormation::CustomResource');
+    const service = Object.values(resources).find((r) => r.Type === 'AWS::ECS::Service');
+    expect(customResource).toBeDefined();
+    expect(service?.DependsOn).toContain(customResource);
+  });
   it('runs the handler on Node 22 with the environment it reads and no Authentik token value', () => {
     template.hasResourceProperties('AWS::Lambda::Function', {
       Runtime: 'nodejs22.x',

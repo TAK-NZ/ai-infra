@@ -15,7 +15,7 @@ The ai-infra provisioner ([PROVISIONING.md](../PROVISIONING.md)) needs an Authen
 | Secret | `{stackName}/Authentik/AiInfra-API-Token` in `lib/constructs/secrets-manager.ts`, added to `SecretsConfig.authentik` |
 | Worker variable | `AUTHENTIK_BOOTSTRAP_AIINFRA_TOKEN` in `lib/constructs/authentik-worker.ts` |
 | CloudFormation export | `AuthentikAiInfraTokenArn`, through `lib/auth-infra-stack.ts` and `lib/outputs.ts` |
-| Also needed | An `AuthentikUrl` export (ai-infra imports it for the provisioner) |
+| Already there | The `AuthentikUrl` export (ai-infra imports it for the provisioner) |
 
 ## Permissions
 
