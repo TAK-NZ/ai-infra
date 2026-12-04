@@ -10,6 +10,7 @@ import {
   buildReceipt,
   escapeAttr,
   extractChat,
+  isAddressedToBot,
   parseEvent,
   resolveCotType,
   type BotIdentity,
@@ -82,7 +83,8 @@ describe('parseEvent and extractChat', () => {
   it('reads chat fields', () => {
     const chat = extractChat(parseEvent(chatEvent()), BOT_UID);
     assert.ok(chat);
-    assert.equal(chat.destCallsign, 'RELAY-2');
+    assert.deepEqual(chat.destCallsigns, ['RELAY-2']);
+    assert.deepEqual(chat.destUids, []);
     assert.equal(chat.senderCallsign, 'Alice');
     assert.equal(chat.senderUid, 'ANDROID-1234');
     assert.equal(chat.replyUid, 'ANDROID-1234');
@@ -90,6 +92,21 @@ describe('parseEvent and extractChat', () => {
     assert.equal(chat.text, 'hello');
   });
 
+  it('reads a chat that is addressed by uid (CloudTAK) and records the chat id', () => {
+    const chat = extractChat(parseEvent(chatEvent({ addressBy: 'uid' })), BOT_UID);
+    assert.ok(chat);
+    assert.deepEqual(chat.destCallsigns, []);
+    assert.deepEqual(chat.destUids, ['RELAY-2']);
+    assert.equal(chat.chatId, 'RELAY-2');
+  });
+  it('decides when a chat is addressed to the bot', () => {
+    const dm = (opts: Parameters<typeof chatEvent>[0]) => extractChat(parseEvent(chatEvent(opts)), BOT_UID)!;
+    assert.equal(isAddressedToBot(dm({}), 'RELAY-2', BOT_UID), true);
+    assert.equal(isAddressedToBot(dm({ addressBy: 'uid' }), 'RELAY-2', BOT_UID), true);
+    assert.equal(isAddressedToBot(dm({ addressBy: 'uid', chatId: 'group-1' }), 'RELAY-2', BOT_UID), false);
+    assert.equal(isAddressedToBot(dm({ dest: 'OTHER', addressBy: 'uid' }), 'RELAY-2', BOT_UID), false);
+    assert.equal(isAddressedToBot(dm({ dest: 'OTHER' }), 'RELAY-2', BOT_UID), false);
+  });
   it('uses remarks sourceID for the sender and uid0 for the reply', () => {
     const chat = extractChat(parseEvent(chatEvent({ sourceId: 'WINTAK-9' })), BOT_UID);
     assert.equal(chat?.senderUid, 'WINTAK-9');
@@ -156,6 +173,8 @@ describe('builders', () => {
     assert.equal(parseEvent(read).type, 'b-t-f-r');
     assert.match(delivered, /messageId="msg-1"/);
     assert.match(delivered, /<chatgrp uid0="RELAY-2" uid1="ANDROID-1234" id="ANDROID-1234"\/>/);
+    assert.match(delivered, /<marti><dest uid="ANDROID-1234"\/><\/marti>/);
+    assert.match(read, /<marti><dest uid="ANDROID-1234"\/><\/marti>/);
   });
 
   it('builds presence with group, role and CoT type, stale after 30 s', () => {

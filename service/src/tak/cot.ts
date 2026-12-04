@@ -144,9 +144,6 @@ function attr(node: unknown, name: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-function first(value: unknown): unknown {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 function toNumber(value: string | undefined): number {
   const parsed = value === undefined ? 0 : Number(value);
@@ -180,8 +177,12 @@ export function parseEvent(xml: string): ParsedEvent {
 
 export interface ChatInfo {
   eventUid: string;
-  /** Callsign the message was sent to (`marti/dest@callsign`) */
-  destCallsign: string;
+  /** Callsigns the message was sent to (`marti/dest@callsign`). ATAK and WinTAK address a DM this way. */
+  destCallsigns: string[];
+  /** Uids the message was sent to (`marti/dest@uid`). CloudTAK addresses a DM this way. */
+  destUids: string[];
+  /** The chat room id (`__chat@id`, else `chatgrp@id`): the recipient's uid in a DM, a room or group id otherwise */
+  chatId: string | undefined;
   senderCallsign: string | undefined;
   /** Session and marker identity: remarks sourceID, then uid0, then the event uid */
   senderUid: string;
@@ -209,12 +210,17 @@ function replyUidFor(uid0: string | undefined, eventUid: string, botUid: string)
   return uid0 ?? '';
 }
 
-/** Chat fields of a `b-t-f` event, or undefined when it has no remarks or no destination callsign */
+function asList(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : value === undefined ? [] : [value];
+}
+/** Chat fields of a `b-t-f` event, or undefined when it has no remarks or no destination */
 export function extractChat(event: ParsedEvent, botUid: string): ChatInfo | undefined {
   const remarks = event.detail.remarks;
   if (remarks === undefined) return undefined;
-  const destCallsign = attr(first(asNode(event.detail.marti)?.dest), 'callsign');
-  if (destCallsign === undefined) return undefined;
+  const dests = asList(asNode(event.detail.marti)?.dest);
+  const destCallsigns = dests.map((d) => attr(d, 'callsign')).filter((v): v is string => v !== undefined);
+  const destUids = dests.map((d) => attr(d, 'uid')).filter((v): v is string => v !== undefined);
+  if (destCallsigns.length === 0 && destUids.length === 0) return undefined;
   const chat = asNode(event.detail.__chat);
   const chatgrp = asNode(chat?.chatgrp);
   const uid0 = attr(chatgrp, 'uid0');
@@ -222,7 +228,9 @@ export function extractChat(event: ParsedEvent, botUid: string): ChatInfo | unde
   const text = typeof remarks === 'string' ? remarks : String(asNode(remarks)?.['#text'] ?? '');
   return {
     eventUid: event.uid,
-    destCallsign,
+    destCallsigns,
+    destUids,
+    chatId: attr(chat, 'id') ?? attr(chatgrp, 'id'),
     senderCallsign: attr(chat, 'senderCallsign'),
     senderUid: sourceId ? sourceId : uid0 ? uid0 : event.uid,
     replyUid: replyUidFor(uid0, event.uid, botUid),
@@ -233,6 +241,15 @@ export function extractChat(event: ParsedEvent, botUid: string): ChatInfo | unde
   };
 }
 
+/**
+ * True when the chat is a message to this bot. ATAK and WinTAK address a DM with `dest callsign`.
+ * CloudTAK addresses it with `dest uid`; a group chat also carries a `dest uid` for each member, so
+ * a uid match only counts when the chat room id is the bot's own uid (a direct message).
+ */
+export function isAddressedToBot(chat: ChatInfo, callsign: string, botUid: string): boolean {
+  if (chat.destCallsigns.some((c) => c === callsign || c === botUid)) return true;
+  return chat.destUids.includes(botUid) && chat.chatId === botUid;
+}
 // ---------------------------------------------------------------------------
 // Builders
 
@@ -319,7 +336,8 @@ export function buildReceipt(
     POINT +
     `<detail><__chatreceipt parent="RootContactGroup" groupOwner="false" messageId="${id}" chatroom="${dstCallsign}" id="${dst}" senderCallsign="${escapeAttr(bot.callsign)}">` +
     `<chatgrp uid0="${src}" uid1="${dst}" id="${dst}"/></__chatreceipt>` +
-    `<link uid="${src}" type="a-f-G-U-C-I" relation="p-p"/></detail></event>`
+    `<link uid="${src}" type="a-f-G-U-C-I" relation="p-p"/>` +
+    `<marti><dest uid="${dst}"/></marti></detail></event>`
   );
 }
 

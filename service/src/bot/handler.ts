@@ -6,6 +6,7 @@ import {
   buildChat,
   buildReceipt,
   extractChat,
+  isAddressedToBot,
   parseEvent,
   type BotIdentity,
   type ChatInfo,
@@ -65,8 +66,14 @@ export class ChatHandler {
     if (!this.deps.isReady()) return;
     if (event.type.toLowerCase() !== 'b-t-f') return;
     const chat = extractChat(event, this.botUid);
-    if (!chat) return;
-    if (chat.destCallsign !== bot.callsign && chat.destCallsign !== this.botUid) return;
+    if (!chat) {
+      log.debug('Chat ignored: no text or no destination', { eventUid: event.uid });
+      return;
+    }
+    if (!isAddressedToBot(chat, bot.callsign, this.botUid)) {
+      log.debug('Chat ignored: not addressed to the bot', { eventUid: event.uid, destCallsigns: chat.destCallsigns, destUids: chat.destUids, chatId: chat.chatId });
+      return;
+    }
     if (chat.senderUid === this.botUid || chat.replyUid === this.botUid) return;
     if (chat.replyUid === '') {
       log.warn('Chat has no sender uid to reply to', { messageId: chat.messageId });

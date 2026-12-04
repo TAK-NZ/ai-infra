@@ -113,6 +113,26 @@ describe('chat handling', () => {
     await FakeTakServer.until(() => h.events('b-t-f').length === 2, 3000, 'second reply');
   });
 
+  it('answers a CloudTAK direct message that is addressed by uid only', async () => {
+    const h = await start({ agent: () => 'from cloudtak' });
+    await ready(h);
+    h.tak.push(chatEvent({ dest: 'RELAY-2', addressBy: 'uid', uid0: 'ANDROID-CloudTAK-chris@example.org', senderCallsign: 'Chris' }));
+    await h.tak.waitFor((xml) => xml.includes('>from cloudtak<'));
+    const types = h.events().map((e) => e.type).filter((t) => t.startsWith('b-t-f'));
+    assert.deepEqual(types, ['b-t-f-d', 'b-t-f-r', 'b-t-f']);
+    assert.match(h.events('b-t-f')[0]!.xml, /<marti><dest uid="ANDROID-CloudTAK-chris@example.org"\/><\/marti>/);
+    assert.match(h.events('b-t-f-r')[0]!.xml, /<marti><dest uid="ANDROID-CloudTAK-chris@example.org"\/><\/marti>/);
+  });
+  it('does not answer a group chat that lists the bot as one of the members', async () => {
+    const h = await start();
+    await ready(h);
+    h.tak.push(chatEvent({ dest: 'RELAY-2', addressBy: 'uid', chatId: 'some-group-id', remarks: 'to the group' }));
+    h.tak.push(chatEvent({ remarks: 'real' }));
+    await h.tak.waitFor((xml) => xml.includes('echo:'));
+    await h.supervisor.idle();
+    assert.equal(h.agent.requests.length, 1);
+    assert.equal(h.events('b-t-f-d').length, 1);
+  });
   it('ignores other callsigns, b-t-f-s events, its own events and non-chat events', async () => {
     const h = await start();
     await ready(h);
