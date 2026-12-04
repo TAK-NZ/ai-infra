@@ -67,11 +67,19 @@ export class ChatHandler {
     if (event.type.toLowerCase() !== 'b-t-f') return;
     const chat = extractChat(event, this.botUid);
     if (!chat) {
-      log.debug('Chat ignored: no text or no destination', { eventUid: event.uid });
+      log.debug('Chat ignored: no remarks', { eventUid: event.uid, detailElements: Object.keys(event.detail) });
       return;
     }
     if (!isAddressedToBot(chat, bot.callsign, this.botUid)) {
-      log.debug('Chat ignored: not addressed to the bot', { eventUid: event.uid, destCallsigns: chat.destCallsigns, destUids: chat.destUids, chatId: chat.chatId });
+      log.debug('Chat ignored: not addressed to the bot', {
+        eventUid: event.uid,
+        destCallsigns: chat.destCallsigns,
+        destUids: chat.destUids,
+        chatId: chat.chatId,
+        recipientUid: chat.recipientUid,
+        uidRecipient: chat.uidRecipient,
+        detailElements: Object.keys(event.detail),
+      });
       return;
     }
     if (chat.senderUid === this.botUid || chat.replyUid === this.botUid) return;

@@ -103,7 +103,7 @@ describe('parseEvent and extractChat', () => {
     const dm = (opts: Parameters<typeof chatEvent>[0]) => extractChat(parseEvent(chatEvent(opts)), BOT_UID)!;
     assert.equal(isAddressedToBot(dm({}), 'RELAY-2', BOT_UID), true);
     assert.equal(isAddressedToBot(dm({ addressBy: 'uid' }), 'RELAY-2', BOT_UID), true);
-    assert.equal(isAddressedToBot(dm({ addressBy: 'uid', chatId: 'group-1' }), 'RELAY-2', BOT_UID), false);
+    assert.equal(isAddressedToBot(dm({ addressBy: 'uid', chatId: 'group-1', eventUid: 'GeoChat.ANDROID-1234.group-1.abc' }), 'RELAY-2', BOT_UID), false);
     assert.equal(isAddressedToBot(dm({ dest: 'OTHER', addressBy: 'uid' }), 'RELAY-2', BOT_UID), false);
     assert.equal(isAddressedToBot(dm({ dest: 'OTHER' }), 'RELAY-2', BOT_UID), false);
   });
@@ -125,11 +125,23 @@ describe('parseEvent and extractChat', () => {
     assert.equal(extractChat(parseEvent(chatEvent({ remarks: 'Tom &amp; Jerry &lt;3' })), BOT_UID)?.text, 'Tom & Jerry <3');
   });
 
-  it('returns undefined without remarks or destination', () => {
+  it('returns undefined without remarks', () => {
     const noRemarks = chatEvent().replace(/<remarks.*<\/remarks>/, '');
     assert.equal(extractChat(parseEvent(noRemarks), BOT_UID), undefined);
-    const noDest = chatEvent().replace(/<marti>.*<\/marti>/, '');
-    assert.equal(extractChat(parseEvent(noDest), BOT_UID), undefined);
+  });
+  it('recognises a DM after TAK Server removed the marti destination', () => {
+    const chat = extractChat(parseEvent(chatEvent({ stripMarti: true, addressBy: 'uid' })), BOT_UID)!;
+    assert.deepEqual(chat.destCallsigns, []);
+    assert.deepEqual(chat.destUids, []);
+    assert.equal(isAddressedToBot(chat, 'RELAY-2', BOT_UID), true);
+    const byEventUid = extractChat(parseEvent(chatEvent({ stripMarti: true, chatId: 'unrelated' })), BOT_UID)!;
+    assert.equal(isAddressedToBot(byEventUid, 'RELAY-2', BOT_UID), true);
+  });
+  it('does not take a group chat for a DM when only uid1 or the destination names the bot', () => {
+    const group = (opts: Parameters<typeof chatEvent>[0]) =>
+      extractChat(parseEvent(chatEvent({ chatId: 'group-1', eventUid: 'GeoChat.ANDROID-1234.group-1.abc', ...opts })), BOT_UID)!;
+    assert.equal(isAddressedToBot(group({ stripMarti: true }), 'RELAY-2', BOT_UID), false);
+    assert.equal(isAddressedToBot(group({ addressBy: 'uid' }), 'RELAY-2', BOT_UID), false);
   });
 
   it('reads the position', () => {

@@ -123,10 +123,18 @@ describe('chat handling', () => {
     assert.match(h.events('b-t-f')[0]!.xml, /<marti><dest uid="ANDROID-CloudTAK-chris@example.org"\/><\/marti>/);
     assert.match(h.events('b-t-f-r')[0]!.xml, /<marti><dest uid="ANDROID-CloudTAK-chris@example.org"\/><\/marti>/);
   });
+  it('answers a direct message from which TAK Server removed the marti destination', async () => {
+    const h = await start({ agent: () => 'no marti' });
+    await ready(h);
+    h.tak.push(chatEvent({ stripMarti: true, addressBy: 'uid', uid0: 'ANDROID-CloudTAK-chris@example.org', senderCallsign: 'Chris', eventUid: 'GeoChat.ANDROID-CloudTAK-chris@example.org.RELAY-2.f99a' }));
+    await h.tak.waitFor((xml) => xml.includes('>no marti<'));
+    const types = h.events().map((e) => e.type).filter((t) => t.startsWith('b-t-f'));
+    assert.deepEqual(types, ['b-t-f-d', 'b-t-f-r', 'b-t-f']);
+  });
   it('does not answer a group chat that lists the bot as one of the members', async () => {
     const h = await start();
     await ready(h);
-    h.tak.push(chatEvent({ dest: 'RELAY-2', addressBy: 'uid', chatId: 'some-group-id', remarks: 'to the group' }));
+    h.tak.push(chatEvent({ dest: 'RELAY-2', addressBy: 'uid', chatId: 'some-group-id', eventUid: 'GeoChat.ANDROID-1234.some-group-id.g1', remarks: 'to the group' }));
     h.tak.push(chatEvent({ remarks: 'real' }));
     await h.tak.waitFor((xml) => xml.includes('echo:'));
     await h.supervisor.idle();

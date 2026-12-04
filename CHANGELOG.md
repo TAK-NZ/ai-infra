@@ -22,6 +22,7 @@
 - :pencil2: Not tested against a live account; see `docs/OPEN-POINTS.md`
 
 #### Add the bot service
+- :bug: The bot recognises a direct message from the chat room id, the event uid or the second chat group member when TAK Server has removed the `marti` destination (the bot received a CloudTAK message on Test and ignored it); the ignore log lines now list the elements and fields it saw
 - :pencil2: Document that TAKTeamManager's sweep removes the bot from its owned groups on Test, and that adding the prefix `svc-ai-` to its ignored username prefixes keeps it (all group families, no pins needed)
 - :bug: The bot answers direct messages that CloudTAK addresses by `dest uid` (it only accepted `dest callsign`, so CloudTAK messages were ignored); a group chat that lists the bot as a member is still ignored
 - :bug: Delivered and read receipts carry `<marti><dest uid>` so TAK Server routes them to the sender

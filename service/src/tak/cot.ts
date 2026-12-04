@@ -183,6 +183,10 @@ export interface ChatInfo {
   destUids: string[];
   /** The chat room id (`__chat@id`, else `chatgrp@id`): the recipient's uid in a DM, a room or group id otherwise */
   chatId: string | undefined;
+  /** The second member of the chat group (`chatgrp@uid1`): the recipient's uid in a DM */
+  recipientUid: string | undefined;
+  /** The recipient segment of a `GeoChat.<sender>.<recipient>.<message id>` event uid */
+  uidRecipient: string | undefined;
   senderCallsign: string | undefined;
   /** Session and marker identity: remarks sourceID, then uid0, then the event uid */
   senderUid: string;
@@ -213,14 +217,22 @@ function replyUidFor(uid0: string | undefined, eventUid: string, botUid: string)
 function asList(value: unknown): unknown[] {
   return Array.isArray(value) ? value : value === undefined ? [] : [value];
 }
-/** Chat fields of a `b-t-f` event, or undefined when it has no remarks or no destination */
+/** The recipient segment of `GeoChat.<sender>.<recipient>.<message id>`, when the bot's uid is that segment */
+function recipientSegment(eventUid: string, botUid: string): string | undefined {
+  if (!eventUid.startsWith('GeoChat.')) return undefined;
+  return eventUid.includes(`.${botUid}.`) ? botUid : undefined;
+}
+/**
+ * Chat fields of a `b-t-f` event, or undefined when it has no remarks. TAK Server removes the
+ * `marti` destination when it delivers a chat to a streaming client, so the destination lists can
+ * be empty: a DM is then recognised by the chat room id, the second chat group member or the event uid.
+ */
 export function extractChat(event: ParsedEvent, botUid: string): ChatInfo | undefined {
   const remarks = event.detail.remarks;
   if (remarks === undefined) return undefined;
   const dests = asList(asNode(event.detail.marti)?.dest);
   const destCallsigns = dests.map((d) => attr(d, 'callsign')).filter((v): v is string => v !== undefined);
   const destUids = dests.map((d) => attr(d, 'uid')).filter((v): v is string => v !== undefined);
-  if (destCallsigns.length === 0 && destUids.length === 0) return undefined;
   const chat = asNode(event.detail.__chat);
   const chatgrp = asNode(chat?.chatgrp);
   const uid0 = attr(chatgrp, 'uid0');
@@ -231,6 +243,8 @@ export function extractChat(event: ParsedEvent, botUid: string): ChatInfo | unde
     destCallsigns,
     destUids,
     chatId: attr(chat, 'id') ?? attr(chatgrp, 'id'),
+    recipientUid: attr(chatgrp, 'uid1'),
+    uidRecipient: recipientSegment(event.uid, botUid),
     senderCallsign: attr(chat, 'senderCallsign'),
     senderUid: sourceId ? sourceId : uid0 ? uid0 : event.uid,
     replyUid: replyUidFor(uid0, event.uid, botUid),
@@ -242,13 +256,17 @@ export function extractChat(event: ParsedEvent, botUid: string): ChatInfo | unde
 }
 
 /**
- * True when the chat is a message to this bot. ATAK and WinTAK address a DM with `dest callsign`.
- * CloudTAK addresses it with `dest uid`; a group chat also carries a `dest uid` for each member, so
- * a uid match only counts when the chat room id is the bot's own uid (a direct message).
+ * True when the chat is a direct message to this bot.
+ * - ATAK and WinTAK address a DM with `dest callsign`, when TAK Server leaves it in.
+ * - CloudTAK addresses a DM with `dest uid`, and TAK Server may remove the destination on delivery. A DM
+ *   carries the recipient's uid as the chat room id, as the second chat group member and in the event uid.
+ * A group chat that lists the bot as a member has a group or room id there, so it does not match.
  */
 export function isAddressedToBot(chat: ChatInfo, callsign: string, botUid: string): boolean {
   if (chat.destCallsigns.some((c) => c === callsign || c === botUid)) return true;
-  return chat.destUids.includes(botUid) && chat.chatId === botUid;
+  if (chat.chatId === botUid || chat.uidRecipient === botUid) return true;
+  // uid1 is only a recipient when there is no chat room id: a group chat lists members as uid1, uid2, ...
+  return chat.chatId === undefined && chat.recipientUid === botUid;
 }
 // ---------------------------------------------------------------------------
 // Builders

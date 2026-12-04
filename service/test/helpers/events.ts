@@ -12,6 +12,8 @@ export interface ChatEventOptions {
   addressBy?: 'callsign' | 'uid';
   /** __chat id / chatgrp id; defaults to the destination */
   chatId?: string;
+  /** Leave out `<marti>`, as TAK Server does when it delivers a chat to a streaming client */
+  stripMarti?: boolean;
 }
 
 export function chatEvent(options: ChatEventOptions = {}): string {
@@ -27,6 +29,6 @@ export function chatEvent(options: ChatEventOptions = {}): string {
     `<detail><__chat parent="RootContactGroup" messageId="msg-1" senderCallsign="${options.senderCallsign ?? 'Alice'}" chatroom="${dest}" id="${chatId}"><chatgrp id="${chatId}" uid1="${dest}"${uid0}/></__chat>` +
     `<link uid="ANDROID-1234" type="a-f-G-U-C" relation="p-p"/>` +
     `<remarks${source} time="2025-01-01T00:00:00Z" to="${dest}">${options.remarks ?? 'hello'}</remarks>` +
-    `<marti>${martiDest}</marti></detail></event>`
+    `${options.stripMarti ? '' : `<marti>${martiDest}</marti>`}</detail></event>`
   );
 }
