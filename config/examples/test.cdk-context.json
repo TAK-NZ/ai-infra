@@ -1,8 +1,16 @@
 {
-  "stackName": "Demo",
-  "bedrock": {
-    "region": "us-west-2",
-    "agentIds": ["VD0WWTPDKM"],
-    "knowledgeBaseIds": ["LIW8M4VS28"]
+  "context": {
+    "test": {
+      "stackName": "Demo",
+      "bedrock": {
+        "region": "ap-southeast-2",
+        "agentIds": [
+          "LFJGHQCKJS"
+        ],
+        "knowledgeBaseIds": [
+          "YODVLOMG5K"
+        ]
+      }
+    }
   }
 }

@@ -22,6 +22,7 @@
 - :pencil2: Not tested against a live account; see `docs/OPEN-POINTS.md`
 
 #### Add the bot service
+- :rocket: Test seed config and allow-list now point at the Sydney agent (`LFJGHQCKJS`, live alias `RBQPV4MOM7`) and knowledge base (`YODVLOMG5K`); add `config/examples/test-isolated.bots.yaml` (one enabled bot in the group `AI-Test`) for the functional test without TAKTeamManager
 - :tada: Add `scripts/bedrock/check-agent.py` to question an agent alias and show its tools, knowledge base lookups and returned-control calls, because the AWS CLI has no `invoke-agent` command; the runbook and the script README use it
 - :rocket: Add the `clean` script (removes compiled output next to the sources and the contents of `cdk.out`), so the sibling repos' chain `npm audit && npm ci && npm install && npm run clean && npm run build && npm run test:coverage` works
 - :tada: Scaffold the CDK app in the `media-infra` shape: context profiles `dev-test` (Demo) and `prod`, context overrides, validation, standard tags, and CloudFormation imports from BaseInfra, TakInfra and AuthInfra. The stack imports the VPC, ECS cluster, KMS key and config bucket from BaseInfra.

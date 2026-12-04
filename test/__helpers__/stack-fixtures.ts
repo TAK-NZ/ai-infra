@@ -1,6 +1,6 @@
 /**
  * Stack builders for the synth tests: a Demo-style stack (cdk.json dev-test, ap-southeast-2) and a
- * Test-style stack (config/examples/test.cdk-context.json, us-west-2, stackName Demo).
+ * Test-style stack (config/examples/test.cdk-context.json: stack in us-west-2, stackName Demo, Bedrock in ap-southeast-2).
  */
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -13,7 +13,7 @@ import { CDKTestHelper, CloudFormationResource, CloudFormationTemplate } from '.
 
 const root = join(__dirname, '..', '..');
 const cdkJson = JSON.parse(readFileSync(join(root, 'cdk.json'), 'utf8'));
-const testContext = JSON.parse(readFileSync(join(root, 'config', 'examples', 'test.cdk-context.json'), 'utf8'));
+const testContext = JSON.parse(readFileSync(join(root, 'config', 'examples', 'test.cdk-context.json'), 'utf8')).context.test;
 
 /** The feature flags from cdk.json, so the tests synthesize like `cdk synth` does */
 const featureFlags = Object.fromEntries(

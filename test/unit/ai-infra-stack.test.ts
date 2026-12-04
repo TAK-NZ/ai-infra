@@ -20,7 +20,7 @@ const sydneyBedrock = { region: 'ap-southeast-2', agentIds: ['AAAAAAAAAA'], know
 // `region` is the stack region (ECR image, secret ARNs). `bedrockRegion` is bedrock.region (agent and knowledge base ARNs).
 const styles = [
   { name: 'Demo-style (ap-southeast-2)', template: demoTemplate, region: 'ap-southeast-2', bedrockRegion: 'ap-southeast-2', agents: ['DVZVXNLGEU', '1I0ZNUIYMJ'], kbs: ['2FJXYNTYOF', 'CQMFKJIFTY'] },
-  { name: 'Test-style (us-west-2)', template: testStyleTemplate, region: 'us-west-2', bedrockRegion: 'us-west-2', agents: ['VD0WWTPDKM'], kbs: ['LIW8M4VS28'] },
+  { name: 'Test-style (stack us-west-2, Bedrock ap-southeast-2)', template: testStyleTemplate, region: 'us-west-2', bedrockRegion: 'ap-southeast-2', agents: ['LFJGHQCKJS'], kbs: ['YODVLOMG5K'] },
   {
     name: 'Test-Sydney (stack us-west-2, Bedrock ap-southeast-2)',
     template: () => synth(testStyleConfig({ bedrock: sydneyBedrock }), 'us-west-2').template,

@@ -12,9 +12,11 @@ const env = { secretPrefix: 'TAK-Demo-AiInfra/bots' };
 const cdkJson = JSON.parse(read('cdk.json')) as {
   context: { 'dev-test': { bedrock: { region: string; agentIds: string[]; knowledgeBaseIds: string[] } } };
 };
-const testContext = JSON.parse(read('config/examples/test.cdk-context.json')) as {
-  bedrock: { region: string; agentIds: string[]; knowledgeBaseIds: string[] };
-};
+const testContext = (
+  JSON.parse(read('config/examples/test.cdk-context.json')) as {
+    context: { test: { bedrock: { region: string; agentIds: string[]; knowledgeBaseIds: string[] } } };
+  }
+).context.test;
 
 describe('seed configs', () => {
   const demo = parseConfig(read('config/examples/demo.bots.yaml'), env);
@@ -39,19 +41,29 @@ describe('seed configs', () => {
     assert.equal(demo.bots[1]?.certSecretName, 'TAK-Demo-AiInfra/bots/cert/svc-ai-sentinel');
   });
 
-  it('Test has one RELAY bot in us-west-2', () => {
+  it('Test has one RELAY bot that uses the Sydney agent through the live alias', () => {
     assert.equal(test.bots.length, 1);
-    assert.equal(test.bots[0]?.region, 'us-west-2');
-    assert.equal(test.bots[0]?.agentId, 'VD0WWTPDKM');
-    assert.deepEqual(test.bots[0]?.allKnowledgeBaseIds, ['LIW8M4VS28']);
+    assert.equal(test.bots[0]?.region, 'ap-southeast-2');
+    assert.equal(test.bots[0]?.agentId, 'LFJGHQCKJS');
+    assert.equal(test.bots[0]?.agentAliasId, 'RBQPV4MOM7');
+    assert.deepEqual(test.bots[0]?.allKnowledgeBaseIds, ['YODVLOMG5K']);
     assert.equal(test.bots[0]?.groups.length, 37);
   });
 
+  it('the isolated Test config enables one bot in AI-Test and passes the allow-list', () => {
+    const isolated = parseConfig(read('config/examples/test-isolated.bots.yaml'), env);
+    assert.equal(isolated.bots.length, 1);
+    assert.equal(isolated.bots[0]?.enabled, true);
+    assert.deepEqual(isolated.bots[0]?.groups, ['AI-Test']);
+    assert.equal(isolated.bots[0]?.callsign, 'RELAY-2');
+    assert.equal(isolated.bots[0]?.agentId, test.bots[0]?.agentId);
+    assert.deepEqual(checkAllowList(isolated, testContext.bedrock as never), []);
+  });
   it('Demo passes the allow-list from cdk.json context.dev-test', () => {
     assert.deepEqual(checkAllowList(demo, cdkJson.context['dev-test'].bedrock as never), []);
   });
 
-  it('Test passes the allow-list from test.cdk-context.json', () => {
+  it('Test passes the allow-list from test.cdk-context.json (profile test)', () => {
     assert.deepEqual(checkAllowList(test, testContext.bedrock as never), []);
   });
 

@@ -59,9 +59,10 @@ Add `--profile <profile>` when needed. The marker question ends in `RETURN_CONTR
 In `cdk.json`, profile `dev-test`: `bedrock.region` is `ap-southeast-2`, `bedrock.agentIds` gets the agent id, `bedrock.knowledgeBaseIds` gets the `BedrockKbNemaCdemId` output. Or pass them on the command line in step 7: `--context bedrockRegion=ap-southeast-2 --context bedrockAgentIds=<id> --context bedrockKnowledgeBaseIds=<id>`.
 In the bots file (see [CONFIG.md](CONFIG.md)): `region: ap-southeast-2`, `agentId`, `agentAliasId`, `knowledgeBaseId`. Validate and upload:
 ```bash
-cd service && npm run config:validate -- <file> --env-config ../cdk.json --profile dev-test
+cd service && npm run config:validate -- <file> --env-config ../config/examples/test.cdk-context.json --profile test
 cd .. && scripts/upload-config.sh Demo <file>
 ```
+`config/examples/test.cdk-context.json` holds the Test allow-list (the Sydney agent and knowledge base), because `cdk.json` `dev-test` carries the Demo ids. `config/examples/test.bots.yaml` is the Test seed (disabled). `config/examples/test-isolated.bots.yaml` is the same bot enabled in the single group `AI-Test`, for the functional test in step 8.
 ## 7. Deploy the bot stack in us-west-2
 ```bash
 npm run build && npm run cdk deploy -- TAK-Demo-AiInfra \
@@ -70,14 +71,14 @@ npm run build && npm run cdk deploy -- TAK-Demo-AiInfra \
   --context tak-project="TAK on AWS" \
   --context tak-component="AiInfra" \
   --context tak-region=us-west-2 \
-  --context usePreBuiltImages=true \
   --context bedrockRegion=ap-southeast-2 \
-  --context bedrockAgentIds=<id> \
-  --context bedrockKnowledgeBaseIds=<id> \
+  --context bedrockAgentIds=LFJGHQCKJS \
+  --context bedrockKnowledgeBaseIds=YODVLOMG5K \
   --require-approval never
 ```
+The ids are the Test Sydney agent and knowledge base. There is no pre-built bot image in the BaseInfra ECR repository of Test (the build workflows have not run), so the command does not set `usePreBuiltImages`. The `dev-test` default `false` makes CDK build the `linux/arm64` image from `docker/ai-infra/Dockerfile` during the deploy. On an x86 machine this runs under qemu and takes several minutes. The first deploy of the stack needs `ai-infra/bots.yaml` in the config bucket and the `password/<account>` secret to exist (step 6 and step 8).
 ## 8. Test without TAKTeamManager
-Follow the first-run steps in [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md): enable one bot with a callsign that differs from the plugin bot, upload the file, restart the service with the command that `upload-config.sh` prints (see [CONFIG.md](CONFIG.md)), then watch the log group and `BotsNotReady`. Create the account and the `password/<account>` secret by hand when the provisioner is off.
+Upload `config/examples/test-isolated.bots.yaml` (see its header for the Authentik group, service account and password secret to create first). Otherwise follow the first-run steps in [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md): enable one bot with a callsign that differs from the plugin bot, upload the file, restart the service with the command that `upload-config.sh` prints (see [CONFIG.md](CONFIG.md)), then watch the log group and `BotsNotReady`. Create the account and the `password/<account>` secret by hand when the provisioner is off.
 ## Prod
 The same commands with `envType=prod`, `tak-region=ap-southeast-6` and the prod `stackName`. Deploy the Bedrock stack first; the production tag workflow does this too and bootstraps the region. The first tag creates the stack with empty id lists. Do steps 2 to 6 afterwards, put the ids in `cdk.json` and `bots.yaml`, then deploy again. Prod has two knowledge bases, `nema-cdem` and `nzdf`. The SENTINEL agent uses both: `--kb-name nzdf --extra-kb-name nema-cdem --system-prompt-file scripts/bedrock/nzdf_rag_responder.txt`.
 ## Demo
