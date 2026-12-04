@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ConfigSource } from '../../src/config/load.js';
 import { FetchAuthentikClient } from '../../src/provisioner/authentik-client.js';
-import { MAX_SUMMARY_BYTES, PHYSICAL_RESOURCE_ID, onEvent, responseSummary, type HandlerDeps } from '../../src/provisioner/handler.js';
+import { MAX_SUMMARY_BYTES, PHYSICAL_RESOURCE_ID, createOnEvent, handleEvent, responseSummary, type HandlerDeps } from '../../src/provisioner/handler.js';
 import type { BotSummary } from '../../src/provisioner/provision.js';
 import { FakeAuthentik, MemorySecretStore } from '../helpers/fake-authentik.js';
 
@@ -70,7 +70,7 @@ describe('provisioner handler', () => {
   });
 
   it('Create loads the config, reads the token and returns the summary without secrets', async () => {
-    const result = await onEvent({ RequestType: 'Create' }, deps);
+    const result = await handleEvent({ RequestType: 'Create' }, deps);
 
     assert.equal(result.PhysicalResourceId, PHYSICAL_RESOURCE_ID);
     assert.deepEqual(reads, [{ bucket: 'config-bucket', key: 'ai-infra/bots.yaml' }]);
@@ -86,25 +86,31 @@ describe('provisioner handler', () => {
     assert.equal(result.Data?.summary.includes(authentik.token), false);
   });
 
+  it('the Lambda entry point ignores the context argument the runtime passes as second argument', async () => {
+    const lambdaEntry = createOnEvent(() => deps) as unknown as (event: unknown, context: unknown) => ReturnType<typeof handleEvent>;
+    const result = await lambdaEntry({ RequestType: 'Create' }, { awsRequestId: 'abc', functionName: 'fn', getRemainingTimeInMillis: () => 1000 });
+    assert.equal(result.PhysicalResourceId, PHYSICAL_RESOURCE_ID);
+    assert.deepEqual(reads, [{ bucket: 'config-bucket', key: 'ai-infra/bots.yaml' }]);
+  });
   it('uses the group prefix from the environment', async () => {
     authentik.addGroup('other_Team 1');
-    const result = await onEvent({ RequestType: 'Create' }, { ...deps, env: { ...deps.env, AUTHENTIK_GROUP_PREFIX: 'other_' } });
+    const result = await handleEvent({ RequestType: 'Create' }, { ...deps, env: { ...deps.env, AUTHENTIK_GROUP_PREFIX: 'other_' } });
     const summary = JSON.parse(result.Data?.summary ?? '[]') as Array<{ added: number; missingGroups: number }>;
     assert.equal(summary[0]?.added, 1);
     assert.equal(summary[0]?.missingGroups, 0);
   });
   it('Update run after Create makes no create, set_password or add_user call', async () => {
-    await onEvent({ RequestType: 'Create' }, deps);
+    await handleEvent({ RequestType: 'Create' }, deps);
     authentik.requests.length = 0;
 
-    const result = await onEvent({ RequestType: 'Update', PhysicalResourceId: PHYSICAL_RESOURCE_ID }, deps);
+    const result = await handleEvent({ RequestType: 'Update', PhysicalResourceId: PHYSICAL_RESOURCE_ID }, deps);
 
     assert.equal(result.PhysicalResourceId, PHYSICAL_RESOURCE_ID);
     assert.equal(authentik.requests.filter((r) => r.method !== 'GET').length, 0);
   });
 
   it('Delete returns at once and calls nothing', async () => {
-    const result = await onEvent({ RequestType: 'Delete', PhysicalResourceId: PHYSICAL_RESOURCE_ID }, { ...deps, env: {} });
+    const result = await handleEvent({ RequestType: 'Delete', PhysicalResourceId: PHYSICAL_RESOURCE_ID }, { ...deps, env: {} });
 
     assert.deepEqual(result, { PhysicalResourceId: PHYSICAL_RESOURCE_ID });
     assert.equal(reads.length, 0);
@@ -115,7 +121,7 @@ describe('provisioner handler', () => {
 
   it('fails on an invalid config before the token is read', async () => {
     configText = 'bots: []';
-    await assert.rejects(onEvent({ RequestType: 'Create' }, deps), /Invalid bot config/);
+    await assert.rejects(handleEvent({ RequestType: 'Create' }, deps), /Invalid bot config/);
     assert.equal(tokenReads.length, 0);
     assert.equal(authentik.requests.length, 0);
   });
@@ -123,12 +129,12 @@ describe('provisioner handler', () => {
   it('fails when a required variable is missing', async () => {
     const env = { ...deps.env };
     delete env.AUTHENTIK_URL;
-    await assert.rejects(onEvent({ RequestType: 'Create' }, { ...deps, env }), /AUTHENTIK_URL/);
+    await assert.rejects(handleEvent({ RequestType: 'Create' }, { ...deps, env }), /AUTHENTIK_URL/);
   });
 
   it('fails the run when a bot is refused', async () => {
     authentik.addUser('svc-test', {});
-    await assert.rejects(onEvent({ RequestType: 'Create' }, deps), /takeover refused/);
+    await assert.rejects(handleEvent({ RequestType: 'Create' }, deps), /takeover refused/);
   });
 });
 

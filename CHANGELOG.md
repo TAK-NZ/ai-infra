@@ -22,6 +22,7 @@
 - :pencil2: Not tested against a live account; see `docs/OPEN-POINTS.md`
 
 #### Add the bot service
+- :bug: The provisioner Lambda no longer treats the Lambda context argument as its dependencies (the first Test deploy failed with `Cannot read properties of undefined (reading 'CONFIG_BUCKET')`); the entry point builds its own dependencies and a test calls it the way the runtime does
 - :bug: The bot service starts only after the provisioner has run, so the account and password secret exist when the task starts
 - :pencil2: Test runs RELAY-2 in the real Response and Coordination groups with the provisioner on, using the existing AuthInfra admin token for the deploy-time provisioner; the scoped token is the Prod hardening step. `AuthentikUrl` is documented as existing
 - :rocket: Test seed config and allow-list now point at the Sydney agent (`LFJGHQCKJS`, live alias `RBQPV4MOM7`) and knowledge base (`YODVLOMG5K`)

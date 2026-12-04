@@ -81,11 +81,11 @@ function defaultDeps(): HandlerDeps {
 }
 
 /**
- * Custom resource handler (cr.Provider onEvent). Create and Update provision the bots from the S3 config.
+ * Custom resource logic (cr.Provider onEvent). Create and Update provision the bots from the S3 config.
  * Delete does nothing: accounts, secrets and memberships are never removed.
  * The Authentik token is read here and nowhere else.
  */
-export async function onEvent(event: ProvisionerEvent, deps: HandlerDeps = defaultDeps()): Promise<ProvisionerResult> {
+export async function handleEvent(event: ProvisionerEvent, deps: HandlerDeps): Promise<ProvisionerResult> {
   if (event.RequestType === 'Delete') {
     return { PhysicalResourceId: event.PhysicalResourceId ?? PHYSICAL_RESOURCE_ID };
   }
@@ -120,3 +120,13 @@ export async function onEvent(event: ProvisionerEvent, deps: HandlerDeps = defau
     throw error;
   }
 }
+
+/**
+ * Builds the Lambda entry point. The Lambda runtime calls it as (event, context), so the second argument
+ * must never be read as dependencies: the dependencies come from the factory only.
+ */
+export function createOnEvent(createDeps: () => HandlerDeps): (event: ProvisionerEvent) => Promise<ProvisionerResult> {
+  return (event) => handleEvent(event, createDeps());
+}
+/** Lambda entry point: handler `onEvent` */
+export const onEvent = createOnEvent(defaultDeps);
