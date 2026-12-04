@@ -19,6 +19,12 @@ Select a profile with `--context envType=dev-test` or `--context envType=prod`.
 | `bedrock.region` | `ap-southeast-2` | Region in the IAM ARNs. Must match the `region` of each bot in the config |
 | `bedrock.agentIds` | Demo ids / empty | Agents the task role may invoke. Empty means no Bedrock permission and a synth warning |
 | `bedrock.knowledgeBaseIds` | Demo ids / empty | Knowledge bases the role may retrieve from |
+| `bedrockStack.enabled` | `true` / `true` | The `AiInfraBedrock` stack is created when this is true and `bedrock.region` differs from the TAK region. Unset means off |
+| `bedrockStack.knowledgeBases` | `["nema-cdem"]` / `["nema-cdem", "nzdf"]` | Knowledge base names. One knowledge base, data source and output pair each |
+| `bedrockStack.removalPolicy` | unset (`general.removalPolicy`) / `retain` | `destroy` or `retain` for the stack resources |
+| `bedrockStack.documentsBucket.versioned` | `false` | Versioning of the documents bucket |
+| `bedrockStack.documentsBucket.autoDeleteObjects` | `true` / `false` | Empties the bucket on delete. Needs removal policy `destroy` |
+| `bedrockStack.arcgis.secretName` | unset (`tak-arcgis-credentials`) | Name of the ArcGIS secret |
 | `provisioner.enabled` | unset (off) | Creates the provisioner Lambda and custom resource |
 | `provisioner.authentikTokenSecretArn` | unset | Secret with the Authentik token. Unset means the AuthInfra export `AuthentikAiInfraTokenArn` |
 | `provisioner.groupPrefix` | `tak_` | Prefix of the Authentik group names. TAK Server strips it. Applies to the provisioner only |
@@ -42,6 +48,11 @@ Select a profile with `--context envType=dev-test` or `--context envType=prod`.
 | `botImageTag` | `bot.imageTag` |
 | `bedrockRegion` | `bedrock.region` |
 | `bedrockAgentIds`, `bedrockKnowledgeBaseIds` | The lists. Comma-separated string or JSON array |
+| `bedrockStackEnabled` | `bedrockStack.enabled` |
+| `bedrockKnowledgeBases` | `bedrockStack.knowledgeBases`. Comma-separated string or JSON array |
+| `bedrockStackRemovalPolicy` | `bedrockStack.removalPolicy` |
+| `bedrockDocumentsVersioned`, `bedrockDocumentsAutoDelete` | `bedrockStack.documentsBucket.*` |
+| `bedrockArcgisSecretName` | `bedrockStack.arcgis.secretName` |
 | `provisionerEnabled` | `provisioner.enabled` |
 | `provisionerAuthentikTokenSecretArn` | `provisioner.authentikTokenSecretArn` |
 | `provisionerGroupPrefix` | `provisioner.groupPrefix` |
@@ -51,6 +62,10 @@ Select a profile with `--context envType=dev-test` or `--context envType=prod`.
 
 Invalid values (ARNs, host names, counts) fail validation at synth.
 
+## Stack names and `cdk deploy`
+With the Bedrock stack enabled, the app holds two stacks. `cdk deploy` and `cdk diff` without a name fail, and `cdk synth` writes the templates to the output directory instead of printing one. Name the stack: `TAK-<stackName>-AiInfra` or `TAK-<stackName>-AiInfraBedrock`. The workflows and `scripts/github/*.sh` do this.
+## Exports of the Bedrock stack
+Exported as `TAK-<stackName>-AiInfraBedrock-<Name>`: `BedrockRegion`, `BedrockDocumentsBucketName`, `BedrockKmsKeyArn`, `BedrockGeoJsonLambdaArn`, `BedrockArcGisLambdaArn`, `BedrockArcGisSecretArn`, `BedrockKb<Name>Id`, `BedrockKb<Name>DataSourceId`. Nothing imports them. See [ARCHITECTURE.md](ARCHITECTURE.md).
 ## Container environment
 
 Set by the stack. Required: `CONFIG_BUCKET`, `CONFIG_KEY`, `SECRET_PREFIX`, `TAK_HOST`, `ENVIRONMENT_NAME`. Optional: `TAK_COT_PORT` (8089), `TAK_ENROLL_PORT` (8446), `TAK_API_PORT` (8443), `TAK_TLS_SERVER_NAME`, `KMS_KEY_ARN`, `LOG_LEVEL` (`info`), `HEARTBEAT_FILE` (`/tmp/ai-infra-heartbeat`).

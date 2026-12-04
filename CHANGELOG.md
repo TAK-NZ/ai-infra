@@ -12,6 +12,15 @@
 
 ### Pending Release
 
+#### Add the Bedrock stack
+- :tada: `TAK-<stackName>-AiInfraBedrock` stack in `bedrock.region`: KMS key, documents bucket, one S3 Vectors knowledge base per configured name, the GeoJSON and ArcGIS action Lambdas and the ArcGIS secret. It is created only when `bedrockStack.enabled` is set and the region differs from the TAK region
+- :tada: Config keys `bedrockStack.*` in `cdk.json` and the context overrides `bedrockStackEnabled`, `bedrockKnowledgeBases`, `bedrockStackRemovalPolicy`, `bedrockDocumentsVersioned`, `bedrockDocumentsAutoDelete` and `bedrockArcgisSecretName`
+- :tada: Agent setup script `scripts/bedrock/setup-bedrock-agent.py` with its prompt files, and `scripts/sync-bedrock-documents.sh` for the documents and ingestion jobs
+- :white_check_mark: Tests for the stack, the knowledge base construct, the Lambdas (Python), the agent script and the sync script, and bot role tests for a Test-style and a Prod-style layout
+- :rocket: CI runs the Python tests, shellcheck and the Test and Prod layout synths. The production deploy bootstraps the Bedrock region and deploys the Bedrock stack before the bot stack. Workflows and `scripts/github/*.sh` name the bot stack explicitly
+- :pencil2: Documents for the stack, outputs, parameters and open points, and a Test runbook (`docs/RUNBOOK-TEST-BEDROCK.md`)
+- :pencil2: Not tested against a live account; see `docs/OPEN-POINTS.md`
+
 #### Add the bot service
 - :tada: Scaffold the CDK app in the `media-infra` shape: context profiles `dev-test` (Demo) and `prod`, context overrides, validation, standard tags, and CloudFormation imports from BaseInfra, TakInfra and AuthInfra. The stack imports the VPC, ECS cluster, KMS key and config bucket from BaseInfra.
 - :white_check_mark: Unit tests for imports, context overrides, tags, stack config and configuration validation

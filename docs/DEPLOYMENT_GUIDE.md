@@ -7,14 +7,20 @@ Nothing in this guide has been run against a live environment from this reposito
 1. BaseInfra (VPC, cluster, KMS key, ECR, config bucket)
 2. AuthInfra (Authentik, LDAP outpost)
 3. TakInfra (TAK Server)
-4. AiInfra (this repository)
+4. AiInfraBedrock (this repository), only when `bedrock.region` differs from the TAK region
+5. Documents sync: `scripts/sync-bedrock-documents.sh`
+6. Agent script: `scripts/bedrock/setup-bedrock-agent.py`
+7. Agent and knowledge base ids into `cdk.json` (`bedrock.agentIds`, `bedrock.knowledgeBaseIds`) and `bots.yaml` (`agentId`, `agentAliasId`, `knowledgeBaseId`)
+8. AiInfra (this repository)
+The Test commands are in [RUNBOOK-TEST-BEDROCK.md](RUNBOOK-TEST-BEDROCK.md). With the Bedrock stack enabled, `cdk deploy` needs the stack name. Nothing in a workflow runs the sync script or the agent script.
 
 ## Prerequisites
 
 | Item | Needed for |
 |---|---|
 | BaseInfra and TakInfra stacks of the same `stackName` | Imports |
-| Bedrock agents and knowledge bases, their ids in `bedrock.agentIds` and `bedrock.knowledgeBaseIds` | IAM scope |
+| Bedrock agents and knowledge bases, their ids in `bedrock.agentIds` and `bedrock.knowledgeBaseIds`. Created by the Bedrock stack and the agent script, or by `tak-infra` in Demo | IAM scope |
+| CDK bootstrap in the Bedrock region | The Bedrock stack |
 | Image `bot-<version>-r<imageRevision>` in the BaseInfra ECR repository | `usePreBuiltImages` true |
 | For the provisioner: AuthInfra export `AuthentikAiInfraTokenArn` (or `provisionerAuthentikTokenSecretArn`) and `AuthentikUrl` | [PROVISIONING.md](PROVISIONING.md) |
 | Groups in Authentik named `tak_<group>` for each `groups` entry of a bot (the prefix is `provisioner.groupPrefix`) | Membership |
@@ -38,6 +44,10 @@ The build workflows (`demo-build.yml`, `production-build.yml`) build `docker/ai-
 
 ## Automatic deploys
 `demo-deploy.yml` deploys on every push to `main` with `--require-approval never`, as in `media-infra`. Check the first merge to `main`: it deploys Demo at once, so the config upload (step 3) has to be done first.
+## Production tag flow
+`production-deploy.yml` bootstraps the Bedrock region if needed, deploys `TAK-<PROD_STACK_NAME>-AiInfraBedrock`, then the bot stack by name. The first tag creates the Bedrock stack while the agent id lists in `cdk.json` are empty. After that tag, run the sync and agent scripts by hand, add the ids to `cdk.json` and `bots.yaml`, and tag again. Not run yet.
+## Demo
+Demo is not moved. Its Bedrock resources stay in `tak-infra`. The deploy workflow passes `bedrockStackEnabled=false` and the bot stack name. The later move is described in [RUNBOOK-TEST-BEDROCK.md](RUNBOOK-TEST-BEDROCK.md) and is not implemented.
 ## Roll-out order
 
 Demo first, then Test. Run the bot next to the plugin bot under a different callsign in each. Disable the plugin bot only after the bot service is confirmed working in that environment.

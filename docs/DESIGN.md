@@ -1,8 +1,10 @@
 # AI Infra design: a standalone TAK-GPT bot
 
 > **Status: migration steps 1 and 3 are implemented** (standalone bot, S3
-> config, Authentik provisioner, stack). Nothing was tested against a live TAK
-> Server or Authentik. The existing TAK-GPT bots (RELAY, SENTINEL) still run as
+> config, Authentik provisioner, stack). Step 6, "add the Sydney stack", is built
+> for Test and Prod (`TAK-<env>-AiInfraBedrock`, the documents sync script and the
+> agent script). Demo is not moved. Nothing was tested against a live TAK
+> Server, Authentik or AWS account. The existing TAK-GPT bots (RELAY, SENTINEL) still run as
 > a plugin inside TAK Server, built from `tak-infra`, until cutover. Decisions
 > and unverified items are in [OPEN-POINTS.md](OPEN-POINTS.md).
 >
@@ -82,6 +84,12 @@ gone, that coupling disappears and the agent, tools and bot belong together.
   layer, so a Sydney bot would need its own VPC, NAT, ECS cluster and ECR, and
   would reach TAK Server over the internet instead of the VPC. Only the parts
   that are region-constrained move.
+- The agent is not created by CDK. `scripts/bedrock/setup-bedrock-agent.py`
+  creates and updates the Bedrock agent, its action groups and its alias, and
+  carries the tuned prompts. The reason is that AgentCore replaces Classic
+  agents, so a CDK agent resource would be thrown away. The stack creates the
+  documents bucket, the knowledge bases and the action Lambdas the script uses
+  (see [ARCHITECTURE.md](ARCHITECTURE.md)).
 - Residency: chat text reaches Sydney through the agent call. This was accepted
   in #6 (RAG documents, vectors and agent sessions may be
   stored in Sydney).
@@ -259,7 +267,10 @@ The bot change and the AgentCore change should not land together.
    config, the Bedrock permissions on the TAK Server task role, and
    `docs/TAK_GPT_PLUGIN.md`. `<plugins/>` in CoreConfig stays empty.
 6. **Move the Bedrock resources** out of `tak-infra` with retain and import
-   (open item 9), and add the Sydney stack for Auckland deployments.
+   (open item 9), and add the Sydney stack for Auckland deployments. The
+   Sydney stack is built for Test and Prod. The move of the Demo resources is
+   not implemented (see [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) and
+   [RUNBOOK-TEST-BEDROCK.md](RUNBOOK-TEST-BEDROCK.md)).
 7. **AgentCore migration** (Strands runtime, then retire Classic).
 8. **CloudTAK-awareness tool.**
 

@@ -44,8 +44,35 @@ The bot reaches TAK Server through the public service name from private subnets,
 |---|---|
 | Bot, S3 config, secrets, alarm | The region of the TAK stack (Demo: ap-southeast-2, Test: us-west-2) |
 | Bedrock agents and knowledge bases | `bedrock.region` in `cdk.json` for IAM, and `region` per bot in the config file for calls |
-| `AiInfraBedrock` stack in Sydney | Not part of this pass |
+| `AiInfraBedrock` stack | `bedrock.region` (Sydney), created only when `bedrockStack.enabled` is true and `bedrock.region` differs from the TAK region. See [Bedrock stack](#bedrock-stack) |
 
+## Bedrock stack
+`TAK-<stackName>-AiInfraBedrock` is a second CloudFormation stack in `bedrock.region`. It exists because Auckland has no Bedrock Agents or Knowledge Bases. It is created when `bedrockStack.enabled` is true and `bedrock.region` differs from the TAK region (`CDK_DEFAULT_REGION`). When both are the same region, `bin/cdk.ts` prints one note and creates only the bot stack. The stack imports nothing from the other stacks and has no `Fn::ImportValue`, because CloudFormation cannot reference another region. Values pass through outputs, which the operator copies, and which the scripts read by exact name.
+Not tested against a live account.
+| Resource | Notes |
+|---|---|
+| KMS key | Rotation on, alias `alias/TAK-<stackName>-AiInfraBedrock` |
+| Documents bucket | Generated name, KMS encryption with the stack key, SSL only, public access blocked |
+| Knowledge base per name in `bedrockStack.knowledgeBases` | S3 Vectors index, role, knowledge base `<name>-s3v`, data source `<name>-s3` on `bedrock-kb/<name>/` |
+| GeoJSON query Lambda | Python 3.12, called by the `live-data` action group |
+| ArcGIS geocode Lambda and secret | Python 3.12. Secret name `tak-arcgis-credentials` unless `bedrockStack.arcgis.secretName` is set. The operator writes the value |
+The agent is not in the stack. `scripts/bedrock/setup-bedrock-agent.py` creates it, its action groups, its alias and its service role `BedrockAgentRole-<kb>-<region>`. The script runs no test call and does not roll back; it creates a new agent version from the draft and repoints the alias `live` to it.
+### Outputs
+Exported as `TAK-<stackName>-AiInfraBedrock-<Name>`.
+| Output | Goes to |
+|---|---|
+| `BedrockRegion` | `cdk.json` `bedrock.region` and `region` in `bots.yaml` |
+| `BedrockKb<Name>Id` (`nema-cdem` gives `NemaCdem`) | `cdk.json` `bedrock.knowledgeBaseIds` and `knowledgeBaseId` or `knowledgeBaseIds` in `bots.yaml` |
+| Agent id and alias id (printed by the agent script, kept in SSM, not an output) | `cdk.json` `bedrock.agentIds`, and `agentId` and `agentAliasId` in `bots.yaml` |
+| `BedrockDocumentsBucketName`, `BedrockKmsKeyArn`, `BedrockGeoJsonLambdaArn`, `BedrockArcGisLambdaArn`, `BedrockKb<Name>DataSourceId` | Read by the scripts. Not copied anywhere |
+| `BedrockArcGisSecretArn` | Information for the operator who sets the secret value |
+### Layout per environment
+| Environment | Bot stack | Bedrock stack |
+|---|---|---|
+| Test | `us-west-2` | `ap-southeast-2` |
+| Prod | `ap-southeast-6` | `ap-southeast-2` |
+| Demo | `ap-southeast-2` | None. One region, the Bedrock resources stay in `tak-infra` |
+Rule: no cross-region lookup. The bot stack does not read the Bedrock stack. The ids reach it through `cdk.json` (or the `--context` overrides) and `bots.yaml`.
 ## IAM
 
 Task role:
@@ -59,7 +86,7 @@ Task role:
 | `bedrock:InvokeAgent` | `agent-alias/<agentId>/*` for each id in `bedrock.agentIds` |
 | `bedrock:Retrieve` | Each knowledge base in `bedrock.knowledgeBaseIds` |
 
-The bot holds no Authentik credential. With `ecs.enableEcsExec` true, CDK adds the standard ECS Exec statements. Empty Bedrock lists mean no Bedrock permissions and a synth warning.
+The bot role already builds these ARNs from `bedrock.region`, so an agent in Sydney needs no change to the role when the bot runs in another region. The bot stack tests cover a Test-style and a Prod-style layout. The bot holds no Authentik credential. With `ecs.enableEcsExec` true, CDK adds the standard ECS Exec statements. Empty Bedrock lists mean no Bedrock permissions and a synth warning.
 
 ## Secret layout
 
