@@ -48,11 +48,12 @@ jobs:
           role-session-name: GitHubActions-Demo
 
       - name: Validate CDK Synthesis (Prod Profile)
-        run: npm run cdk synth -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra --context bedrockStackEnabled=false --context envType=prod --context stackName=${{ vars.DEMO_STACK_NAME }} --context alarmEmail="${{ vars.DEMO_ALARM_EMAIL }}"
+        run: npm run cdk synth -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra --context bedrockStackEnabled=false --context envType=prod --context stackName=${{ vars.DEMO_STACK_NAME }} --context alarmEmail="${{ vars.DEMO_ALARM_EMAIL }}" --context takServerTlsServerName="${{ vars.DEMO_TAK_TLS_SERVER_NAME }}"
 
       - name: Validate Change Set
         env:
           ALARM_EMAIL: ${{ vars.DEMO_ALARM_EMAIL }}
+          TAK_TLS_SERVER_NAME: ${{ vars.DEMO_TAK_TLS_SERVER_NAME }}
         run: |
           # Check if override is requested
           if [[ "${{ github.event.head_commit.message }}" == *"[force-deploy]"* ]]; then
@@ -96,7 +97,7 @@ jobs:
           echo "bedrock-agents=$(jq -r '.context."dev-test".bedrock.agentIds | join(",")' cdk.json)" >> $GITHUB_OUTPUT
           echo "bedrock-kbs=$(jq -r '.context."dev-test".bedrock.knowledgeBaseIds | join(",")' cdk.json)" >> $GITHUB_OUTPUT
       - name: Deploy Demo with Prod Profile
-        run: npm run cdk deploy -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra --context bedrockStackEnabled=false --context envType=prod --context stackName=${{ vars.DEMO_STACK_NAME }} --context alarmEmail="${{ vars.DEMO_ALARM_EMAIL }}" --context bedrockRegion=${{ steps.images.outputs.bedrock-region }} --context bedrockAgentIds=${{ steps.images.outputs.bedrock-agents }} --context bedrockKnowledgeBaseIds=${{ steps.images.outputs.bedrock-kbs }} --context usePreBuiltImages=true --context botImageTag=${{ steps.images.outputs.bot-tag }} --context provisionerRevision=${{ github.run_id }} --require-approval never
+        run: npm run cdk deploy -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra --context bedrockStackEnabled=false --context envType=prod --context stackName=${{ vars.DEMO_STACK_NAME }} --context alarmEmail="${{ vars.DEMO_ALARM_EMAIL }}" --context takServerTlsServerName="${{ vars.DEMO_TAK_TLS_SERVER_NAME }}" --context bedrockRegion=${{ steps.images.outputs.bedrock-region }} --context bedrockAgentIds=${{ steps.images.outputs.bedrock-agents }} --context bedrockKnowledgeBaseIds=${{ steps.images.outputs.bedrock-kbs }} --context usePreBuiltImages=true --context botImageTag=${{ steps.images.outputs.bot-tag }} --context provisionerRevision=${{ github.run_id }} --require-approval never
       - name: Wait for Testing Period
         run: sleep ${{ vars.DEMO_TEST_DURATION || '300' }}
 
@@ -125,7 +126,7 @@ jobs:
           role-session-name: GitHubActions-Demo
 
       - name: Validate CDK Synthesis (Dev-Test Profile)
-        run: npm run cdk synth -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra --context bedrockStackEnabled=false --context envType=dev-test --context stackName=${{ vars.DEMO_STACK_NAME }} --context alarmEmail="${{ vars.DEMO_ALARM_EMAIL }}"
+        run: npm run cdk synth -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra --context bedrockStackEnabled=false --context envType=dev-test --context stackName=${{ vars.DEMO_STACK_NAME }} --context alarmEmail="${{ vars.DEMO_ALARM_EMAIL }}" --context takServerTlsServerName="${{ vars.DEMO_TAK_TLS_SERVER_NAME }}"
 
       - name: Revert Demo to Dev-Test Profile
-        run: npm run cdk deploy -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra --context bedrockStackEnabled=false --context envType=dev-test --context stackName=${{ vars.DEMO_STACK_NAME }} --context alarmEmail="${{ vars.DEMO_ALARM_EMAIL }}" --context usePreBuiltImages=true --context botImageTag=${{ needs.deploy-and-test.outputs.bot-tag }} --context provisionerRevision=${{ github.run_id }} --require-approval never
+        run: npm run cdk deploy -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra --context bedrockStackEnabled=false --context envType=dev-test --context stackName=${{ vars.DEMO_STACK_NAME }} --context alarmEmail="${{ vars.DEMO_ALARM_EMAIL }}" --context takServerTlsServerName="${{ vars.DEMO_TAK_TLS_SERVER_NAME }}" --context usePreBuiltImages=true --context botImageTag=${{ needs.deploy-and-test.outputs.bot-tag }} --context provisionerRevision=${{ github.run_id }} --require-approval never

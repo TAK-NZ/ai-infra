@@ -18,7 +18,8 @@ fi
 # Generate CDK template with same context as deployment
 # ALARM_EMAIL (the repository variable) is part of the deployment context: without it the check would show the
 # alarm subscription as removed.
-npm run cdk synth -- "$STACK_NAME" --context envType=prod --context stackName="$ENV_NAME" --context bedrockStackEnabled=false --context alarmEmail="${ALARM_EMAIL:-}" > template.json
+# TAK_TLS_SERVER_NAME (DEMO_TAK_TLS_SERVER_NAME) is part of it for the same reason: it changes the bot's environment.
+npm run cdk synth -- "$STACK_NAME" --context envType=prod --context stackName="$ENV_NAME" --context bedrockStackEnabled=false --context alarmEmail="${ALARM_EMAIL:-}" --context takServerTlsServerName="${TAK_TLS_SERVER_NAME:-}" > template.json
 
 # Create change set
 aws cloudformation create-change-set \
