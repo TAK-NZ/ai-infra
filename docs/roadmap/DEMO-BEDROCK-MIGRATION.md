@@ -1,0 +1,61 @@
+# Moving Demo's Bedrock resources from tak-infra to this repository
+
+> **Status: plan, not implemented.** It implements open item 9 of [DESIGN.md](../DESIGN.md) for Demo and closes TAK-NZ/ai-infra#2 and the Bedrock part of TAK-NZ/tak-infra#228.
+
+Demo (account 648332710556, `ap-southeast-2`) runs the TAK stacks and Bedrock in one region. Its Bedrock resources are created by the `TAK-Demo-TakInfra` stack. Removing the constructs from `tak-infra` makes CloudFormation delete them, so they have to be moved first.
+
+## What exists in `TAK-Demo-TakInfra`
+
+| Group | Resources |
+|---|---|
+| Knowledge base `nema-cdem` (live: agent `DVZVXNLGEU`, KB `2FJXYNTYOF`) | S3 Vectors bucket and index, KB role and its inline policy, `AWS::Bedrock::KnowledgeBase` (`nema-cdem-s3v`), data source |
+| Knowledge base `nzdf` (KB `CQMFKJIFTY`) | The same set. Not used: SENTINEL is dropped |
+| Action group Lambdas | GeoJSON function with role and invoke permission. ArcGIS function with role, inline policy, invoke permission and the secret `tak-arcgis-credentials` |
+| Outside CloudFormation | Agent `DVZVXNLGEU` (alias `live` = `HIZOON0T3O`, version 11), the agent role, and the SENTINEL agent `1I0ZNUIYMJ` |
+
+Nothing imports the `TAK-Demo-TakInfra-Bedrock*` exports (checked with `list-imports`). Only scripts read them.
+
+## The two ways
+
+| | Retain and import | **Recreate and re-sync (recommended)** |
+|---|---|---|
+| Ids | Unchanged | New knowledge base id and Lambda ARNs. Change `cdk.json`, `bots.yaml` and the agent |
+| Rollback | None once `tak-infra` has dropped the resources: a failed import leaves live resources outside every stack | Point alias `live` back at version 11, which still uses the old knowledge base |
+| Risk | Properties in the new template must match the live resources. A mismatch in an immutable property (names, index dimension) replaces the resource on the next deploy. `AWS::Bedrock::KnowledgeBase` has no drift detection to check it. `AWS::IAM::Policy` cannot be imported | None for the live path until the alias moves |
+| Effort | Import change sets with resource mapping, a retain deploy, a removal deploy, a second deploy for the policies | One deploy, one document copy and ingestion (about 14 minutes), one script run |
+| Cost | None | Two copies of the vectors for the length of the check (about 140 MB, pennies) |
+
+The recreate path is the safer one for a single live knowledge base. Import support does exist in CloudFormation for the knowledge base, data source, S3 Vectors bucket and index, roles, functions, permissions and secret, so it stays an option.
+
+## Plan (recreate and re-sync)
+
+### Before
+1. Decide whether `nzdf` is deleted. It is not carried over. Delete it with the `tak-infra` removal in step 9, or earlier by removing `nzdf` from `bedrock.knowledgeBases` in `tak-infra`.
+2. Back up: `aws bedrock-agent get-agent`, `list-agent-action-groups`, `get-agent-alias` for `DVZVXNLGEU`, `get-knowledge-base` and `get-data-source` for `2FJXYNTYOF`, and the value of `tak-arcgis-credentials`. The backup folder is `.agents/tasks/demo-bedrock/` (git-ignored).
+
+### Code changes in this repository
+3. **Same-region Bedrock stack.** Today `bedrockStack.enabled` creates the stack only when `bedrock.region` differs from the TAK region (`bin/cdk.ts`, `docs/OPEN-POINTS.md`). Let `enabled: true` create it in any region. Update the unit tests, `docs/PARAMETERS.md` and the note in the runbook.
+4. **Names that collide with the live ones.** The construct names the knowledge base `<name>-s3v`, the same as the `tak-infra` one in Demo. The secret name `tak-arcgis-credentials` is also taken. Check whether Bedrock accepts two knowledge bases with one name. If not, add a `bedrockStack.nameSuffix` setting. For the secret use `bedrockStack.arcgis.secretName` (for example `tak-arcgis-credentials-ai`) while both stacks exist.
+5. **Demo workflow.** Deploy `TAK-<name>-AiInfraBedrock` before `AiInfra` in `demo-deploy.yml` (the production workflow already does), drop `--context bedrockStackEnabled=false`, and keep the allow-list in `cdk.json` in step with the new ids.
+6. **Script option for the existing agent.** `setup-bedrock-agent.py` finds an agent by name and swaps its knowledge bases (`ensure_agent`), so `--environment Demo --agent-name NEMA-CDEM-Bot --kb-name nema-cdem` reuses `DVZVXNLGEU`. Check that against the agent's real name and its action group names first, with `--help` and a read-only run.
+
+### Rehearsal (no change to Demo)
+7. `cdk diff` for `TAK-Demo-AiInfraBedrock` and `aws cloudformation create-change-set` without executing it. Confirm that no name collides.
+
+### Rollout in Demo
+8. In this order:
+   1. Deploy `TAK-Demo-AiInfraBedrock`. The new knowledge base is empty.
+   2. Set the ArcGIS credentials in the new secret (copy from the backup, no logging of the value).
+   3. `scripts/sync-bedrock-documents.sh Demo --kb nema-cdem --source-region ap-southeast-2` copies `bedrock-kb/nema-cdem/` from the BaseInfra images bucket and starts the ingestion.
+   4. Run `setup-bedrock-agent.py` for Demo. It attaches the new knowledge base, points the action groups at the new Lambdas, prepares the agent and moves the alias `live` to a new version.
+   5. Run `scripts/bedrock/check-agent.py` against the alias, and ask three real questions through the bot (knowledge base, geocode, marker).
+   6. Put the new knowledge base id in `cdk.json` (`dev-test.bedrock.knowledgeBaseIds`) and in the Demo `bots.yaml` (`knowledgeBaseId`), upload, restart the bot, deploy `AiInfra` so the IAM allow-list matches.
+   7. Rollback at any point before step 9: `aws bedrock-agent update-agent-alias` back to version 11.
+
+### After
+9. In `tak-infra` (issue #228): delete the Bedrock constructs, the `bedrock.knowledgeBases` setting, `BEDROCK_KB_UNSUPPORTED_REGIONS`, the exports and the docs. The deploy deletes the old knowledge bases, vector buckets, Lambdas and roles. The old secret is deleted with a recovery window. Do this only after a few days of normal use.
+10. Delete the SENTINEL agent `1I0ZNUIYMJ` and its role by hand, and the old plugin config in `takserver-plugins/`.
+11. Close TAK-NZ/ai-infra#2 and update `docs/RUNBOOK-TEST-BEDROCK.md` (the Demo section) and `docs/OPEN-POINTS.md`.
+
+## If import is chosen instead
+Set `DeletionPolicy` and `UpdateReplacePolicy` to `Retain` on every resource in `tak-infra`, including the two `AWS::IAM::Policy` resources (they cannot be imported, and deleting them would cut the KB role and the ArcGIS Lambda off). Deploy that, remove the constructs and deploy again, then import with `cdk import --resource-mapping`. Pin every immutable property in the new template to the live value. Create the new inline policies in a normal deploy after the import. Delete the retained inline policies by hand. The whole sequence needs one maintenance window, because between the removal deploy and the import nothing manages the resources.

@@ -11,6 +11,8 @@
 ## Version History
 
 ### Pending Release
+#### Plan the move of Demo's Bedrock resources
+- :pencil2: docs/roadmap/DEMO-BEDROCK-MIGRATION.md: plan for moving Demo's Bedrock resources out of `tak-infra`, comparing retain-and-import with recreate-and-re-sync, and recommending the second
 
 #### Add the Bedrock stack
 - :tada: `TAK-<stackName>-AiInfraBedrock` stack in `bedrock.region`: KMS key, documents bucket, one S3 Vectors knowledge base per configured name, the GeoJSON and ArcGIS action Lambdas and the ArcGIS secret. It is created only when `bedrockStack.enabled` is set and the region differs from the TAK region
