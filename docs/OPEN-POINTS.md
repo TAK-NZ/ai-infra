@@ -50,6 +50,7 @@ Observed on Test (account in `us-west-2`, Bedrock stack in `ap-southeast-2`, bot
 | Runtime | ARM64 Fargate with the Node 24 image, the S3 config source, the metric lines (the alarm exists and is `OK`) and the Node 22 Lambda |
 | Bedrock stack | Deployed in `ap-southeast-2`: S3 Vectors and Titan v2 work, 11 documents ingested, the ArcGIS Lambda geocodes and routes with the credentials |
 | Agent | The setup script created the agent. Knowledge base, route, GeoJSON and volcano questions and the marker call (`RETURN_CONTROL`) work through the `live` alias |
+| Scoped Authentik token | AuthInfra on Test (auth-infra PR #182) applied the blueprint about 12 minutes after the deploy. `scripts/verify-aiinfra-token.sh` passes all 14 checks: the five permissions answer as held, eight others answer 403. Authentik lets every account create a token for itself; that is not a permission of the role. The permissions are global and cannot be limited to a list of groups. Adding to a superuser group needs `enable_group_superuser`, which the role lacks (read in the source, not exercised) |
 | Bot to Sydney agent | A bot in `us-west-2` calls the agent in `ap-southeast-2` |
 ## Not yet verified
 | Item | What is unknown |
@@ -59,7 +60,6 @@ Observed on Test (account in `us-west-2`, Bedrock stack in `ap-southeast-2`, bot
 | `marti` removal | The bot saw no `marti` element in a CloudTAK message. That TAK Server removes it on delivery is inferred, not confirmed |
 | Long run | Connection stability over days, reconnect after a TAK Server restart, certificate renewal (60 days before expiry) |
 | Demo and Prod | The Demo and Prod stacks. SENTINEL is dropped and not part of this repository |
-| Scoped token on Test | That the blueprint applies on Test and that `scripts/verify-aiinfra-token.sh` in auth-infra passes. The permissions are global: Authentik cannot limit the group-add permission to a list of groups. Adding to a superuser group needs `enable_group_superuser`, which the role lacks (checked in the Authentik 2026.11.0 source, not on a live instance) |
 | CI | The GitHub workflows have not run, including the Python, shellcheck and synth steps and the production deploy order |
 | Limits | The seeds set 6 messages per sender per minute, 30 agent calls per minute per bot and 500 per day. The values are a first guess and have not been tuned against real traffic. The per-sender window is keyed on a client-chosen id, so the per-bot minute and day limits are the ones that bound a sender |
 | Alarm email | That the subscription is confirmed and the alarm and recovery messages arrive |

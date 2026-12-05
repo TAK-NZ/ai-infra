@@ -1,6 +1,6 @@
 # Requirements for auth-infra: scoped token for ai-infra
 
-**Implemented in auth-infra** on the branch `feat/aiinfra-scoped-token` (blueprint, secret, worker variable, export, tests, `scripts/verify-aiinfra-token.sh` and docs). The text below is the requirement it was built from. It follows "Adding a new scoped service account for another consumer app" in `auth-infra/docs/SCOPED_SERVICE_ACCOUNTS.md`.
+**Implemented in auth-infra** (PR [#182](https://github.com/TAK-NZ/auth-infra/pull/182), branch `feat/aiinfra-scoped-token`, deployed and verified on Test) (blueprint, secret, worker variable, export, tests, `scripts/verify-aiinfra-token.sh` and docs). The text below is the requirement it was built from. It follows "Adding a new scoped service account for another consumer app" in `auth-infra/docs/SCOPED_SERVICE_ACCOUNTS.md`.
 
 The ai-infra provisioner ([PROVISIONING.md](../PROVISIONING.md)) needs an Authentik API token that can create bot service accounts and add them to groups, and nothing else.
 
