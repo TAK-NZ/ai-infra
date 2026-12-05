@@ -16,7 +16,7 @@
 ### Bedrock stack
 | Point | Decision | Reason |
 |---|---|---|
-| Switch and same-region rule | `bedrockStack.enabled`, unset means off. The stack is created only when enabled and `bedrock.region` differs from the TAK region. Enabled with equal regions prints one note and creates nothing | Demo runs in one region and keeps its Bedrock resources in `tak-infra`. The Demo deploy workflow also passes `bedrockStackEnabled=false` |
+| Switch and same-region rule | `bedrockStack.enabled`, unset means off. The stack is created only when enabled and `bedrock.region` differs from the TAK region, or is the same and `bedrockStack.allowSameRegion` is true. Enabled with equal regions and no `allowSameRegion` prints one note and creates nothing | Demo runs in one region and keeps its Bedrock resources in `tak-infra`. The Demo deploy workflow also passes `bedrockStackEnabled=false` |
 | Config keys | `bedrockStack.*` in `cdk.json`, with context overrides. The region stays `bedrock.region` | One source for the IAM ARNs and the stack region ([PARAMETERS.md](PARAMETERS.md)) |
 | Agent service role | Created by the agent script, not by CDK | The role belongs to the agent. AgentCore replaces Classic agents, so a CDK role would be discarded |
 | Role name with region | `BedrockAgentRole-<kb>-<region>` | IAM names are global per account and the role trust policy is bound to one region. The Test account already has `BedrockAgentRole-nema-cdem` for the us-west-2 agent, which the plugin bot uses |

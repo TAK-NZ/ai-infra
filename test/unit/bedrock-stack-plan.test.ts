@@ -27,6 +27,19 @@ describe('resolveBedrockStackPlan', () => {
     expect(plan.reason).toMatch(/TAK region/);
   });
 
+  it('creates the stack in the TAK region only when allowSameRegion is true', () => {
+    const plan = resolveBedrockStackPlan(config({ enabled: true, allowSameRegion: true }), 'ap-southeast-2');
+    expect(plan.create).toBe(true);
+    expect(plan.region).toBe('ap-southeast-2');
+    expect(plan.reason).toMatch(/allowSameRegion/);
+    expect(resolveBedrockStackPlan(config({ enabled: true, allowSameRegion: false }), 'ap-southeast-2').create).toBe(false);
+  });
+  it('names the switch when it refuses the same region', () => {
+    expect(resolveBedrockStackPlan(config({ enabled: true }), 'ap-southeast-2').reason).toMatch(/allowSameRegion/);
+  });
+  it('allowSameRegion does not create the stack when it is not enabled', () => {
+    expect(resolveBedrockStackPlan(config({ enabled: false, allowSameRegion: true }), 'ap-southeast-2').create).toBe(false);
+  });
   it('does not create the stack without bedrock.region', () => {
     const plan = resolveBedrockStackPlan(config({ enabled: true }, null), 'us-west-2');
     expect(plan.create).toBe(false);

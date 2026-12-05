@@ -256,8 +256,9 @@ def ensure_knowledge_base_synced(bedrock_agent_client, kb_id, ds_id, timeout_s=2
 def swap_knowledge_bases(bedrock_agent_client, agent_id, kb_ids_by_name, description):
     """Attach the CDK knowledge bases and detach the old ones they replace, one name at a time.
     The old script created each knowledge base under its plain name (`nema-cdem`); the CDK ones are named
-    `<name>-s3v`. An attached knowledge base is detached only if its name is one of `kb_ids_by_name` and its ID is
-    not the CDK one. Knowledge bases with other names stay attached.
+    `<name>-s3v` (TakInfra's, which Demo still has, use the same name). An attached knowledge base is detached
+    only if its name is `<name>` or `<name>-s3v` for one of `kb_ids_by_name` and its ID is not the new one. Knowledge
+    bases with other names stay attached.
     The old one is detached right before its replacement is attached, because an agent can have at most 2
     knowledge bases (quota indexes-per-agent): attaching all new ones first would fail for an agent that has 2.
     Returns True if anything changed."""
@@ -268,7 +269,7 @@ def swap_knowledge_bases(bedrock_agent_client, agent_id, kb_ids_by_name, descrip
             if kb["knowledgeBaseId"] == new_id:
                 continue
             old_name = bedrock_agent_client.get_knowledge_base(knowledgeBaseId=kb["knowledgeBaseId"])["knowledgeBase"]["name"]
-            if old_name == name:
+            if old_name in (name, f"{name}-s3v"):
                 bedrock_agent_client.disassociate_agent_knowledge_base(agentId=agent_id, agentVersion="DRAFT", knowledgeBaseId=kb["knowledgeBaseId"])
                 print(f"  Detached old knowledge base {old_name} ({kb['knowledgeBaseId']}) from agent")
                 changed = True

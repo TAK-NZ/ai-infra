@@ -114,6 +114,16 @@ describe('applyContextOverrides for the bedrockStack block', () => {
     expect(applyContextOverrides(appWith({ bedrockStackEnabled: 'true' }), withoutBlock).bedrockStack?.enabled).toBe(true);
   });
 
+  it('applies allowSameRegion and the knowledge base name suffix, and treats an empty suffix as unset', () => {
+    const result = applyContextOverrides(
+      appWith({ bedrockStackAllowSameRegion: 'true', bedrockKnowledgeBaseNameSuffix: 'demo' }),
+      mockDemoConfig
+    );
+    expect(result.bedrockStack?.allowSameRegion).toBe(true);
+    expect(result.bedrockStack?.knowledgeBaseNameSuffix).toBe('demo');
+    expect(applyContextOverrides(appWith({ bedrockKnowledgeBaseNameSuffix: '' }), mockDemoConfig).bedrockStack?.knowledgeBaseNameSuffix).toBeUndefined();
+    expect(applyContextOverrides(appWith({}), mockDemoConfig).bedrockStack?.allowSameRegion).toBeUndefined();
+  });
   it('applies the knowledge base list and lets an empty string clear it', () => {
     expect(
       applyContextOverrides(appWith({ bedrockKnowledgeBases: 'a-kb, b-kb' }), mockDemoConfig).bedrockStack?.knowledgeBases

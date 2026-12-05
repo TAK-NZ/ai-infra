@@ -65,7 +65,7 @@ The bot reaches TAK Server through the public service name from private subnets,
 | `AiInfraBedrock` stack | `bedrock.region` (Sydney), created only when `bedrockStack.enabled` is true and `bedrock.region` differs from the TAK region. See [Bedrock stack](#bedrock-stack) |
 
 ## Bedrock stack
-`TAK-<stackName>-AiInfraBedrock` is a second CloudFormation stack in `bedrock.region`. It exists because Auckland has no Bedrock Agents or Knowledge Bases. It is created when `bedrockStack.enabled` is true and `bedrock.region` differs from the TAK region (`CDK_DEFAULT_REGION`). When both are the same region, `bin/cdk.ts` prints one note and creates only the bot stack. The stack imports nothing from the other stacks and has no `Fn::ImportValue`, because CloudFormation cannot reference another region. Values pass through outputs, which the operator copies, and which the scripts read by exact name.
+`TAK-<stackName>-AiInfraBedrock` is a second CloudFormation stack in `bedrock.region`. It exists because Auckland has no Bedrock Agents or Knowledge Bases. It is created when `bedrockStack.enabled` is true and `bedrock.region` differs from the TAK region (`CDK_DEFAULT_REGION`). When both are the same region, `bin/cdk.ts` prints one note and creates only the bot stack, unless `bedrockStack.allowSameRegion` is true (Demo, after its Bedrock resources moved out of `tak-infra`). The stack imports nothing from the other stacks and has no `Fn::ImportValue`, because CloudFormation cannot reference another region. Values pass through outputs, which the operator copies, and which the scripts read by exact name.
 Deployed and checked on Test, see [OPEN-POINTS.md](OPEN-POINTS.md).
 | Resource | Notes |
 |---|---|

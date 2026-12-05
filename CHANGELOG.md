@@ -11,6 +11,12 @@
 ## Version History
 
 ### Pending Release
+#### Allow the Bedrock stack in the TAK region
+- :tada: `bedrockStack.allowSameRegion` (context `bedrockStackAllowSameRegion`) creates `TAK-<stackName>-AiInfraBedrock` although `bedrock.region` is the TAK region. Off when unset, so no existing deploy changes
+- :tada: `bedrockStack.knowledgeBaseNameSuffix` (context `bedrockKnowledgeBaseNameSuffix`, an empty value counts as unset) names the knowledge base `<name>-s3v-<suffix>`, for an account where `tak-infra` still has `<name>-s3v`
+- :rocket: `setup-bedrock-agent.py` also detaches an attached knowledge base named `<name>-s3v` when it attaches the new one, so the agent of Demo can be moved from the `tak-infra` knowledge base
+- :white_check_mark: Tests for the plan, the context overrides, the suffix (applied and rejected) and the script swap
+- :pencil2: Update docs/PARAMETERS.md, OPEN-POINTS.md, ARCHITECTURE.md, the runbook and docs/roadmap/DEMO-BEDROCK-MIGRATION.md
 #### Plan the move of Demo's Bedrock resources
 - :pencil2: docs/roadmap/DEMO-BEDROCK-MIGRATION.md: plan for moving Demo's Bedrock resources out of `tak-infra`, comparing retain-and-import with recreate-and-re-sync, and recommending the second
 

@@ -325,6 +325,12 @@ class KnowledgeBaseAttachTest(unittest.TestCase):
         self.assertEqual(client.log, [("disassociate", "OLD"), ("associate", "NEW")])
         self.assertEqual(set(client.attached), {"OTHER", "NEW"})
 
+    def test_swap_detaches_a_tak_infra_knowledge_base_with_the_s3v_name(self):
+        client = FakeAgentClient({"OLD": "nema-cdem-s3v", "OTHER": "unrelated"})
+        client.names["NEW"] = "nema-cdem-s3v-demo"
+        self.assertTrue(setup.swap_knowledge_bases(client, "AG", {"nema-cdem": "NEW"}, "desc"))
+        self.assertEqual(client.log, [("disassociate", "OLD"), ("associate", "NEW")])
+        self.assertEqual(set(client.attached), {"OTHER", "NEW"})
     def test_swap_keeps_knowledge_bases_with_other_names(self):
         client = FakeAgentClient({"NZDF": "nzdf"})
         self.assertTrue(setup.swap_knowledge_bases(client, "AG", {"nema-cdem": "NEW"}, "desc"))
