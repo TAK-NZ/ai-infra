@@ -12,6 +12,7 @@ The bot is ported from the TAK-GPT plugin in `tak-infra` (`plugins/tak-gpt`). Th
 | Reply destination and receipts | `uid0`, falling back to the event uid when it has the form `GeoChat.<src>.<bot>.<id>`. A chat with no usable sender uid is dropped with a warning |
 | Receipts | Delivered and read receipts are sent before the reply, each with `<marti><dest uid>` for the sender. Refused messages (rate limit, daily cap) get none |
 | Reply text | Characters above U+FFFF are removed (WinTAK), `& < >` escaped, text trimmed. Control characters that are invalid in XML are stripped |
+| Debug log | At debug level every chat event (`b-t-f*`) is logged once as XML, with the message text replaced by its length and the position redacted, to show what TAK Server adds to a delivered message. Info level and above do not log it |
 | Incoming text | Decoded once by the XML parser. Events containing `<!DOCTYPE` or `<!ENTITY`, and events over 1 MiB, are rejected before parsing |
 | Position | The prefix `[User: <callsign>, Location: <lat>, <lon>] ` is added only when both coordinates are non-zero |
 | Timestamps | UTC, no milliseconds. The legacy week-year date bug is not ported |

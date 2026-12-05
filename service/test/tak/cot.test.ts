@@ -11,6 +11,7 @@ import {
   escapeAttr,
   extractChat,
   isAddressedToBot,
+  redactChatXml,
   parseEvent,
   resolveCotType,
   type BotIdentity,
@@ -106,6 +107,22 @@ describe('parseEvent and extractChat', () => {
     assert.equal(isAddressedToBot(dm({ addressBy: 'uid', chatId: 'group-1', eventUid: 'GeoChat.ANDROID-1234.group-1.abc' }), 'RELAY-2', BOT_UID), false);
     assert.equal(isAddressedToBot(dm({ dest: 'OTHER', addressBy: 'uid' }), 'RELAY-2', BOT_UID), false);
     assert.equal(isAddressedToBot(dm({ dest: 'OTHER' }), 'RELAY-2', BOT_UID), false);
+  });
+  it('redacts the message text and the position but keeps every other element for the debug log', () => {
+    const xml = chatEvent({ remarks: 'secret message', lat: '-41.2', lon: '174.7', sourceId: 'SRC-1' });
+    const out = redactChatXml(xml);
+    assert.equal(out.includes('secret message'), false);
+    assert.match(out, /<remarks sourceID="SRC-1" time="[^"]+" to="RELAY-2">\[14 chars\]<\/remarks>/);
+    assert.equal(out.includes('-41.2'), false);
+    assert.equal(out.includes('174.7'), false);
+    assert.match(out, /<point lat="\[redacted\]" lon="\[redacted\]"\/>/);
+    assert.match(out, /<chatgrp /);
+    assert.match(out, /<marti><dest callsign="RELAY-2"\/><\/marti>/);
+  });
+  it('cuts a very long event for the log', () => {
+    const out = redactChatXml(`<event>${'x'.repeat(10000)}</event>`);
+    assert.ok(out.length < 6100);
+    assert.ok(out.endsWith('...[cut]'));
   });
   it('uses remarks sourceID for the sender and uid0 for the reply', () => {
     const chat = extractChat(parseEvent(chatEvent({ sourceId: 'WINTAK-9' })), BOT_UID);
