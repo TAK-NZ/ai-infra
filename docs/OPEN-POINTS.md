@@ -44,7 +44,8 @@ Observed on Test (account in `us-west-2`, Bedrock stack in `ap-southeast-2`, bot
 | mTLS stream on 8089 | The enrollment CA chain is accepted as the only trust anchor. The service name `ops.test.tak.nz` matches the server certificate, so `takServer.tlsServerName` is not needed |
 | Group check | `GET /Marti/api/groups/all` on 8443 works. The bot is ready only when every group is present. New memberships reached the bot about 6 minutes after the provisioner ran, including the bot's reconnect backoff |
 | Provisioner | Creates the service account, sets the password once and adds the 37 groups as `tak_<name>`. Authentik's WAF did not block the Lambda. The password and certificate secrets were created |
-| TAKTeamManager | The sweep removed the bot from its owned groups. With `svc-ai-` in the ignored prefixes it kept them (the next sweep, around an hour later, is still to be observed) |
+| TAKTeamManager | The sweep removed the bot from its owned groups. With `svc-ai-` in the ignored prefixes it kept them: the sweep of 2026-12-04 23:34 UTC preserved two ignored members in each region group (`ckadmin` and the bot) and the bot stayed ready |
+| Reconnects | Three `ECONNRESET` in 24 hours (the TAK Server side was being redeployed at the time). Each time the bot reconnected within about 6 seconds and was ready again within a second, because TAK Server already knew its groups |
 | Chat | A CloudTAK DM reaches the bot without the `marti` destination and is answered |
 | Runtime | ARM64 Fargate with the Node 24 image, the S3 config source, the metric lines (the alarm exists and is `OK`) and the Node 22 Lambda |
 | Bedrock stack | Deployed in `ap-southeast-2`: S3 Vectors and Titan v2 work, 11 documents ingested, the ArcGIS Lambda geocodes and routes with the credentials |
@@ -57,7 +58,6 @@ Observed on Test (account in `us-west-2`, Bedrock stack in `ap-southeast-2`, bot
 | ATAK and WinTAK | Direct messages addressed by callsign. Only CloudTAK was used |
 | `marti` removal | The bot saw no `marti` element in a CloudTAK message. That TAK Server removes it on delivery is inferred, not confirmed |
 | Long run | Connection stability over days, reconnect after a TAK Server restart, certificate renewal (60 days before expiry) |
-| TAKTeamManager sweep | That the bot survives the next sweeps with `svc-ai-` ignored |
 | Demo and Prod | The Demo and Prod stacks. SENTINEL is dropped and not part of this repository |
 | Token scope | Whether a token's group-add permission can be limited to a list of groups. `AuthentikAiInfraTokenArn` does not exist in AuthInfra yet |
 | CI | The GitHub workflows have not run, including the Python, shellcheck and synth steps and the production deploy order |
