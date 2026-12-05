@@ -561,7 +561,7 @@ def main():
     parser = argparse.ArgumentParser(description="Setup Bedrock Agent with Knowledge Base")
     parser.add_argument("--environment", required=True, help="Environment name, e.g. Test or Prod (stack: TAK-<env>-AiInfraBedrock)")
     parser.add_argument("--kb-name", required=True, help="Knowledge base name / S3 subfolder (e.g. nema-cdem)")
-    parser.add_argument("--extra-kb-name", action="append", default=[], help="Another knowledge base to attach to the same agent (repeatable), e.g. nema-cdem for the NZDF SENTINEL agent. Must also be in bedrockStack.knowledgeBases.")
+    parser.add_argument("--extra-kb-name", action="append", default=[], help="Another knowledge base to attach to the same agent (repeatable), e.g. a shared knowledge base. Must also be in bedrockStack.knowledgeBases.")
     parser.add_argument("--agent-name", required=True, help="Bedrock Agent display name")
     parser.add_argument("--system-prompt", default=None, help="Agent instruction text")
     parser.add_argument("--system-prompt-file", default=None, help="Path to file containing agent instruction (e.g. nz_rag_responder.txt)")
