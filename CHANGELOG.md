@@ -11,6 +11,10 @@
 ## Version History
 
 ### Pending Release
+#### Deploy the Bedrock stack from the Demo workflow
+- :rocket: `demo-deploy.yml` deploys `TAK-<name>-AiInfraBedrock` (dev-test profile in every phase, `bedrockStackAllowSameRegion`, knowledge base suffix `demo`, secret `tak-arcgis-credentials-ai`) before the bot stack, and checks its change set. The stack is empty and unused until the manual cutover of the agent
+- :rocket: `scripts/github/validate-changeset.sh` takes `ENV_TYPE` and `EXTRA_CONTEXT` and accepts the Bedrock stack name
+- :white_check_mark: CI synthesizes the Demo layout (both stacks in `ap-southeast-2`)
 #### Allow the Bedrock stack in the TAK region
 - :tada: `bedrockStack.allowSameRegion` (context `bedrockStackAllowSameRegion`) creates `TAK-<stackName>-AiInfraBedrock` although `bedrock.region` is the TAK region. Off when unset, so no existing deploy changes
 - :tada: `bedrockStack.knowledgeBaseNameSuffix` (context `bedrockKnowledgeBaseNameSuffix`, an empty value counts as unset) names the knowledge base `<name>-s3v-<suffix>`, for an account where `tak-infra` still has `<name>-s3v`

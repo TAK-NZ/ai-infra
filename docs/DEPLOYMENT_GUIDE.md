@@ -29,7 +29,7 @@ With the Bedrock stack, name the stack to deploy. The Test commands are in [RUNB
 | Setting | dev-test (Demo, Test) | prod |
 |---------|-----------------------|------|
 | **Bot stack** | `TAK-Demo-AiInfra` | `TAK-Prod-AiInfra` |
-| **Bedrock stack** | Test only (`bedrockStackEnabled`), `TAK-Demo-AiInfraBedrock` | `TAK-Prod-AiInfraBedrock` |
+| **Bedrock stack** | `TAK-Demo-AiInfraBedrock`: by hand on Test (`bedrockStackEnabled`), by the workflow on Demo (`bedrockStackAllowSameRegion`) | `TAK-Prod-AiInfraBedrock` |
 | **Image** | Built during the deploy | Pre-built, from the build workflow |
 | **Bedrock region** | `ap-southeast-2` | `ap-southeast-2` |
 | **Resources on delete** | Destroyed | Retained |
@@ -91,7 +91,7 @@ The build workflows (`demo-build.yml`, `production-build.yml`) build `docker/ai-
 ## **🏷 Production Tag Flow**
 `production-deploy.yml` bootstraps the Bedrock region if needed, deploys `TAK-<PROD_STACK_NAME>-AiInfraBedrock`, then the bot stack by name. The first tag creates the Bedrock stack while the agent id lists in `cdk.json` are empty. After that tag, run the sync and agent scripts by hand, add the ids to `cdk.json` and `bots.yaml`, and tag again. Not run yet.
 ## **🧪 Demo**
-Demo is not moved. Its Bedrock resources stay in `tak-infra`. The deploy workflow passes `bedrockStackEnabled=false` and the bot stack name. The later move is described in [RUNBOOK-TEST-BEDROCK.md](RUNBOOK-TEST-BEDROCK.md) and is not implemented.
+The Demo workflow deploys `TAK-Demo-AiInfraBedrock` in the Demo region next to the Bedrock resources that `tak-infra` still creates. Nothing reads the new stack until the cutover: the knowledge base is empty, the agent and the bot allow-list still point at the `tak-infra` ones. The cutover is manual and described in [roadmap/DEMO-BEDROCK-MIGRATION.md](roadmap/DEMO-BEDROCK-MIGRATION.md).
 ## **🗺 Roll-out Order**
 
 Demo first, then Test. Run the bot next to the plugin bot under a different callsign in each. Disable the plugin bot only after the bot service is confirmed working in that environment.

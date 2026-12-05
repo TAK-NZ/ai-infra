@@ -98,7 +98,7 @@ See [BaseInfra's override mechanism](https://github.com/TAK-NZ/base-infra/blob/m
 4. **deploy-and-test**: Deploy the bot stack with the prod profile and the pre-built image, then wait for `DEMO_TEST_DURATION` seconds
 5. **revert-to-dev-test**: Always revert to the dev-test configuration
 
-Demo runs its Bedrock resources inside tak-infra. Every synth and deploy in this workflow names the bot stack and sets `bedrockStackEnabled=false`, so a change of `DEMO_AWS_REGION` cannot deploy the Bedrock stack.
+The workflow also deploys `TAK-<DEMO_STACK_NAME>-AiInfraBedrock` before the bot stack, on the `dev-test` profile in every phase (the profiles differ in removal policy and bucket settings, so the stack is not switched for the test window). The change set check covers it too. It lives in the Demo region (`bedrockStackAllowSameRegion=true`) and carries literals in `BEDROCK_CONTEXT`: the knowledge base suffix `demo` and the secret name `tak-arcgis-credentials-ai`, which avoid a clash with the knowledge base and secret that tak-infra still creates in Demo. They are literals on purpose, because an unset variable would change the name and replace the resource. Every synth and deploy of the bot stack still names the stack and sets `bedrockStackEnabled=false`. Moving the live agent to the new stack is manual: [roadmap/DEMO-BEDROCK-MIGRATION.md](roadmap/DEMO-BEDROCK-MIGRATION.md).
 
 The demo account must already hold a valid `ai-infra/bots.yaml`. The first merge to `main` deploys at once, so upload the config first.
 
