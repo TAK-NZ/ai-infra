@@ -15,6 +15,9 @@
 - :rocket: `demo-deploy.yml` deploys `TAK-<name>-AiInfraBedrock` (dev-test profile in every phase, `bedrockStackAllowSameRegion`, knowledge base suffix `demo`, secret `tak-arcgis-credentials-ai`) before the bot stack, and checks its change set. The stack is empty and unused until the manual cutover of the agent
 - :rocket: `scripts/github/validate-changeset.sh` takes `ENV_TYPE` and `EXTRA_CONTEXT` and accepts the Bedrock stack name
 - :white_check_mark: CI synthesizes the Demo layout (both stacks in `ap-southeast-2`)
+#### Deploy Test with one script
+- :tada: `scripts/deploy-test.sh [--dry-run | --diff] bot|bedrock|all` deploys the Test stacks (`--diff` shows the change without deploying) with the stack name, agent and knowledge base ids from `config/examples/test.cdk-context.json`, the provisioner and the alarm email. It refuses to run unless the credentials are for the Test account. A hand-typed command that leaves out the ids or the alarm email changes the bot role or removes the alarm subscription
+- :white_check_mark: Python tests for the printed commands, the environment overrides, the target check and the account guard
 #### Allow the Bedrock stack in the TAK region
 - :tada: `bedrockStack.allowSameRegion` (context `bedrockStackAllowSameRegion`) creates `TAK-<stackName>-AiInfraBedrock` although `bedrock.region` is the TAK region. Off when unset, so no existing deploy changes
 - :tada: `bedrockStack.knowledgeBaseNameSuffix` (context `bedrockKnowledgeBaseNameSuffix`, an empty value counts as unset) names the knowledge base `<name>-s3v-<suffix>`, for an account where `tak-infra` still has `<name>-s3v`

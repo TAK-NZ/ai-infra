@@ -20,7 +20,7 @@ npm run build && npm run cdk deploy -- TAK-Demo-AiInfraBedrock \
   --context bedrockStackEnabled=true \
   --require-approval never
 ```
-The outputs are listed in [ARCHITECTURE.md](ARCHITECTURE.md#bedrock-stack).
+`scripts/deploy-test.sh bedrock` runs this command with the values from `config/examples/test.cdk-context.json` (`--dry-run` prints it, `--diff` shows what a deploy would change). The outputs are listed in [ARCHITECTURE.md](ARCHITECTURE.md#bedrock-stack).
 ## 2. Set the ArcGIS secret value
 The values come from the operator and are never committed.
 ```bash
@@ -76,7 +76,7 @@ npm run build && npm run cdk deploy -- TAK-Demo-AiInfra \
   --context bedrockKnowledgeBaseIds=YODVLOMG5K \
   --require-approval never
 ```
-The ids are the Test Sydney agent and knowledge base. There is no pre-built bot image in the BaseInfra ECR repository of Test (the build workflows have not run), so the command does not set `usePreBuiltImages`. The `dev-test` default `false` makes CDK build the `linux/arm64` image from `docker/ai-infra/Dockerfile` during the deploy. On an x86 machine this runs under qemu and takes several minutes. The first deploy of the stack needs `ai-infra/bots.yaml` in the config bucket and the `password/<account>` secret to exist (step 6 and step 8).
+`scripts/deploy-test.sh bot` runs this command plus the provisioner and the alarm email (`PROVISIONER_REVISION`, default 3, and `ALARM_EMAIL`, default `admin@tak.nz`, are set by environment). Leaving the agent and knowledge base ids or the alarm email out of a hand-typed command changes the stack: the bot role loses access to the Test agent, and the alarm subscription is removed. The script reads the ids from `test.cdk-context.json` and refuses to run unless the credentials are for the Test account (`TEST_ACCOUNT_ID`, default 453572736517). The ids are the Test Sydney agent and knowledge base. There is no pre-built bot image in the BaseInfra ECR repository of Test (the build workflows have not run), so the command does not set `usePreBuiltImages`. The `dev-test` default `false` makes CDK build the `linux/arm64` image from `docker/ai-infra/Dockerfile` during the deploy. On an x86 machine this runs under qemu and takes several minutes. The first deploy of the stack needs `ai-infra/bots.yaml` in the config bucket and the `password/<account>` secret to exist (step 6 and step 8).
 ## 8. Run the bot in the real groups on Test
 The bot joins the groups of the seed (17 "Response - ..." and 20 "Coordination - ..." groups, 37 in all). TAKTeamManager owns them and its sweep replaces their membership every 60 minutes, so it removes the bot unless the prefix `svc-ai-` is in its ignored prefixes. On Test the sweep is on (`OWNED_GROUP_SWEEP_ENABLED=true` in the TeamManager config file in the config bucket). Do the TeamManager step below before you expect the bot to stay in the groups.
 0. Add `svc-ai-` to `AUTHENTIK_SYNC_IGNORED_USERNAME_PREFIXES` in `s3://<config bucket>/tak-team-manager-config.env` and restart the TAKTeamManager and SyncWorker services (see [TAKTEAMMANAGER-REQUIREMENTS.md](follow-ups/TAKTEAMMANAGER-REQUIREMENTS.md)). If the bot has already been removed from the groups, run the provisioner again afterwards: deploy with `--context provisionerRevision=<a new value>` in step 2.
