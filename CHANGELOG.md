@@ -11,6 +11,9 @@
 ## Version History
 
 ### Pending Release
+#### Deploy Test with one script
+- :tada: `scripts/deploy-test.sh [--dry-run] bot|bedrock|all` deploys the Test stacks with the stack name, agent and knowledge base ids from `config/examples/test.cdk-context.json`, the provisioner and the alarm email. It refuses to run unless the credentials are for the Test account. A hand-typed command that leaves out the ids or the alarm email changes the bot role or removes the alarm subscription
+- :white_check_mark: Python tests for the printed commands, the environment overrides, the target check and the account guard
 #### Allow the Bedrock stack in the TAK region
 - :tada: `bedrockStack.allowSameRegion` (context `bedrockStackAllowSameRegion`) creates `TAK-<stackName>-AiInfraBedrock` although `bedrock.region` is the TAK region. Off when unset, so no existing deploy changes
 - :tada: `bedrockStack.knowledgeBaseNameSuffix` (context `bedrockKnowledgeBaseNameSuffix`, an empty value counts as unset) names the knowledge base `<name>-s3v-<suffix>`, for an account where `tak-infra` still has `<name>-s3v`
