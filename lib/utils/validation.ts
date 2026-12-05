@@ -148,6 +148,15 @@ export function validateBedrockStackConfig(config: ContextEnvironmentConfig): vo
     }
   }
 
+  const nameSuffix = block.knowledgeBaseNameSuffix;
+  if (nameSuffix !== undefined && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(nameSuffix)) {
+    throw new Error(
+      `Invalid bedrockStack.knowledgeBaseNameSuffix '${nameSuffix}': use lower-case letters, digits and single hyphens`
+    );
+  }
+  if (nameSuffix !== undefined && nameSuffix.length > 20) {
+    throw new Error(`bedrockStack.knowledgeBaseNameSuffix '${nameSuffix}' is longer than 20 characters`);
+  }
   const secretName = block.arcgis?.secretName;
   if (secretName !== undefined && !SECRET_NAME_PATTERN.test(secretName)) {
     throw new Error(`Invalid bedrockStack.arcgis.secretName: ${secretName}`);

@@ -54,6 +54,7 @@ export class AiInfraBedrockStack extends cdk.Stack {
     for (const name of block?.knowledgeBases ?? []) {
       const knowledgeBase = new BedrockKnowledgeBase(this, `BedrockKnowledgeBase-${name}`, {
         name,
+        nameSuffix: block?.knowledgeBaseNameSuffix,
         sourceBucket: documents.bucket,
         sourceBucketKey: documents.key,
         removalPolicy,

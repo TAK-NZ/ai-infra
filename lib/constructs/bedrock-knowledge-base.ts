@@ -18,6 +18,11 @@ export interface BedrockKnowledgeBaseProps {
    * documents are uploaded to (for example `nema-cdem`).
    */
   readonly name: string;
+  /**
+   * Appended to the knowledge base name, which becomes `<name>-s3v-<suffix>`. Needed while another
+   * knowledge base named `<name>-s3v` exists in the same account and region (TakInfra, in Demo).
+   */
+  readonly nameSuffix?: string;
   /** Bucket holding the source documents (the documents bucket of the Bedrock stack). */
   readonly sourceBucket: s3.IBucket;
   /** KMS key that encrypts the source bucket. The knowledge base role needs `kms:Decrypt` on it. */
@@ -113,7 +118,7 @@ export class BedrockKnowledgeBase extends Construct {
     // Named `<name>-s3v` so it never collides with a knowledge base of the same name created by
     // the old script, which looks knowledge bases up by name.
     this.knowledgeBase = new bedrock.CfnKnowledgeBase(this, 'KnowledgeBase', {
-      name: `${name}-s3v`,
+      name: props.nameSuffix ? `${name}-s3v-${props.nameSuffix}` : `${name}-s3v`,
       description: `TAK-GPT knowledge base for bedrock-kb/${name}/ (S3 Vectors)`,
       roleArn: this.role.roleArn,
       knowledgeBaseConfiguration: {

@@ -43,8 +43,19 @@ export interface ContextEnvironmentConfig {
   bedrockStack?: {
     /** Create the AiInfraBedrock stack. Off when unset. */
     enabled?: boolean;
+    /**
+     * Create the stack although bedrock.region is the TAK region. Off when unset. Needed where the
+     * Bedrock resources moved out of TakInfra into this stack (Demo).
+     */
+    allowSameRegion?: boolean;
     /** Knowledge base names: 3 to 63 lower-case letters, digits and hyphens. One knowledge base and data source each. */
     knowledgeBases?: string[];
+    /**
+     * Appended to the Bedrock knowledge base name (`<name>-s3v-<suffix>`). Off when unset. Use it where TakInfra
+     * still has a knowledge base named `<name>-s3v` in the same account and region. Changing it replaces the
+     * knowledge base, so set it before the first deploy.
+     */
+    knowledgeBaseNameSuffix?: string;
     /** 'destroy' or 'retain'. Falls back to general.removalPolicy when unset. */
     removalPolicy?: string;
     documentsBucket?: {

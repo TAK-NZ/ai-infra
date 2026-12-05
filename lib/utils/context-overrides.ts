@@ -60,7 +60,11 @@ export function applyContextOverrides(
     bedrockStack: {
       ...base,
       enabled: parseContextBoolean(app.node.tryGetContext('bedrockStackEnabled')) ?? base?.enabled,
+      allowSameRegion: parseContextBoolean(app.node.tryGetContext('bedrockStackAllowSameRegion')) ?? base?.allowSameRegion,
       knowledgeBases: bedrockKnowledgeBases ?? base?.knowledgeBases,
+      // An empty value means unset, like alarmEmail
+      knowledgeBaseNameSuffix:
+        nonEmptyString(app.node.tryGetContext('bedrockKnowledgeBaseNameSuffix')) ?? base?.knowledgeBaseNameSuffix,
       removalPolicy: stringOrUndefined(app.node.tryGetContext('bedrockStackRemovalPolicy')) ?? base?.removalPolicy,
       documentsBucket: {
         ...base?.documentsBucket,

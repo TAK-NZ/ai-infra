@@ -109,5 +109,5 @@ Demo is not moved. Its Bedrock resources stay in `tak-infra` and the Demo workfl
 3. Import the retained resources into the Bedrock stack with `cdk import` or a CloudFormation import change set.
 4. Keep the secret name `tak-arcgis-credentials` through `bedrockStack.arcgis.secretName`.
 5. The documents bucket and the ids change, so `cdk.json` and `bots.yaml` need new ids, or the knowledge bases are re-synced.
-6. A new setting must allow the Bedrock stack in the same region as the TAK stack.
-None of this is implemented. The plan, with the recommended recreate-and-re-sync path, is in [roadmap/DEMO-BEDROCK-MIGRATION.md](roadmap/DEMO-BEDROCK-MIGRATION.md).
+6. `bedrockStack.allowSameRegion` allows the Bedrock stack in the same region as the TAK stack (done). `bedrockStack.knowledgeBaseNameSuffix` avoids a clash with the knowledge base name in `tak-infra` (done).
+The rollout is not done. The plan, with the recommended recreate-and-re-sync path, is in [roadmap/DEMO-BEDROCK-MIGRATION.md](roadmap/DEMO-BEDROCK-MIGRATION.md).

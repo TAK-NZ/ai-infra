@@ -111,7 +111,7 @@ The bots are not configured here. They are listed in `ai-infra/bots.yaml` in the
 
 The `bedrock` block is the allow-list of agents and knowledge bases the bot role may call, and the region they are in. The `dev-test` lists hold the Demo IDs. Test uses its own IDs through context overrides (see `config/examples/test.cdk-context.json`). The `prod` lists stay empty until the agents exist.
 
-The block `bedrockStack` (Bedrock stack settings) is not set in either profile and is off when unset. The Bedrock stack is created only when `bedrockStack.enabled` is true and `bedrock.region` differs from the TAK region.
+The block `bedrockStack` (Bedrock stack settings) is not set in either profile and is off when unset. The Bedrock stack is created only when `bedrockStack.enabled` is true and `bedrock.region` differs from the TAK region, or is the same and `bedrockStack.allowSameRegion` is true.
 
 ---
 
@@ -133,6 +133,8 @@ The block `bedrockStack` (Bedrock stack settings) is not set in either profile a
 | `bedrock.agentIds` | Demo ids / empty | Agents the task role may invoke. Empty means no Bedrock permission and a synth warning |
 | `bedrock.knowledgeBaseIds` | Demo ids / empty | Knowledge bases the role may retrieve from |
 | `bedrockStack.enabled` | `true` / `true` | The `AiInfraBedrock` stack is created when this is true and `bedrock.region` differs from the TAK region. Unset means off |
+| `bedrockStack.allowSameRegion` | unset (off) | Creates the stack although `bedrock.region` is the TAK region. For Demo, once its Bedrock resources moved out of `tak-infra` ([roadmap/DEMO-BEDROCK-MIGRATION.md](roadmap/DEMO-BEDROCK-MIGRATION.md)) |
+| `bedrockStack.knowledgeBaseNameSuffix` | unset (no suffix) | Knowledge base name `<name>-s3v-<suffix>` instead of `<name>-s3v`. Lower-case letters, digits and single hyphens, at most 20 characters. For an account and region where `tak-infra` still has a knowledge base named `<name>-s3v`. Changing it replaces the knowledge base. An empty context value counts as unset |
 | `bedrockStack.knowledgeBases` | `["nema-cdem"]` / `["nema-cdem"]` | Knowledge base names. One knowledge base, data source and output pair each |
 | `bedrockStack.removalPolicy` | unset (`general.removalPolicy`) / `retain` | `destroy` or `retain` for the stack resources |
 | `bedrockStack.documentsBucket.versioned` | `false` | Versioning of the documents bucket |
@@ -165,6 +167,8 @@ The block `bedrockStack` (Bedrock stack settings) is not set in either profile a
 | `bedrockRegion` | `bedrock.region` |
 | `bedrockAgentIds`, `bedrockKnowledgeBaseIds` | The lists. Comma-separated string or JSON array |
 | `bedrockStackEnabled` | `bedrockStack.enabled` |
+| `bedrockStackAllowSameRegion` | `bedrockStack.allowSameRegion` |
+| `bedrockKnowledgeBaseNameSuffix` | `bedrockStack.knowledgeBaseNameSuffix` |
 | `bedrockKnowledgeBases` | `bedrockStack.knowledgeBases`. Comma-separated string or JSON array |
 | `bedrockStackRemovalPolicy` | `bedrockStack.removalPolicy` |
 | `bedrockDocumentsVersioned`, `bedrockDocumentsAutoDelete` | `bedrockStack.documentsBucket.*` |

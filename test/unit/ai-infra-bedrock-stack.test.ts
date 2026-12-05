@@ -195,6 +195,16 @@ describe('AiInfraBedrock stack options', () => {
       expect(Object.keys(json.Outputs ?? {})).toContain(name);
     }
   });
+  it('appends the knowledge base name suffix and keeps the index and folder name', () => {
+    const { template } = synthBedrock(withBlock({ knowledgeBases: ['nema-cdem'], knowledgeBaseNameSuffix: 'demo' }), REGION);
+    template.hasResourceProperties('AWS::Bedrock::KnowledgeBase', { Name: 'nema-cdem-s3v-demo' });
+    template.hasResourceProperties('AWS::S3Vectors::Index', { IndexName: 'nema-cdem' });
+  });
+  it('rejects a bad knowledge base name suffix', () => {
+    for (const bad of ['Demo', 'a_b', '-a', 'a--b', 'a'.repeat(21)]) {
+      expect(() => synthBedrock(withBlock({ knowledgeBases: ['nema-cdem'], knowledgeBaseNameSuffix: bad }), REGION)).toThrow(/knowledgeBaseNameSuffix/);
+    }
+  });
   it('uses the configured secret name', () => {
     synthBedrock(withBlock({ knowledgeBases: [], arcgis: { secretName: 'other-arcgis' } }), REGION).template.hasResourceProperties(
       'AWS::SecretsManager::Secret',
