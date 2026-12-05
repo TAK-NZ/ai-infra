@@ -52,6 +52,10 @@ describe('applyContextOverrides', () => {
     expect(result.takServer?.tlsServerName).toBeUndefined();
   });
 
+  it('treats an empty takServerTlsServerName as unset, as an unset workflow variable expands to an empty string', () => {
+    expect(applyContextOverrides(appWith({ takServerTlsServerName: '' }), mockDemoConfig).takServer?.tlsServerName).toBeUndefined();
+    expect(applyContextOverrides(appWith({ takServerTlsServerName: 'takserver' }), mockDemoConfig).takServer?.tlsServerName).toBe('takserver');
+  });
   it('treats an empty alarmEmail as unset, as an unset workflow variable expands to an empty string', () => {
     for (const empty of ['', '  ']) {
       expect(applyContextOverrides(appWith({ alarmEmail: empty }), mockDemoConfig).monitoring?.alarmEmail).toBeUndefined();

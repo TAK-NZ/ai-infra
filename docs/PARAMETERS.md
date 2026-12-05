@@ -145,7 +145,7 @@ The block `bedrockStack` (Bedrock stack settings) is not set in either profile a
 | `monitoring.alarmTopicArn` | unset | Existing SNS topic notified by the alarm. When unset, the stack creates the topic `TAK-<stackName>-AiInfra-Alarms` |
 | `monitoring.alarmEmail` | unset (an empty context value counts as unset) | Email address subscribed to the topic the stack creates (the recipient must confirm the subscription). Ignored when `alarmTopicArn` is set |
 | `takServer.hostOverride` | unset | Host to connect to instead of the TakInfra `TakServiceName` export |
-| `takServer.tlsServerName` | unset | Name checked against the server certificate when it differs from the host |
+| `takServer.tlsServerName` | unset (an empty context value counts as unset) | Name checked against the server certificate when it differs from the host. The certificate chain is still verified. Demo uses `takserver` |
 | `general.removalPolicy` | `destroy` / `retain` | Removal policy for log groups |
 | `general.enableDetailedLogging`, `general.enableContainerInsights` | `true`, `false` / `false`, `false` | Logging detail and Container Insights |
 | `ecr.imageRetentionCount`, `ecr.scanOnPush` | 5, true / 10, true | ECR settings kept for parity with the sibling repositories |

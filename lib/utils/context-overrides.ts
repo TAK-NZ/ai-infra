@@ -48,7 +48,8 @@ export function applyContextOverrides(
     takServer: {
       ...baseConfig.takServer,
       hostOverride: app.node.tryGetContext('takServerHostOverride') ?? baseConfig.takServer?.hostOverride,
-      tlsServerName: app.node.tryGetContext('takServerTlsServerName') ?? baseConfig.takServer?.tlsServerName,
+      // An empty value means unset, like alarmEmail: an unset repository variable expands to an empty string
+      tlsServerName: nonEmptyString(app.node.tryGetContext('takServerTlsServerName')) ?? baseConfig.takServer?.tlsServerName,
     },
     bedrock: {
       ...baseConfig.bedrock,

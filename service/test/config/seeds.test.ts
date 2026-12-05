@@ -37,8 +37,8 @@ describe('seed configs', () => {
     }
   });
 
-  it('Demo seed is disabled with distinct callsigns and derived secret names', () => {
-    assert.deepEqual(demo.bots.map((b) => b.enabled), [false]);
+  it('Demo seed is enabled with the RELAY callsign and derived secret names', () => {
+    assert.deepEqual(demo.bots.map((b) => b.enabled), [true]);
     assert.deepEqual(demo.bots.map((b) => b.callsign), ['RELAY First Responder Bot']);
     assert.equal(demo.bots[0]?.agentAliasId, 'HIZOON0T3O');
     assert.equal(demo.bots[0]?.passwordSecretName, 'TAK-Demo-AiInfra/bots/password/svc-ai-relay');

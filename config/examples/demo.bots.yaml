@@ -1,7 +1,9 @@
 # Seed for the Demo bot config, converted from the legacy TAK-GPT plugin file.
 #
-# - Every bot is disabled (enabled: false). Uploading this file as is starts no bot.
-#   Set enabled: true on a bot, upload, then restart the service to apply it.
+# - The bot is enabled. It needs the account and password secret that the provisioner creates (deploy once with
+#   provisionerEnabled=true), and the repository variable DEMO_TAK_TLS_SERVER_NAME=takserver, because the Demo
+#   TAK Server certificate is issued to takserver and not to ops.demo.tak.nz. To stop the bot set
+#   enabled: false, upload, then restart the service.
 # - callsign is the contact name users see. The plugin bot is removed from Demo before ai-infra is
 #   deployed there, so the bot takes the plugin's name. If a plugin bot still runs, change the callsign
 #   (for example to RELAY-2) before you enable the bot, otherwise two bots answer the same chat.
@@ -26,7 +28,7 @@ bots:
     knowledgeBaseResults: 8
     botName: "RELAY First Responder Bot"
     callsign: "RELAY First Responder Bot"
-    enabled: false
+    enabled: true
     serviceAccount: svc-ai-relay
     latitude: -41.2784
     longitude: 174.7767

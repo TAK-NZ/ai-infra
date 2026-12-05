@@ -91,7 +91,7 @@ aws ecs update-service --cluster TAK-Demo-BaseInfra --service TAK-Demo-AiInfra-B
 
 | File | Purpose |
 |------|---------|
-| `config/examples/demo.bots.yaml` | Demo seed (RELAY), disabled, with limits on |
+| `config/examples/demo.bots.yaml` | Demo seed (RELAY), enabled, with limits on |
 | `config/examples/test.bots.yaml` | Test seed (RELAY with the Sydney agent), disabled |
 | `config/examples/test.cdk-context.json` | Test allow-list for the validator (`--profile test`) |
 

@@ -151,6 +151,7 @@ and used by every layer, including this one.
 |----------|-------------|---------|
 | `DEMO_ALARM_EMAIL` | Address subscribed to the SNS topic of the `BotsNotReady` alarm in the demo account | `demo-deploy.yml` (`--context alarmEmail`, also in the change set check) |
 | `PROD_ALARM_EMAIL` | The same for production. Not created yet | `production-deploy.yml` |
+| `DEMO_TAK_TLS_SERVER_NAME` | Name checked against the TAK Server certificate when it differs from the service name. Demo: `takserver` (the certificate is issued to `takserver`, not to `ops.demo.tak.nz`) | `demo-deploy.yml` (`--context takServerTlsServerName`, also in the change set check) |
 
 An unset variable expands to an empty string, and an empty `alarmEmail` means "no subscription". Every deploy of the stack must pass the same address, because the subscription is part of the stack: a deploy without it removes the subscription, and the next one that has it creates a new one that must be confirmed again. The demo workflow deploys twice (prod profile, then dev-test), and both pass it. After the first deploy, AWS sends a confirmation message to the address.
 
