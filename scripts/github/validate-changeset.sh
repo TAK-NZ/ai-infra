@@ -16,7 +16,9 @@ if ! aws cloudformation describe-stacks --stack-name "$STACK_NAME" >/dev/null 2>
 fi
 
 # Generate CDK template with same context as deployment
-npm run cdk synth -- "$STACK_NAME" --context envType=prod --context stackName="$ENV_NAME" --context bedrockStackEnabled=false > template.json
+# ALARM_EMAIL (the repository variable) is part of the deployment context: without it the check would show the
+# alarm subscription as removed.
+npm run cdk synth -- "$STACK_NAME" --context envType=prod --context stackName="$ENV_NAME" --context bedrockStackEnabled=false --context alarmEmail="${ALARM_EMAIL:-}" > template.json
 
 # Create change set
 aws cloudformation create-change-set \

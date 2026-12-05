@@ -22,6 +22,7 @@
 - :pencil2: Not tested against a live account; see `docs/OPEN-POINTS.md`
 
 #### Add the bot service
+- :rocket: The alarm email comes from the repository variables `DEMO_ALARM_EMAIL` and `PROD_ALARM_EMAIL` in the deploy workflows (`--context alarmEmail`, also in the change set check); an empty `alarmEmail` counts as unset
 - :rocket: The Demo seed uses the callsign `RELAY First Responder Bot` (the plugin is removed from Demo before ai-infra is deployed there) and the `live` alias `HIZOON0T3O` of the Demo agent, not the draft alias; it is uploaded to the Demo config bucket, disabled
 - :bug: The agent client times a call out with a timer it clears, not `AbortSignal.timeout()`: on Node 22 (the CI version) that signal does not keep the event loop alive, so six tests of the client were cancelled. All 159 service tests pass on Node 22 and 24
 - :lock: The provisioner uses the scoped Authentik token of AuthInfra (export `AuthentikAiInfraTokenArn`, blueprint `tak-aiinfra-setup.yaml` on the auth-infra branch `feat/aiinfra-scoped-token`) by default; the admin token stays a fallback override. The docs record that group membership cannot be limited to a list of groups and that adding to a superuser group needs a permission the role lacks

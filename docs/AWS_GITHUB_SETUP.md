@@ -145,7 +145,16 @@ and used by every layer, including this one.
 |--------|-------------|-------|
 | `ADD_TO_PROJECT_PAT` | Personal access token for the project board | `add-to-project.yml` |
 
-AiInfra needs no repository variables of its own. The ECR repository is read from the BaseInfra stack outputs.
+### 7.3 Repository Variables
+
+| Variable | Description | Used by |
+|----------|-------------|---------|
+| `DEMO_ALARM_EMAIL` | Address subscribed to the SNS topic of the `BotsNotReady` alarm in the demo account | `demo-deploy.yml` (`--context alarmEmail`, also in the change set check) |
+| `PROD_ALARM_EMAIL` | The same for production. Not created yet | `production-deploy.yml` |
+
+An unset variable expands to an empty string, and an empty `alarmEmail` means "no subscription". Every deploy of the stack must pass the same address, because the subscription is part of the stack: a deploy without it removes the subscription, and the next one that has it creates a new one that must be confirmed again. The demo workflow deploys twice (prod profile, then dev-test), and both pass it. After the first deploy, AWS sends a confirmation message to the address.
+
+The ECR repository is read from the BaseInfra stack outputs, so there are no other repository variables.
 
 ## 8. Composite Actions
 

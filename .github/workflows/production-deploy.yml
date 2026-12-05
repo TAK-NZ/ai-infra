@@ -57,6 +57,8 @@ jobs:
           BOT_TAG="bot-${VERSION}-r${REVISION}"
           echo "bot-tag=$BOT_TAG" >> $GITHUB_OUTPUT
       - name: Validate Production Change Set
+        env:
+          ALARM_EMAIL: ${{ vars.PROD_ALARM_EMAIL }}
         run: |
           # Check if override is requested
           if [[ "${{ github.event.head_commit.message }}" == *"[force-deploy]"* ]]; then
@@ -71,4 +73,4 @@ jobs:
         run: npm run cdk deploy -- TAK-${{ vars.PROD_STACK_NAME }}-AiInfraBedrock --context envType=prod --context stackName=${{ vars.PROD_STACK_NAME }} --require-approval never
 
       - name: Deploy Production
-        run: npm run cdk deploy -- TAK-${{ vars.PROD_STACK_NAME }}-AiInfra --context envType=prod --context stackName=${{ vars.PROD_STACK_NAME }} --context usePreBuiltImages=true --context botImageTag=${{ steps.images.outputs.bot-tag }} --context provisionerRevision=${{ github.run_id }} --require-approval never
+        run: npm run cdk deploy -- TAK-${{ vars.PROD_STACK_NAME }}-AiInfra --context envType=prod --context stackName=${{ vars.PROD_STACK_NAME }} --context alarmEmail="${{ vars.PROD_ALARM_EMAIL }}" --context usePreBuiltImages=true --context botImageTag=${{ steps.images.outputs.bot-tag }} --context provisionerRevision=${{ github.run_id }} --require-approval never

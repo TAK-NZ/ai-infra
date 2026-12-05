@@ -42,7 +42,8 @@ export function applyContextOverrides(
     monitoring: {
       ...baseConfig.monitoring,
       alarmTopicArn: app.node.tryGetContext('alarmTopicArn') ?? baseConfig.monitoring?.alarmTopicArn,
-      alarmEmail: stringOrUndefined(app.node.tryGetContext('alarmEmail')) ?? baseConfig.monitoring?.alarmEmail,
+      // An empty value means unset: an unset repository variable expands to an empty string in a workflow
+      alarmEmail: nonEmptyString(app.node.tryGetContext('alarmEmail')) ?? baseConfig.monitoring?.alarmEmail,
     },
     takServer: {
       ...baseConfig.takServer,
@@ -108,4 +109,8 @@ export function parseContextList(value: any): string[] | undefined {
 
 function stringOrUndefined(value: any): string | undefined {
   return value === undefined || value === null ? undefined : String(value);
+}
+function nonEmptyString(value: any): string | undefined {
+  const text = stringOrUndefined(value);
+  return text === undefined || text.trim() === '' ? undefined : text.trim();
 }

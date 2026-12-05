@@ -143,7 +143,7 @@ The block `bedrockStack` (Bedrock stack settings) is not set in either profile a
 | `provisioner.groupPrefix` | `tak_` | Prefix of the Authentik group names. TAK Server strips it. Applies to the provisioner only |
 | `provisioner.revision` | `unset` | Revision property of the custom resource. A new value re-runs the provisioner |
 | `monitoring.alarmTopicArn` | unset | Existing SNS topic notified by the alarm. When unset, the stack creates the topic `TAK-<stackName>-AiInfra-Alarms` |
-| `monitoring.alarmEmail` | unset | Email address subscribed to the topic the stack creates (the recipient must confirm the subscription). Ignored when `alarmTopicArn` is set |
+| `monitoring.alarmEmail` | unset (an empty context value counts as unset) | Email address subscribed to the topic the stack creates (the recipient must confirm the subscription). Ignored when `alarmTopicArn` is set |
 | `takServer.hostOverride` | unset | Host to connect to instead of the TakInfra `TakServiceName` export |
 | `takServer.tlsServerName` | unset | Name checked against the server certificate when it differs from the host |
 | `general.removalPolicy` | `destroy` / `retain` | Removal policy for log groups |

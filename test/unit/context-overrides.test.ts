@@ -52,6 +52,12 @@ describe('applyContextOverrides', () => {
     expect(result.takServer?.tlsServerName).toBeUndefined();
   });
 
+  it('treats an empty alarmEmail as unset, as an unset workflow variable expands to an empty string', () => {
+    for (const empty of ['', '  ']) {
+      expect(applyContextOverrides(appWith({ alarmEmail: empty }), mockDemoConfig).monitoring?.alarmEmail).toBeUndefined();
+    }
+    expect(applyContextOverrides(appWith({ alarmEmail: ' ops@example.org ' }), mockDemoConfig).monitoring?.alarmEmail).toBe('ops@example.org');
+  });
   it('applies the provisioner, monitoring and TAK Server overrides', () => {
     const result = applyContextOverrides(
       appWith({
