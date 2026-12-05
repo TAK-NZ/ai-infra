@@ -33,7 +33,7 @@ describe('seed configs', () => {
   });
   it('both seeds turn the limits on', () => {
     for (const config of [demo, test]) {
-      assert.deepEqual(config.limits, { perSenderPerMinute: 6, maxAgentCallsPerDay: 500 });
+      assert.deepEqual(config.limits, { perSenderPerMinute: 6, maxAgentCallsPerMinute: 30, maxAgentCallsPerDay: 500 });
     }
   });
 
@@ -49,6 +49,7 @@ describe('seed configs', () => {
     assert.equal(test.bots[0]?.region, 'ap-southeast-2');
     assert.equal(test.bots[0]?.agentId, 'LFJGHQCKJS');
     assert.equal(test.bots[0]?.agentAliasId, 'RBQPV4MOM7');
+    assert.equal(test.bots[0]?.callsign, 'RELAY First Responder Bot');
     assert.deepEqual(test.bots[0]?.allKnowledgeBaseIds, ['YODVLOMG5K']);
     assert.equal(test.bots[0]?.groups.length, 37);
   });

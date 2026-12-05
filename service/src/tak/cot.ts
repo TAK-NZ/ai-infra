@@ -255,18 +255,6 @@ export function extractChat(event: ParsedEvent, botUid: string): ChatInfo | unde
   };
 }
 
-const MAX_LOGGED_XML = 6000;
-/**
- * A chat event for the debug log: the message text is replaced by its length and the position by
- * a marker, every other element and attribute stays, so a reader can see what TAK Server adds to a
- * delivered message. The result is cut at 6000 characters.
- */
-export function redactChatXml(xml: string): string {
-  const redacted = xml
-    .replace(/(<remarks\b[^>]*>)([\s\S]*?)(<\/remarks>)/g, (_m, open: string, text: string, close: string) => `${open}[${text.length} chars]${close}`)
-    .replace(/(<point\b)[^>]*?(\/?>)/g, '$1 lat="[redacted]" lon="[redacted]"$2');
-  return redacted.length > MAX_LOGGED_XML ? `${redacted.slice(0, MAX_LOGGED_XML)}...[cut]` : redacted;
-}
 /**
  * True when the chat is a direct message to this bot.
  * - ATAK and WinTAK address a DM with `dest callsign`, when TAK Server leaves it in.

@@ -37,7 +37,7 @@
 ### Open decision
 The agent script does not test on the draft alias and does not roll back. It updates the draft agent, prepares it, creates a new version through `update_agent_alias` and repoints the alias `live`. It was ported as it is. Whether to add a test call and a rollback is open. The check script `scripts/bedrock/check-agent.py` covers the manual test.
 ## Verified on Test
-Observed on Test (account in `us-west-2`, Bedrock stack in `ap-southeast-2`, bot `RELAY-2` in the real Response and Coordination groups). The operator confirmed that a CloudTAK direct message gets an answer.
+Observed on Test (account in `us-west-2`, Bedrock stack in `ap-southeast-2`, bot `RELAY First Responder Bot` (first run as `RELAY-2`) in the real Response and Coordination groups). The operator confirmed that a CloudTAK direct message gets an answer.
 | Item | Observed |
 |---|---|
 | Enrollment on 8446 | Basic auth with the service account password works. The certificate subject is `CN=<account>,OU=TAK Unit,O=TAK`; it is valid for a year |
@@ -61,7 +61,7 @@ Observed on Test (account in `us-west-2`, Bedrock stack in `ap-southeast-2`, bot
 | Demo and Prod | The Demo and Prod stacks. SENTINEL is dropped and not part of this repository |
 | Token scope | Whether a token's group-add permission can be limited to a list of groups. `AuthentikAiInfraTokenArn` does not exist in AuthInfra yet |
 | CI | The GitHub workflows have not run, including the Python, shellcheck and synth steps and the production deploy order |
-| Limits | The per-sender rate limit (6 a minute) and the daily cap (500 calls) are set in the seeds. Their values are a first guess and have not been tuned against real traffic |
+| Limits | The seeds set 6 messages per sender per minute, 30 agent calls per minute per bot and 500 per day. The values are a first guess and have not been tuned against real traffic. The per-sender window is keyed on a client-chosen id, so the per-bot minute and day limits are the ones that bound a sender |
 | Alarm email | That the subscription is confirmed and the alarm and recovery messages arrive |
 | Model note in the script | A comment in the script points at `docs/TAK_GPT_MODEL_BENCHMARK.md`, which is not in this repository |
 ## Follow-ups in other repositories

@@ -22,7 +22,8 @@
 - :pencil2: Not tested against a live account; see `docs/OPEN-POINTS.md`
 
 #### Add the bot service
-- :rocket: At debug level the bot logs each received chat event as XML with the text and position redacted, to see what TAK Server adds to a delivered message (sender identity check)
+- :tada: New limit `limits.maxAgentCallsPerMinute` (per bot, all senders together, off when unset) with the reply `This bot is busy. Please try again in a minute.`; the seeds set 30. It bounds a burst and the calls in flight, also when a sender changes its sender id to avoid the per-sender limit
+- :rocket: The Test seed uses the callsign `RELAY First Responder Bot`, the name of the plugin bot that was removed on Test; the Demo seed keeps `RELAY-2` until its plugin is gone
 - :tada: The BotsNotReady alarm notifies an SNS topic that the stack creates (`TAK-<n>-AiInfra-Alarms`, TLS enforced, CloudWatch may publish) on alarm and on recovery; `monitoring.alarmEmail` (context `alarmEmail`) subscribes an address, `monitoring.alarmTopicArn` uses an existing topic instead; the topic is exported as `BotAlarmTopicArn`
 - :rocket: The Demo and Test seeds turn the limits on: 6 messages per sender per minute and 500 agent calls per UTC day, per bot
 - :rocket: Drop the SENTINEL bot: removed from the Demo seed, its agent and knowledge base from the Demo allow-list, the `nzdf` knowledge base from the Prod Bedrock stack, and its prompt file

@@ -8,7 +8,6 @@ import {
   extractChat,
   isAddressedToBot,
   parseEvent,
-  redactChatXml,
   type BotIdentity,
   type ChatInfo,
   type ParsedEvent,
@@ -58,9 +57,6 @@ export class ChatHandler {
       if (error instanceof CotParseError) this.deps.log.debug('Ignored unparseable event', { reason: error.message });
       else this.deps.log.warn('Failed to parse event', { message: (error as Error).message });
       return;
-    }
-    if (event.type.toLowerCase().startsWith('b-t-f')) {
-      this.deps.log.debug('Chat event received (text and position redacted)', { type: event.type, xml: redactChatXml(xml) });
     }
     this.handleEvent(event);
   }

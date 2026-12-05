@@ -21,6 +21,7 @@ Unknown keys are rejected so a typo cannot silently disable a bot.
 | Key | Type | Default | Notes |
 |---|---|---|---|
 | `perSenderPerMinute` | integer, 1 or more | off | Messages per sender per minute, per bot |
+| `maxAgentCallsPerMinute` | integer, 1 or more | off | Agent calls per minute from all senders together, per bot |
 | `maxAgentCallsPerDay` | integer, 1 or more | off | Agent calls per UTC day, per bot |
 
 ## `bots[]`
@@ -83,4 +84,4 @@ aws ecs update-service \
 
 ## Seeds and running next to the plugin
 
-`config/examples/demo.bots.yaml` and `test.bots.yaml` are converted from the legacy files of Demo and Test. Every bot is `enabled: false` and uses a different callsign (`RELAY-2`). Both seeds turn the limits on (6 messages per sender per minute and 500 agent calls per UTC day). While the plugin bot runs, keep a different callsign here, otherwise two bots answer the same chat. At cutover, disable the plugin bot, then set the callsign to the original name and `enabled: true`.
+`config/examples/demo.bots.yaml` and `test.bots.yaml` are converted from the legacy files of Demo and Test. Every bot is `enabled: false`. The Demo seed uses a different callsign (`RELAY-2`) because the plugin bot still runs in Demo. The Test seed uses the plugin's name (`RELAY First Responder Bot`) because the plugin is gone there. Both seeds turn the limits on (6 messages per sender per minute, 30 agent calls per minute and 500 per UTC day, per bot). While the plugin bot runs, keep a different callsign here, otherwise two bots answer the same chat. At cutover, disable the plugin bot, then set the callsign to the original name and `enabled: true`.

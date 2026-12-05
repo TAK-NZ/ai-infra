@@ -40,10 +40,11 @@ export const BotConfigSchema = Type.Object(
   { additionalProperties: false },
 );
 
-/** Both limits are off when unset */
+/** Every limit is off when unset */
 export const LimitsConfigSchema = Type.Object(
   {
     perSenderPerMinute: Type.Optional(Type.Integer({ minimum: 1 })),
+    maxAgentCallsPerMinute: Type.Optional(Type.Integer({ minimum: 1 })),
     maxAgentCallsPerDay: Type.Optional(Type.Integer({ minimum: 1 })),
   },
   { additionalProperties: false },

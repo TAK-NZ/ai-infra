@@ -77,7 +77,7 @@ npm run build && npm run cdk deploy -- TAK-Demo-AiInfra \
   --require-approval never
 ```
 The ids are the Test Sydney agent and knowledge base. There is no pre-built bot image in the BaseInfra ECR repository of Test (the build workflows have not run), so the command does not set `usePreBuiltImages`. The `dev-test` default `false` makes CDK build the `linux/arm64` image from `docker/ai-infra/Dockerfile` during the deploy. On an x86 machine this runs under qemu and takes several minutes. The first deploy of the stack needs `ai-infra/bots.yaml` in the config bucket and the `password/<account>` secret to exist (step 6 and step 8).
-## 8. Run RELAY-2 in the real groups on Test
+## 8. Run the bot in the real groups on Test
 The bot joins the groups of the seed (17 "Response - ..." and 20 "Coordination - ..." groups, 37 in all). TAKTeamManager owns them and its sweep replaces their membership every 60 minutes, so it removes the bot unless the prefix `svc-ai-` is in its ignored prefixes. On Test the sweep is on (`OWNED_GROUP_SWEEP_ENABLED=true` in the TeamManager config file in the config bucket). Do the TeamManager step below before you expect the bot to stay in the groups.
 0. Add `svc-ai-` to `AUTHENTIK_SYNC_IGNORED_USERNAME_PREFIXES` in `s3://<config bucket>/tak-team-manager-config.env` and restart the TAKTeamManager and SyncWorker services (see [TAKTEAMMANAGER-REQUIREMENTS.md](follow-ups/TAKTEAMMANAGER-REQUIREMENTS.md)). If the bot has already been removed from the groups, run the provisioner again afterwards: deploy with `--context provisionerRevision=<a new value>` in step 2.
 1. Enable the bot in a copy of the seed and upload it (the validator runs first):
@@ -99,7 +99,7 @@ npm run build && npm run cdk deploy -- TAK-Demo-AiInfra \
   --require-approval never
 ```
 3. Read the provisioner log for the summary. A group that does not exist as `tak_<name>` is counted as missing; the other groups are still joined.
-4. Wait about 4 minutes for TAK Server to see the memberships, then message `RELAY-2` from a user in one of the groups. Watch `/aws/ecs/TAK-Demo-AiInfra-Bot` and the alarm `BotsNotReady`.
+4. Wait about 4 minutes for TAK Server to see the memberships, then message `RELAY First Responder Bot` from a user in one of the groups. The plugin bot is gone on Test, so the seed uses the plugin's name as the callsign. In an environment where a plugin bot still runs, use a different callsign (for example `RELAY-2`). Watch `/aws/ecs/TAK-Demo-AiInfra-Bot` and the alarm `BotsNotReady`.
 5. To stop it: set `enabled: false`, upload and restart (the command `upload-config.sh` prints).
 ## Prod
 The same commands with `envType=prod`, `tak-region=ap-southeast-6` and the prod `stackName`. Deploy the Bedrock stack first; the production tag workflow does this too and bootstraps the region. The first tag creates the stack with empty id lists. Do steps 2 to 6 afterwards, put the ids in `cdk.json` and `bots.yaml`, then deploy again. Prod has one knowledge base, `nema-cdem`, and one agent (RELAY). SENTINEL is dropped.
