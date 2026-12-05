@@ -92,6 +92,15 @@ jobs:
           npm run synth -- --context envType=dev-test --context stackName=Demo --context usePreBuiltImages=true --output "$RUNNER_TEMP/cdk-test-layout"
           test -f "$RUNNER_TEMP/cdk-test-layout/TAK-Demo-AiInfra.template.json"
           test -f "$RUNNER_TEMP/cdk-test-layout/TAK-Demo-AiInfraBedrock.template.json"
+      - name: Synthesize the Demo layout
+        env:
+          CDK_DEFAULT_ACCOUNT: '123456789012'
+          CDK_DEFAULT_REGION: ap-southeast-2
+        run: |
+          npm run synth -- --context envType=dev-test --context stackName=Demo --context usePreBuiltImages=true --context bedrockStackAllowSameRegion=true --context bedrockKnowledgeBaseNameSuffix=demo --context bedrockArcgisSecretName=tak-arcgis-credentials-ai --output "$RUNNER_TEMP/cdk-demo-layout"
+          test -f "$RUNNER_TEMP/cdk-demo-layout/TAK-Demo-AiInfra.template.json"
+          test -f "$RUNNER_TEMP/cdk-demo-layout/TAK-Demo-AiInfraBedrock.template.json"
+          grep -q 'nema-cdem-s3v-demo' "$RUNNER_TEMP/cdk-demo-layout/TAK-Demo-AiInfraBedrock.template.json"
       - name: Synthesize the Prod layout
         env:
           CDK_DEFAULT_ACCOUNT: '123456789012'

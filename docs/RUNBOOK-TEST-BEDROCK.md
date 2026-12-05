@@ -103,7 +103,7 @@ npm run build && npm run cdk deploy -- TAK-Demo-AiInfra \
 ## Prod
 The same commands with `envType=prod`, `tak-region=ap-southeast-6` and the prod `stackName`. Deploy the Bedrock stack first; the production tag workflow does this too and bootstraps the region. The first tag creates the stack with empty id lists. Do steps 2 to 6 afterwards, put the ids in `cdk.json` and `bots.yaml`, then deploy again. Prod has one knowledge base, `nema-cdem`, and one agent (RELAY). SENTINEL is dropped.
 ## Demo
-Demo is not moved. Its Bedrock resources stay in `tak-infra` and the Demo workflows pass `bedrockStackEnabled=false`. A later migration follows DESIGN.md step 6 (retain and import). It needs:
+The Demo workflow deploys the Bedrock stack next to the resources in `tak-infra`; the cutover is manual (see [roadmap/DEMO-BEDROCK-MIGRATION.md](roadmap/DEMO-BEDROCK-MIGRATION.md), recreate and re-sync). The older retain-and-import idea needed:
 1. Set retain on the `tak-infra` resources and deploy.
 2. Remove the constructs from `tak-infra`.
 3. Import the retained resources into the Bedrock stack with `cdk import` or a CloudFormation import change set.

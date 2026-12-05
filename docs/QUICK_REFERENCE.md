@@ -103,7 +103,7 @@ aws ecs update-service --cluster TAK-Demo-BaseInfra --service TAK-Demo-AiInfra-B
 | Feature | dev-test | prod |
 |---------|----------|------|
 | **Bot Stack** | `TAK-Demo-AiInfra` | `TAK-Prod-AiInfra` |
-| **Bedrock Stack** | Test only: `TAK-Demo-AiInfraBedrock` | `TAK-Prod-AiInfraBedrock` |
+| **Bedrock Stack** | `TAK-Demo-AiInfraBedrock` (Test by hand, Demo by the workflow) | `TAK-Prod-AiInfraBedrock` |
 | **Task Count** | 1 | 1 |
 | **CPU/Memory** | 256/512 | 256/512 |
 | **Logging** | `debug` | `info` |

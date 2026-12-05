@@ -16,6 +16,13 @@ permissions:
 concurrency:
   group: demo-deploy
   cancel-in-progress: false
+env:
+  # The Bedrock stack of Demo. It lives in the TAK region (bedrockStackAllowSameRegion) and stays on the
+  # dev-test profile in every phase, so it is not switched to the prod profile for the test window: the
+  # profiles differ in removal policy and bucket settings. The knowledge base suffix and the secret name
+  # avoid a clash with the knowledge base and the secret that tak-infra still creates in Demo. Both are
+  # literals on purpose: an unset variable would change the name and replace the resource.
+  BEDROCK_CONTEXT: --context bedrockStackEnabled=true --context bedrockStackAllowSameRegion=true --context bedrockKnowledgeBaseNameSuffix=demo --context bedrockArcgisSecretName=tak-arcgis-credentials-ai
 
 jobs:
   # Run CDK unit tests and linting
@@ -27,8 +34,8 @@ jobs:
     uses: ./.github/workflows/demo-build.yml
     secrets: inherit
 
-  # Demo runs its Bedrock resources inside tak-infra. Every synth and deploy below names the bot stack
-  # and sets bedrockStackEnabled=false, so a later change of DEMO_AWS_REGION cannot deploy the Bedrock stack.
+  # Every synth and deploy of the bot stack below names the stack and sets bedrockStackEnabled=false. The
+  # Bedrock stack has its own steps, with BEDROCK_CONTEXT.
 
   # Validate production configuration without deploying
   # Runs in parallel with build-images to save time
@@ -50,6 +57,8 @@ jobs:
       - name: Validate CDK Synthesis (Prod Profile)
         run: npm run cdk synth -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra --context bedrockStackEnabled=false --context envType=prod --context stackName=${{ vars.DEMO_STACK_NAME }} --context alarmEmail="${{ vars.DEMO_ALARM_EMAIL }}" --context takServerTlsServerName="${{ vars.DEMO_TAK_TLS_SERVER_NAME }}"
 
+      - name: Validate Bedrock CDK Synthesis (Dev-Test Profile)
+        run: npm run cdk synth -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfraBedrock --context envType=dev-test --context stackName=${{ vars.DEMO_STACK_NAME }} $BEDROCK_CONTEXT
       - name: Validate Change Set
         env:
           ALARM_EMAIL: ${{ vars.DEMO_ALARM_EMAIL }}
@@ -60,6 +69,7 @@ jobs:
             echo "🚨 Force deploy detected - skipping change set validation"
           else
             ./scripts/github/validate-changeset.sh TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra
+            ENV_TYPE=dev-test EXTRA_CONTEXT="$BEDROCK_CONTEXT" ./scripts/github/validate-changeset.sh TAK-${{ vars.DEMO_STACK_NAME }}-AiInfraBedrock
           fi
 
   # Deploy demo environment with production configuration for testing
@@ -96,6 +106,8 @@ jobs:
           echo "bedrock-region=$(jq -r '.context."dev-test".bedrock.region' cdk.json)" >> $GITHUB_OUTPUT
           echo "bedrock-agents=$(jq -r '.context."dev-test".bedrock.agentIds | join(",")' cdk.json)" >> $GITHUB_OUTPUT
           echo "bedrock-kbs=$(jq -r '.context."dev-test".bedrock.knowledgeBaseIds | join(",")' cdk.json)" >> $GITHUB_OUTPUT
+      - name: Deploy Demo Bedrock stack
+        run: npm run cdk deploy -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfraBedrock --context envType=dev-test --context stackName=${{ vars.DEMO_STACK_NAME }} $BEDROCK_CONTEXT --require-approval never
       - name: Deploy Demo with Prod Profile
         run: npm run cdk deploy -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra --context bedrockStackEnabled=false --context envType=prod --context stackName=${{ vars.DEMO_STACK_NAME }} --context alarmEmail="${{ vars.DEMO_ALARM_EMAIL }}" --context takServerTlsServerName="${{ vars.DEMO_TAK_TLS_SERVER_NAME }}" --context bedrockRegion=${{ steps.images.outputs.bedrock-region }} --context bedrockAgentIds=${{ steps.images.outputs.bedrock-agents }} --context bedrockKnowledgeBaseIds=${{ steps.images.outputs.bedrock-kbs }} --context usePreBuiltImages=true --context botImageTag=${{ steps.images.outputs.bot-tag }} --context provisionerRevision=${{ github.run_id }} --require-approval never
       - name: Wait for Testing Period
