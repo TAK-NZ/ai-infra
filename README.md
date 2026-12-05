@@ -194,6 +194,7 @@ npm run deploy:dev -- TAK-Demo-AiInfraBedrock --context bedrockStackEnabled=true
 - **[🐳 Docker Image Strategy](docs/DOCKER_IMAGE_STRATEGY.md)** - Hybrid image strategy for fast CI/CD and flexible development
 - **[🔧 AWS & GitHub Setup](docs/AWS_GITHUB_SETUP.md)** - GitHub Actions workflows, environments and variables
 - **[🧪 Test Runbook](docs/RUNBOOK-TEST-BEDROCK.md)** - Step-by-step commands for Test with the Bedrock stack in Sydney
+- **[📊 Model Benchmark](docs/TAK_GPT_MODEL_BENCHMARK.md)** - Claude model comparison for the RELAY agent and the harness in `scripts/bedrock/benchmark/`
 - **[📋 Design](docs/DESIGN.md)** - Why the bot leaves TAK Server, the verified enrollment flow and the migration order
 - **[❓ Open Points](docs/OPEN-POINTS.md)** - Decisions and what is unverified
 - **[🛤 AgentCore Migration Plan](docs/roadmap/AGENTCORE-MIGRATION.md)** - Bedrock Agents Classic to AgentCore

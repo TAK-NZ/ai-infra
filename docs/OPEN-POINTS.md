@@ -63,7 +63,6 @@ Observed on Test (account in `us-west-2`, Bedrock stack in `ap-southeast-2`, bot
 | CI | The GitHub workflows have not run, including the Python, shellcheck and synth steps and the production deploy order |
 | Limits | The seeds set 6 messages per sender per minute, 30 agent calls per minute per bot and 500 per day. The values are a first guess and have not been tuned against real traffic. The per-sender window is keyed on a client-chosen id, so the per-bot minute and day limits are the ones that bound a sender |
 | Alarm email | That the subscription is confirmed and the alarm and recovery messages arrive |
-| Model note in the script | A comment in the script points at `docs/TAK_GPT_MODEL_BENCHMARK.md`, which is not in this repository |
 ## Follow-ups in other repositories
 
 Written as requirements in this repository. No change was made in those repositories.

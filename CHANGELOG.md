@@ -22,6 +22,7 @@
 - :pencil2: Not tested against a live account; see `docs/OPEN-POINTS.md`
 
 #### Add the bot service
+- :pencil2: Move the model benchmark harness (`scripts/bedrock/benchmark/`, committed summaries only) and `docs/TAK_GPT_MODEL_BENCHMARK.md` here from tak-infra, with the plugin-era wording updated; the setup script comment that pointed at the document now resolves
 - :tada: New limit `limits.maxAgentCallsPerMinute` (per bot, all senders together, off when unset) with the reply `This bot is busy. Please try again in a minute.`; the seeds set 30. It bounds a burst and the calls in flight, also when a sender changes its sender id to avoid the per-sender limit
 - :rocket: The Test seed uses the callsign `RELAY First Responder Bot`, the name of the plugin bot that was removed on Test; the Demo seed keeps `RELAY-2` until its plugin is gone
 - :tada: The BotsNotReady alarm notifies an SNS topic that the stack creates (`TAK-<n>-AiInfra-Alarms`, TLS enforced, CloudWatch may publish) on alarm and on recovery; `monitoring.alarmEmail` (context `alarmEmail`) subscribes an address, `monitoring.alarmTopicArn` uses an existing topic instead; the topic is exported as `BotAlarmTopicArn`

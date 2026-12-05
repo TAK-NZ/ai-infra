@@ -140,3 +140,7 @@ Add the agent id to `bedrock.agentIds` and the knowledge base id to `bedrock.kno
 ## Re-running
 
 The script is idempotent — safe to re-run. It skips already-created resources and attaches the KB to the agent if not already associated. Each run publishes the current DRAFT as a new version behind the alias `live`.
+
+## Benchmark
+
+`benchmark/` holds the harness that compared Claude models for the RELAY agent, with the committed summary results. The raw runs, judgements and references are large and not in git; the harness regenerates them. See [benchmark/README.md](benchmark/README.md) and [docs/TAK_GPT_MODEL_BENCHMARK.md](../../docs/TAK_GPT_MODEL_BENCHMARK.md).
