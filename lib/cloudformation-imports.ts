@@ -20,9 +20,8 @@ export const TAK_EXPORT_NAMES = {
 } as const;
 
 /**
- * Exports of the auth-infra stack. AuthentikUrl exists. AuthentikAiInfraTokenArn is proposed and not
- * exported yet: until it is, set provisioner.authentikTokenSecretArn (for example to the
- * AuthentikAdminTokenArn export in a non-production environment).
+ * Exports of the auth-infra stack. AuthentikAiInfraTokenArn is the scoped token of the blueprint
+ * tak-aiinfra-setup.yaml. An AuthInfra without it needs provisioner.authentikTokenSecretArn.
  */
 export const AUTH_EXPORT_NAMES = {
   AUTHENTIK_URL: 'AuthentikUrl',

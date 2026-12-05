@@ -120,8 +120,8 @@ export class AiInfraStack extends cdk.Stack {
         configObjectArn: botService.configObjectArn,
         secretPrefix: botService.secretPrefix,
         authentikUrl: Fn.importValue(createAuthImportValue(stackNameComponent, AUTH_EXPORT_NAMES.AUTHENTIK_URL)),
-        // AuthentikAiInfraTokenArn is proposed and not exported by AuthInfra yet: set
-        // provisioner.authentikTokenSecretArn until it is
+        // AuthInfra exports AuthentikAiInfraTokenArn (the scoped token of tak-aiinfra-setup.yaml).
+        // provisioner.authentikTokenSecretArn overrides it, for an AuthInfra that does not have it yet
         authentikTokenSecretArn: envConfig.provisioner.authentikTokenSecretArn
           ?? Fn.importValue(createAuthImportValue(stackNameComponent, AUTH_EXPORT_NAMES.AUTHENTIK_AI_INFRA_TOKEN)),
         groupPrefix: envConfig.provisioner.groupPrefix ?? 'tak_',

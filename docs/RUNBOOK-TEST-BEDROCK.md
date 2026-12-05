@@ -86,16 +86,15 @@ sed 's/enabled: false/enabled: true/' config/examples/test.bots.yaml > /tmp/test
 cd service && npm run config:validate -- /tmp/test-bots-enabled.yaml --env-config ../config/examples/test.cdk-context.json --profile test && cd ..
 scripts/upload-config.sh Demo /tmp/test-bots-enabled.yaml
 ```
-2. Deploy the bot stack with the provisioner. The provisioner creates `svc-ai-relay`, the secret `TAK-Demo-AiInfra/bots/password/svc-ai-relay` and the memberships. The service starts after it:
+2. Deploy the bot stack with the provisioner. It reads the scoped token of AuthInfra's blueprint `tak-aiinfra-setup.yaml` (export `AuthentikAiInfraTokenArn`). For an AuthInfra without it, add `--context provisionerAuthentikTokenSecretArn=<token secret arn>`; the admin token (`AuthentikAdminTokenArn`) works as a fallback. The provisioner creates `svc-ai-relay`, the secret `TAK-Demo-AiInfra/bots/password/svc-ai-relay` and the memberships. The service starts after it:
 ```bash
 export AWS_REGION=us-west-2
-ADMIN_TOKEN_ARN=$(aws cloudformation list-exports --query "Exports[?Name=='TAK-Demo-AuthInfra-AuthentikAdminTokenArn'].Value" --output text)
 npm run build && npm run cdk deploy -- TAK-Demo-AiInfra \
   --context envType=dev-test --context stackName=Demo \
   --context tak-project="TAK on AWS" --context tak-component="AiInfra" \
   --context tak-region=us-west-2 --context bedrockRegion=ap-southeast-2 \
   --context bedrockAgentIds=LFJGHQCKJS --context bedrockKnowledgeBaseIds=YODVLOMG5K \
-  --context provisionerEnabled=true --context provisionerAuthentikTokenSecretArn="$ADMIN_TOKEN_ARN" \
+  --context provisionerEnabled=true \
   --require-approval never
 ```
 3. Read the provisioner log for the summary. A group that does not exist as `tak_<name>` is counted as missing; the other groups are still joined.

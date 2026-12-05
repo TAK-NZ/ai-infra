@@ -22,6 +22,7 @@
 - :pencil2: Not tested against a live account; see `docs/OPEN-POINTS.md`
 
 #### Add the bot service
+- :lock: The provisioner uses the scoped Authentik token of AuthInfra (export `AuthentikAiInfraTokenArn`, blueprint `tak-aiinfra-setup.yaml` on the auth-infra branch `feat/aiinfra-scoped-token`) by default; the admin token stays a fallback override. The docs record that group membership cannot be limited to a list of groups and that adding to a superuser group needs a permission the role lacks
 - :pencil2: Move the model benchmark harness (`scripts/bedrock/benchmark/`, committed summaries only) and `docs/TAK_GPT_MODEL_BENCHMARK.md` here from tak-infra, with the plugin-era wording updated; the setup script comment that pointed at the document now resolves
 - :tada: New limit `limits.maxAgentCallsPerMinute` (per bot, all senders together, off when unset) with the reply `This bot is busy. Please try again in a minute.`; the seeds set 30. It bounds a burst and the calls in flight, also when a sender changes its sender id to avoid the per-sender limit
 - :rocket: The Test seed uses the callsign `RELAY First Responder Bot`, the name of the plugin bot that was removed on Test; the Demo seed keeps `RELAY-2` until its plugin is gone

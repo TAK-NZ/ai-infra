@@ -1,6 +1,6 @@
 # Requirements for auth-infra: scoped token for ai-infra
 
-This is a requirement written in the ai-infra repository. No change has been made in auth-infra. It follows "Adding a new scoped service account for another consumer app" in `auth-infra/docs/SCOPED_SERVICE_ACCOUNTS.md`.
+**Implemented in auth-infra** on the branch `feat/aiinfra-scoped-token` (blueprint, secret, worker variable, export, tests, `scripts/verify-aiinfra-token.sh` and docs). The text below is the requirement it was built from. It follows "Adding a new scoped service account for another consumer app" in `auth-infra/docs/SCOPED_SERVICE_ACCOUNTS.md`.
 
 The ai-infra provisioner ([PROVISIONING.md](../PROVISIONING.md)) needs an Authentik API token that can create bot service accounts and add them to groups, and nothing else.
 
@@ -40,9 +40,9 @@ Explicitly not granted: `delete_user`, `remove_user_from_group`, `change_user`, 
 | `GET /api/v3/core/groups/?name=<prefix><name>` | `view_group` |
 | `POST /api/v3/core/groups/{pk}/add_user/` | `add_user_to_group` |
 
-## Open question: limiting group membership to a list of groups
+## Limiting group membership to a list of groups
 
-Unverified: whether the group-add permission of a token can be limited to a list of groups. Authentik global permissions apply to all groups, and object-level permissions were not checked. Do not assume it is possible.
+Not possible with a global permission: `add_user_to_group` applies to every group. Object-level permissions exist, but TAKTeamManager creates and renames these groups, so a fixed list would go stale. Adding a member to a group that grants superuser status additionally needs `enable_group_superuser`, which the role does not hold (read in the Authentik 2026.11.0 source, not tested on a live instance).
 
 What the provisioner does to stay within the configured list, independent of the answer:
 
