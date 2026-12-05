@@ -11,6 +11,8 @@
 ## Version History
 
 ### Pending Release
+#### Move Demo to the knowledge base of the Bedrock stack
+- :rocket: Demo's agent `DVZVXNLGEU` now uses knowledge base `TCWQ8PTML3` of `TAK-Demo-AiInfraBedrock` and its Lambdas (alias `live` version 12). `cdk.json` `dev-test.bedrock.knowledgeBaseIds`, the Demo seed and the tests that pin the id follow. Retrieval on the old and the new knowledge base gave the same results for three queries. Rollback: alias `live` back to version 11 and the old id in `bots.yaml`
 #### Deploy the Bedrock stack from the Demo workflow
 - :rocket: `demo-deploy.yml` deploys `TAK-<name>-AiInfraBedrock` (dev-test profile in every phase, `bedrockStackAllowSameRegion`, knowledge base suffix `demo`, secret `tak-arcgis-credentials-ai`) before the bot stack, and checks its change set. The stack is empty and unused until the manual cutover of the agent
 - :rocket: `scripts/github/validate-changeset.sh` takes `ENV_TYPE` and `EXTRA_CONTEXT` and accepts the Bedrock stack name

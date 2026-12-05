@@ -36,7 +36,7 @@ The bots are not configured here. They are listed in `ai-infra/bots.yaml` in the
         "1I0ZNUIYMJ"
       ],
       "knowledgeBaseIds": [
-        "2FJXYNTYOF",
+        "TCWQ8PTML3",
         "CQMFKJIFTY"
       ]
     },

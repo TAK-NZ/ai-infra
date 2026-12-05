@@ -24,7 +24,7 @@ bots:
   - region: "ap-southeast-2"
     agentId: DVZVXNLGEU
     agentAliasId: HIZOON0T3O
-    knowledgeBaseId: 2FJXYNTYOF
+    knowledgeBaseId: TCWQ8PTML3
     knowledgeBaseResults: 8
     botName: "RELAY First Responder Bot"
     callsign: "RELAY First Responder Bot"

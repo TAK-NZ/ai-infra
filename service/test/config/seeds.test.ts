@@ -28,7 +28,7 @@ describe('seed configs', () => {
     assert.equal(relay?.botName, 'RELAY First Responder Bot');
     assert.equal(relay?.groups.length, 37);
     assert.equal(relay?.agentId, 'DVZVXNLGEU');
-    assert.deepEqual(relay?.allKnowledgeBaseIds, ['2FJXYNTYOF']);
+    assert.deepEqual(relay?.allKnowledgeBaseIds, ['TCWQ8PTML3']);
     assert.equal(demo.bots.some((b) => /sentinel/i.test(b.botName)), false);
   });
   it('both seeds turn the limits on', () => {
@@ -73,7 +73,7 @@ describe('seed configs', () => {
   it('fails when a knowledge base id or the region is not listed', () => {
     const allow = { region: 'us-west-2', agentIds: ['DVZVXNLGEU'], knowledgeBaseIds: ['OTHERKB001'] };
     const violations = checkAllowList(demo, allow);
-    assert.ok(violations.some((v) => /bots\[0\]\.knowledgeBaseIds.*2FJXYNTYOF/.test(v)));
+    assert.ok(violations.some((v) => /bots\[0\]\.knowledgeBaseIds.*TCWQ8PTML3/.test(v)));
     assert.ok(violations.some((v) => /bots\[0\]\.region/.test(v)));
   });
 });
