@@ -1,6 +1,8 @@
 # Moving Demo's Bedrock resources from tak-infra to this repository
 
-> **Status: plan, not implemented.** It implements open item 9 of [DESIGN.md](../DESIGN.md) for Demo and closes TAK-NZ/ai-infra#2 and the Bedrock part of TAK-NZ/tak-infra#228.
+> **Status: cutover done on 2026-12-05, clean-up open.** The new stack `TAK-Demo-AiInfraBedrock` runs the live agent `DVZVXNLGEU` (alias `live` is version 12): knowledge base `TCWQ8PTML3` (`nema-cdem-s3v-demo`), the new Lambdas and the secret `tak-arcgis-credentials-ai`. The old knowledge base `2FJXYNTYOF`, the `tak-infra` Lambdas and the secret `tak-arcgis-credentials` are still there and alias version 11 still uses them, which is the rollback. Steps 9 to 11 (remove the `tak-infra` constructs, delete SENTINEL and the old plugin config, close #2) wait for a few days of normal use.
+>
+> Original plan: It implements open item 9 of [DESIGN.md](../DESIGN.md) for Demo and closes TAK-NZ/ai-infra#2 and the Bedrock part of TAK-NZ/tak-infra#228.
 
 Demo (account 648332710556, `ap-southeast-2`) runs the TAK stacks and Bedrock in one region. Its Bedrock resources are created by the `TAK-Demo-TakInfra` stack. Removing the constructs from `tak-infra` makes CloudFormation delete them, so they have to be moved first.
 

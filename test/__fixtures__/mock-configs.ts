@@ -21,7 +21,7 @@ export const mockDemoConfig: ContextEnvironmentConfig = {
   bedrock: {
     region: 'ap-southeast-2',
     agentIds: ['DVZVXNLGEU'],
-    knowledgeBaseIds: ['2FJXYNTYOF']
+    knowledgeBaseIds: ['TCWQ8PTML3']
   },
   bedrockStack: {
     enabled: true,
