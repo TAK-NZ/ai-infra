@@ -5,7 +5,7 @@ import { MetricsReporter, emfLines } from '../../src/metrics/emf.js';
 describe('emfLines', () => {
   it('reports BotsNotReady for the environment and per bot', () => {
     const now = new Date('2025-01-01T00:00:00Z');
-    const lines = emfLines('Demo', [{ name: 'RELAY', ready: true }, { name: 'SENTINEL', ready: false }], now).map((l) => JSON.parse(l));
+    const lines = emfLines('Demo', [{ name: 'RELAY', ready: true }, { name: 'SECOND', ready: false }], now).map((l) => JSON.parse(l));
     assert.equal(lines.length, 3);
     assert.equal(lines[0].BotsNotReady, 1);
     assert.equal(lines[0].Environment, 'Demo');
@@ -17,7 +17,7 @@ describe('emfLines', () => {
     assert.equal(lines[1].Bot, 'RELAY');
     assert.equal(lines[1].BotReady, 1);
     assert.equal(lines[1].BotsNotReady, 0);
-    assert.equal(lines[2].Bot, 'SENTINEL');
+    assert.equal(lines[2].Bot, 'SECOND');
     assert.equal(lines[2].BotReady, 0);
     assert.equal(lines[2].BotsNotReady, 1);
   });

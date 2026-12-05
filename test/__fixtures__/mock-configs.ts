@@ -20,8 +20,8 @@ export const mockDemoConfig: ContextEnvironmentConfig = {
   },
   bedrock: {
     region: 'ap-southeast-2',
-    agentIds: ['DVZVXNLGEU', '1I0ZNUIYMJ'],
-    knowledgeBaseIds: ['2FJXYNTYOF', 'CQMFKJIFTY']
+    agentIds: ['DVZVXNLGEU'],
+    knowledgeBaseIds: ['2FJXYNTYOF']
   },
   bedrockStack: {
     enabled: true,
@@ -61,7 +61,7 @@ export const mockProdConfig: ContextEnvironmentConfig = {
   },
   bedrockStack: {
     enabled: true,
-    knowledgeBases: ['nema-cdem', 'nzdf'],
+    knowledgeBases: ['nema-cdem'],
     removalPolicy: 'retain',
     documentsBucket: { versioned: false, autoDeleteObjects: false }
   },

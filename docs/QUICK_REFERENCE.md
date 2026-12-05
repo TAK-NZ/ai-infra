@@ -47,7 +47,10 @@ npm run deploy:dev -- --context desiredCount=0
 npm run deploy:dev -- --context bedrockRegion=ap-southeast-2 \
   --context bedrockAgentIds=AGENTID --context bedrockKnowledgeBaseIds=KBID
 
-# Alarm notifications
+# Alarm notifications: the stack creates a topic; subscribe an email address to it
+npm run deploy:dev -- --context alarmEmail=ops@example.org
+
+# Or notify an existing topic instead
 npm run deploy:dev -- --context alarmTopicArn=arn:aws:sns:...
 ```
 
@@ -88,7 +91,7 @@ aws ecs update-service --cluster TAK-Demo-BaseInfra --service TAK-Demo-AiInfra-B
 
 | File | Purpose |
 |------|---------|
-| `config/examples/demo.bots.yaml` | Demo seed (RELAY and SENTINEL), all bots disabled |
+| `config/examples/demo.bots.yaml` | Demo seed (RELAY), disabled, with limits on |
 | `config/examples/test.bots.yaml` | Test seed (RELAY with the Sydney agent), disabled |
 | `config/examples/test.cdk-context.json` | Test allow-list for the validator (`--profile test`) |
 

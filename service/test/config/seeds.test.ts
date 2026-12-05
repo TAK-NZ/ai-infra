@@ -22,23 +22,26 @@ describe('seed configs', () => {
   const demo = parseConfig(read('config/examples/demo.bots.yaml'), env);
   const test = parseConfig(read('config/examples/test.bots.yaml'), env);
 
-  it('Demo has RELAY with 37 groups and SENTINEL with Teams - NZDF', () => {
-    assert.equal(demo.bots.length, 2);
-    const [relay, sentinel] = demo.bots;
+  it('Demo has only RELAY, with 37 groups', () => {
+    assert.equal(demo.bots.length, 1);
+    const [relay] = demo.bots;
     assert.equal(relay?.botName, 'RELAY First Responder Bot');
     assert.equal(relay?.groups.length, 37);
     assert.equal(relay?.agentId, 'DVZVXNLGEU');
     assert.deepEqual(relay?.allKnowledgeBaseIds, ['2FJXYNTYOF']);
-    assert.equal(sentinel?.botName, 'NZDF SENTINEL Bot');
-    assert.deepEqual(sentinel?.groups, ['Teams - NZDF']);
-    assert.deepEqual(sentinel?.allKnowledgeBaseIds, ['CQMFKJIFTY', '2FJXYNTYOF']);
+    assert.equal(demo.bots.some((b) => /sentinel/i.test(b.botName)), false);
+  });
+  it('both seeds turn the limits on', () => {
+    for (const config of [demo, test]) {
+      assert.deepEqual(config.limits, { perSenderPerMinute: 6, maxAgentCallsPerDay: 500 });
+    }
   });
 
   it('Demo seed is disabled with distinct callsigns and derived secret names', () => {
-    assert.deepEqual(demo.bots.map((b) => b.enabled), [false, false]);
-    assert.deepEqual(demo.bots.map((b) => b.callsign), ['RELAY-2', 'SENTINEL-2']);
+    assert.deepEqual(demo.bots.map((b) => b.enabled), [false]);
+    assert.deepEqual(demo.bots.map((b) => b.callsign), ['RELAY-2']);
     assert.equal(demo.bots[0]?.passwordSecretName, 'TAK-Demo-AiInfra/bots/password/svc-ai-relay');
-    assert.equal(demo.bots[1]?.certSecretName, 'TAK-Demo-AiInfra/bots/cert/svc-ai-sentinel');
+    assert.equal(demo.bots[0]?.certSecretName, 'TAK-Demo-AiInfra/bots/cert/svc-ai-relay');
   });
 
   it('Test has one RELAY bot that uses the Sydney agent through the live alias', () => {
@@ -59,16 +62,16 @@ describe('seed configs', () => {
   });
 
   it('fails when an agent id is not listed', () => {
-    const allow = { ...cdkJson.context['dev-test'].bedrock, agentIds: ['DVZVXNLGEU'] };
+    const allow = { ...cdkJson.context['dev-test'].bedrock, agentIds: ['SOMEOTHER1'] };
     const violations = checkAllowList(demo, allow);
     assert.equal(violations.length, 1);
-    assert.match(violations[0] ?? '', /bots\[1\]\.agentId.*1I0ZNUIYMJ/);
+    assert.match(violations[0] ?? '', /bots\[0\]\.agentId.*DVZVXNLGEU/);
   });
 
   it('fails when a knowledge base id or the region is not listed', () => {
-    const allow = { region: 'us-west-2', agentIds: ['DVZVXNLGEU', '1I0ZNUIYMJ'], knowledgeBaseIds: ['2FJXYNTYOF'] };
+    const allow = { region: 'us-west-2', agentIds: ['DVZVXNLGEU'], knowledgeBaseIds: ['OTHERKB001'] };
     const violations = checkAllowList(demo, allow);
-    assert.ok(violations.some((v) => /bots\[1\]\.knowledgeBaseIds.*CQMFKJIFTY/.test(v)));
+    assert.ok(violations.some((v) => /bots\[0\]\.knowledgeBaseIds.*2FJXYNTYOF/.test(v)));
     assert.ok(violations.some((v) => /bots\[0\]\.region/.test(v)));
   });
 });

@@ -5,6 +5,8 @@
 > issues (epic #1, and #2-#6, transferred from `tak-infra` where they were #157-#161 and #182).
 > Check them for current status before assuming anything below is built.
 >
+> SENTINEL (the NZDF bot, knowledge base `nzdf`) was dropped later and has no replacement. Its rows below are the original plan.
+>
 > **Repo decision (updated 2026-11-24): this work lives in `ai-infra`, not in
 > `tak-infra`.** The earlier "stays in tak-infra" decision rested on the agent's
 > `RETURN_CONTROL` tool contract being coupled to the TAK-GPT plugin inside TAK

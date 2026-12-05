@@ -9,6 +9,8 @@
 > until cutover. Decisions, what was verified on Test and what is still open
 > are in [OPEN-POINTS.md](OPEN-POINTS.md).
 >
+> SENTINEL (the NZDF bot) was dropped later and has no replacement; mentions of it below are the original design.
+>
 > Written 2026-11-24 after a spike on the Dev (Auckland) deployment. The
 > [AgentCore migration plan](roadmap/AGENTCORE-MIGRATION.md) is a companion
 > document and has been moved here from `tak-infra`.

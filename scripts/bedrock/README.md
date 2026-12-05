@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- The `TAK-<Environment>-AiInfraBedrock` stack is deployed in the Bedrock region (`ap-southeast-2` by default), with the knowledge base name listed in `bedrockStack.knowledgeBases` (`cdk.json`, or `--context bedrockKnowledgeBases=nema-cdem,nzdf`). The stack creates the documents bucket, the knowledge bases and the two action Lambdas; this script does not.
+- The `TAK-<Environment>-AiInfraBedrock` stack is deployed in the Bedrock region (`ap-southeast-2` by default), with the knowledge base name listed in `bedrockStack.knowledgeBases` (`cdk.json`, or `--context bedrockKnowledgeBases=nema-cdem,other-kb`). The stack creates the documents bucket, the knowledge bases and the two action Lambdas; this script does not.
 - The documents are in the documents bucket and the knowledge base has been synced: `scripts/sync-bedrock-documents.sh` copies them from the source bucket and starts the ingestion jobs.
 - AWS CLI configured with appropriate profile
 - `boto3` installed
@@ -26,8 +26,8 @@ The knowledge base is created by the stack (`lib/constructs/bedrock-knowledge-ba
 
 ```bash
 python3 scripts/bedrock/setup-bedrock-agent.py --environment Prod --profile my-aws-profile \
-  --kb-name nzdf --extra-kb-name nema-cdem \
-  --agent-name "NZDF SENTINEL Bot" --system-prompt-file scripts/bedrock/nzdf_rag_responder.txt
+  --kb-name nema-cdem --extra-kb-name other-kb \
+  --agent-name "Example Bot" --system-prompt-file scripts/bedrock/nz_rag_responder.txt
 ```
 
 Every name given must be in `bedrockStack.knowledgeBases`.

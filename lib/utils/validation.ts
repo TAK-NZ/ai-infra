@@ -96,6 +96,9 @@ export function validateBotConfig(config: ContextEnvironmentConfig): void {
   if (monitoring?.alarmTopicArn !== undefined && !/^arn:aws[a-z-]*:sns:/.test(monitoring.alarmTopicArn)) {
     throw new Error(`Invalid monitoring.alarmTopicArn: ${monitoring.alarmTopicArn}`);
   }
+  if (monitoring?.alarmEmail !== undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(monitoring.alarmEmail)) {
+    throw new Error(`Invalid monitoring.alarmEmail: ${monitoring.alarmEmail}`);
+  }
   for (const [name, value] of [['takServer.hostOverride', takServer?.hostOverride], ['takServer.tlsServerName', takServer?.tlsServerName]] as const) {
     if (value !== undefined && !HOSTNAME_PATTERN.test(value)) {
       throw new Error(`Invalid ${name}: ${value}`);

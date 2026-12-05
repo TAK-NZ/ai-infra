@@ -34,12 +34,10 @@
       "bedrock": {
         "region": "ap-southeast-2",
         "agentIds": [
-          "DVZVXNLGEU",
-          "1I0ZNUIYMJ"
+          "DVZVXNLGEU"
         ],
         "knowledgeBaseIds": [
-          "2FJXYNTYOF",
-          "CQMFKJIFTY"
+          "2FJXYNTYOF"
         ]
       },
       "bedrockStack": {
@@ -85,8 +83,7 @@
       "bedrockStack": {
         "enabled": true,
         "knowledgeBases": [
-          "nema-cdem",
-          "nzdf"
+          "nema-cdem"
         ],
         "removalPolicy": "retain",
         "documentsBucket": {

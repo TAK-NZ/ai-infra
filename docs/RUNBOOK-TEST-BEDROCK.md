@@ -102,7 +102,7 @@ npm run build && npm run cdk deploy -- TAK-Demo-AiInfra \
 4. Wait about 4 minutes for TAK Server to see the memberships, then message `RELAY-2` from a user in one of the groups. Watch `/aws/ecs/TAK-Demo-AiInfra-Bot` and the alarm `BotsNotReady`.
 5. To stop it: set `enabled: false`, upload and restart (the command `upload-config.sh` prints).
 ## Prod
-The same commands with `envType=prod`, `tak-region=ap-southeast-6` and the prod `stackName`. Deploy the Bedrock stack first; the production tag workflow does this too and bootstraps the region. The first tag creates the stack with empty id lists. Do steps 2 to 6 afterwards, put the ids in `cdk.json` and `bots.yaml`, then deploy again. Prod has two knowledge bases, `nema-cdem` and `nzdf`. The SENTINEL agent uses both: `--kb-name nzdf --extra-kb-name nema-cdem --system-prompt-file scripts/bedrock/nzdf_rag_responder.txt`.
+The same commands with `envType=prod`, `tak-region=ap-southeast-6` and the prod `stackName`. Deploy the Bedrock stack first; the production tag workflow does this too and bootstraps the region. The first tag creates the stack with empty id lists. Do steps 2 to 6 afterwards, put the ids in `cdk.json` and `bots.yaml`, then deploy again. Prod has one knowledge base, `nema-cdem`, and one agent (RELAY). SENTINEL is dropped.
 ## Demo
 Demo is not moved. Its Bedrock resources stay in `tak-infra` and the Demo workflows pass `bedrockStackEnabled=false`. A later migration follows DESIGN.md step 6 (retain and import). It needs:
 1. Set retain on the `tak-infra` resources and deploy.

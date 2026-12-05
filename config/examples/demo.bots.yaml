@@ -3,11 +3,16 @@
 # - Every bot is disabled (enabled: false). Uploading this file as is starts no bot.
 #   Set enabled: true on a bot, upload, then restart the service to apply it.
 # - callsign must differ from the plugin bot's name while both run, otherwise two
-#   bots answer the same chat. RELAY-2 and SENTINEL-2 are placeholders for that.
+#   bots answer the same chat. RELAY-2 is a placeholder for that.
+# - limits are on: at most 6 messages per sender per minute and 500 agent calls per UTC day, per bot.
+#   Classic InvokeAgent returns no token counts, so the daily cap counts calls, not cost.
 # - modelType is dropped: the bot only talks to Bedrock agents.
 # - serviceAccount is the Authentik account the bot signs in with.
 # - Upload with: scripts/upload-config.sh <environment> config/examples/demo.bots.yaml
 #   (validates first, then copies to s3://<BaseInfra config bucket>/ai-infra/bots.yaml)
+limits:
+  perSenderPerMinute: 6
+  maxAgentCallsPerDay: 500
 bots:
   - region: "ap-southeast-2"
     agentId: DVZVXNLGEU
@@ -61,19 +66,3 @@ bots:
     groupName: "Purple"
     role: "HQ"
     cotType: "a-f-G-I-G"
-  - region: "ap-southeast-2"
-    agentId: 1I0ZNUIYMJ
-    agentAliasId: TSTALIASID
-    knowledgeBaseIds: ["CQMFKJIFTY", "2FJXYNTYOF"]
-    knowledgeBaseResults: 8
-    botName: "NZDF SENTINEL Bot"
-    callsign: "SENTINEL-2"
-    enabled: false
-    serviceAccount: svc-ai-sentinel
-    latitude: -41.27819881870123
-    longitude: 174.7749050522764
-    groups:
-      - "Teams - NZDF"
-    groupName: "Brown"
-    role: "HQ"
-    cotType: "a-f-G-U-H"

@@ -42,7 +42,7 @@ describe('cdk.json context profiles', () => {
     });
     expect(cdkJson.context.prod.bedrockStack).toEqual({
       enabled: true,
-      knowledgeBases: ['nema-cdem', 'nzdf'],
+      knowledgeBases: ['nema-cdem'],
       removalPolicy: 'retain',
       documentsBucket: { versioned: false, autoDeleteObjects: false },
     });

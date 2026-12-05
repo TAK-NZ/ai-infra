@@ -22,6 +22,9 @@
 - :pencil2: Not tested against a live account; see `docs/OPEN-POINTS.md`
 
 #### Add the bot service
+- :tada: The BotsNotReady alarm notifies an SNS topic that the stack creates (`TAK-<n>-AiInfra-Alarms`, TLS enforced, CloudWatch may publish) on alarm and on recovery; `monitoring.alarmEmail` (context `alarmEmail`) subscribes an address, `monitoring.alarmTopicArn` uses an existing topic instead; the topic is exported as `BotAlarmTopicArn`
+- :rocket: The Demo and Test seeds turn the limits on: 6 messages per sender per minute and 500 agent calls per UTC day, per bot
+- :rocket: Drop the SENTINEL bot: removed from the Demo seed, its agent and knowledge base from the Demo allow-list, the `nzdf` knowledge base from the Prod Bedrock stack, and its prompt file
 - :pencil2: Restructure the documentation like the sibling repositories: README with Quick Start, resources, environments, workflow and security sections; new Quick Reference, AWS & GitHub Setup and Docker Image Strategy guides; Configuration, Deployment and Architecture guides in the sibling layout
 - :pencil2: Record what was verified on Test and what is still open in `docs/OPEN-POINTS.md`; the status lines no longer say that nothing ran against a live environment
 - :pencil2: Document that TAK Server delivers a CloudTAK DM without the `marti` destination and how the bot recognises a DM

@@ -42,6 +42,7 @@ export function applyContextOverrides(
     monitoring: {
       ...baseConfig.monitoring,
       alarmTopicArn: app.node.tryGetContext('alarmTopicArn') ?? baseConfig.monitoring?.alarmTopicArn,
+      alarmEmail: stringOrUndefined(app.node.tryGetContext('alarmEmail')) ?? baseConfig.monitoring?.alarmEmail,
     },
     takServer: {
       ...baseConfig.takServer,

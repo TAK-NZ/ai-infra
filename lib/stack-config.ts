@@ -75,8 +75,10 @@ export interface ContextEnvironmentConfig {
     revision?: string;
   };
   monitoring?: {
-    /** SNS topic the BotsNotReady alarm notifies. No action when unset. */
+    /** Existing SNS topic the BotsNotReady alarm notifies. The stack creates its own topic when unset. */
     alarmTopicArn?: string;
+    /** Email address subscribed to the topic the stack creates. No subscription when unset. Ignored with alarmTopicArn. */
+    alarmEmail?: string;
   };
   /** Overrides for how the bot reaches TAK Server. Both unset means the TakInfra service name. */
   takServer?: {

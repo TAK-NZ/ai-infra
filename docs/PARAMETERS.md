@@ -88,8 +88,7 @@ The bots are not configured here. They are listed in `ai-infra/bots.yaml` in the
     "bedrockStack": {
       "enabled": true,
       "knowledgeBases": [
-        "nema-cdem",
-        "nzdf"
+        "nema-cdem"
       ],
       "removalPolicy": "retain",
       "documentsBucket": {
@@ -134,7 +133,7 @@ The block `bedrockStack` (Bedrock stack settings) is not set in either profile a
 | `bedrock.agentIds` | Demo ids / empty | Agents the task role may invoke. Empty means no Bedrock permission and a synth warning |
 | `bedrock.knowledgeBaseIds` | Demo ids / empty | Knowledge bases the role may retrieve from |
 | `bedrockStack.enabled` | `true` / `true` | The `AiInfraBedrock` stack is created when this is true and `bedrock.region` differs from the TAK region. Unset means off |
-| `bedrockStack.knowledgeBases` | `["nema-cdem"]` / `["nema-cdem", "nzdf"]` | Knowledge base names. One knowledge base, data source and output pair each |
+| `bedrockStack.knowledgeBases` | `["nema-cdem"]` / `["nema-cdem"]` | Knowledge base names. One knowledge base, data source and output pair each |
 | `bedrockStack.removalPolicy` | unset (`general.removalPolicy`) / `retain` | `destroy` or `retain` for the stack resources |
 | `bedrockStack.documentsBucket.versioned` | `false` | Versioning of the documents bucket |
 | `bedrockStack.documentsBucket.autoDeleteObjects` | `true` / `false` | Empties the bucket on delete. Needs removal policy `destroy` |
@@ -143,7 +142,8 @@ The block `bedrockStack` (Bedrock stack settings) is not set in either profile a
 | `provisioner.authentikTokenSecretArn` | unset | Secret with the Authentik token. Unset means the AuthInfra export `AuthentikAiInfraTokenArn` |
 | `provisioner.groupPrefix` | `tak_` | Prefix of the Authentik group names. TAK Server strips it. Applies to the provisioner only |
 | `provisioner.revision` | `unset` | Revision property of the custom resource. A new value re-runs the provisioner |
-| `monitoring.alarmTopicArn` | unset (no action) | SNS topic notified by the alarm |
+| `monitoring.alarmTopicArn` | unset | Existing SNS topic notified by the alarm. When unset, the stack creates the topic `TAK-<stackName>-AiInfra-Alarms` |
+| `monitoring.alarmEmail` | unset | Email address subscribed to the topic the stack creates (the recipient must confirm the subscription). Ignored when `alarmTopicArn` is set |
 | `takServer.hostOverride` | unset | Host to connect to instead of the TakInfra `TakServiceName` export |
 | `takServer.tlsServerName` | unset | Name checked against the server certificate when it differs from the host |
 | `general.removalPolicy` | `destroy` / `retain` | Removal policy for log groups |
@@ -173,7 +173,7 @@ The block `bedrockStack` (Bedrock stack settings) is not set in either profile a
 | `provisionerAuthentikTokenSecretArn` | `provisioner.authentikTokenSecretArn` |
 | `provisionerGroupPrefix` | `provisioner.groupPrefix` |
 | `provisionerRevision` | `provisioner.revision`. The deploy workflows pass the GitHub run id |
-| `alarmTopicArn` | `monitoring.alarmTopicArn` |
+| `alarmTopicArn`, `alarmEmail` | `monitoring.alarmTopicArn`, `monitoring.alarmEmail` |
 | `takServerHostOverride`, `takServerTlsServerName` | `takServer.*` |
 
 Invalid values (ARNs, host names, counts) fail validation at synth.

@@ -19,7 +19,7 @@ interface Profile {
 
 const profiles: Profile[] = [
   { name: 'dev-test', environment: 'dev-test', config: () => bedrockConfig(), stackName: 'Demo', kbs: ['nema-cdem'], suffixes: ['NemaCdem'], retain: false },
-  { name: 'prod', environment: 'prod', config: () => ({ ...mockProdConfig }), stackName: 'Prod', kbs: ['nema-cdem', 'nzdf'], suffixes: ['NemaCdem', 'Nzdf'], retain: true },
+  { name: 'prod', environment: 'prod', config: () => ({ ...mockProdConfig }), stackName: 'Prod', kbs: ['nema-cdem'], suffixes: ['NemaCdem'], retain: true },
 ];
 
 const resourcesOf = (template: CloudFormationTemplate, type: string): CloudFormationResource[] =>
@@ -187,6 +187,14 @@ describe('AiInfraBedrock stack options', () => {
     ).toHaveLength(2);
   });
 
+  it('creates one knowledge base, data source and output pair for each configured name', () => {
+    const json = synthBedrock(withBlock({ knowledgeBases: ['nema-cdem', 'second-kb'] }), REGION).template.toJSON() as CloudFormationTemplate;
+    expect(resourcesOf(json, 'AWS::Bedrock::KnowledgeBase')).toHaveLength(2);
+    expect(resourcesOf(json, 'AWS::Bedrock::DataSource')).toHaveLength(2);
+    for (const name of ['BedrockKbNemaCdemId', 'BedrockKbSecondKbId', 'BedrockKbSecondKbDataSourceId']) {
+      expect(Object.keys(json.Outputs ?? {})).toContain(name);
+    }
+  });
   it('uses the configured secret name', () => {
     synthBedrock(withBlock({ knowledgeBases: [], arcgis: { secretName: 'other-arcgis' } }), REGION).template.hasResourceProperties(
       'AWS::SecretsManager::Secret',

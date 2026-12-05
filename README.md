@@ -1,7 +1,7 @@
 # TAK AI Infrastructure
 <p align=center>Modern AWS CDK v2 infrastructure for the TAK-GPT chat bot, Bedrock agents and knowledge bases on Team Awareness Kit (TAK) deployments
 
-> **Status: implemented, tested on Test only.** The bot service has run against the Test TAK Server (enrollment, group check, chat from CloudTAK). Nothing is deployed to Demo or Prod yet. The TAK-GPT bots (RELAY, SENTINEL) still run as a plugin inside TAK Server until cutover, and the AgentCore agent is not part of this repository yet. See [Open points](docs/OPEN-POINTS.md).
+> **Status: implemented, tested on Test only.** The bot service has run against the Test TAK Server (enrollment, group check, chat from CloudTAK). Nothing is deployed to Demo or Prod yet. The TAK-GPT bot RELAY still runs as a plugin inside TAK Server until cutover. SENTINEL is dropped and has no replacement, and the AgentCore agent is not part of this repository yet. See [Open points](docs/OPEN-POINTS.md).
 
 ## Overview
 
@@ -60,7 +60,7 @@ For Test, with the TAK stack in one region and the Bedrock stack in Sydney, foll
 - **Task Role** - Least privilege: the bot's own secrets, the config object, `InvokeAgent` and `Retrieve` on the configured agents and knowledge bases, logs and metrics
 - **Security Group** - No ingress; egress limited to the TAK Server ports (8089, 8446, 8443), 443 and DNS
 - **Secrets Manager** - One password secret and one certificate secret per bot, encrypted with the BaseInfra key
-- **CloudWatch** - Log group, the `BotsNotReady` metric and alarm
+- **CloudWatch** - Log group, the `BotsNotReady` metric and alarm, and an SNS topic that the alarm notifies on alarm and on recovery (optional email subscription)
 - **Authentik Provisioner (optional)** - Lambda-backed custom resource that creates the bot service accounts and adds them to their groups, off when unset
 
 ### Bedrock Stack (`TAK-<n>-AiInfraBedrock`, in the Bedrock region)

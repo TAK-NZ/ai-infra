@@ -111,7 +111,7 @@ def get_account_id(sts_client):
 
 
 # Files in this folder that are agent configuration, not knowledge base documents.
-NOT_KB_DOCUMENTS = {"nz_rag_responder.txt", "nzdf_rag_responder.txt", "orchestration-prompt-template.txt"}
+NOT_KB_DOCUMENTS = {"nz_rag_responder.txt", "orchestration-prompt-template.txt"}
 def find_stale_source_files(s3_client, bucket_name, kb_name, repo_dir=None):
     """Names of knowledge base documents whose copy in s3://<bucket>/bedrock-kb/<kb_name>/ differs from the file of the
     same name in this folder (fire_stations.txt, nzem-iconset.txt, cot-types.txt). Only files that exist on both

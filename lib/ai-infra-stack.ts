@@ -106,7 +106,7 @@ export class AiInfraStack extends cdk.Stack {
       takHost,
     });
 
-    new BotMonitoring(this, 'Monitoring', { envConfig, stackNameComponent });
+    const monitoring = new BotMonitoring(this, 'Monitoring', { envConfig, stackNameComponent });
 
     // =================
     // AUTHENTIK PROVISIONER (off unless provisioner.enabled)
@@ -142,6 +142,7 @@ export class AiInfraStack extends cdk.Stack {
       botSecretPrefix: botService.secretPrefix,
       configObjectUri: `s3://${botService.configBucketName}/${BOT_CONFIG_S3_KEY}`,
       provisionerFunctionArn: provisioner?.function.functionArn,
+      alarmTopicArn: monitoring.topic.topicArn,
     });
   }
 }

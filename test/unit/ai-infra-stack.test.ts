@@ -19,7 +19,7 @@ const sydneyBedrock = { region: 'ap-southeast-2', agentIds: ['AAAAAAAAAA'], know
 
 // `region` is the stack region (ECR image, secret ARNs). `bedrockRegion` is bedrock.region (agent and knowledge base ARNs).
 const styles = [
-  { name: 'Demo-style (ap-southeast-2)', template: demoTemplate, region: 'ap-southeast-2', bedrockRegion: 'ap-southeast-2', agents: ['DVZVXNLGEU', '1I0ZNUIYMJ'], kbs: ['2FJXYNTYOF', 'CQMFKJIFTY'] },
+  { name: 'Demo-style (ap-southeast-2)', template: demoTemplate, region: 'ap-southeast-2', bedrockRegion: 'ap-southeast-2', agents: ['DVZVXNLGEU'], kbs: ['2FJXYNTYOF'] },
   { name: 'Test-style (stack us-west-2, Bedrock ap-southeast-2)', template: testStyleTemplate, region: 'us-west-2', bedrockRegion: 'ap-southeast-2', agents: ['LFJGHQCKJS'], kbs: ['YODVLOMG5K'] },
   {
     name: 'Test-Sydney (stack us-west-2, Bedrock ap-southeast-2)',
@@ -189,8 +189,35 @@ describe.each(styles)('bot service stack, $name', ({ template: build, region, be
       EvaluationPeriods: 3,
       DatapointsToAlarm: 3,
       TreatMissingData: 'breaching',
-      AlarmActions: Match.absent(),
     });
+  });
+  it('notifies a topic it creates, on alarm and on recovery', () => {
+    template.resourceCountIs('AWS::SNS::Topic', 1);
+    template.hasResourceProperties('AWS::SNS::Topic', {
+      TopicName: 'TAK-Demo-AiInfra-Alarms',
+      DisplayName: 'TAK.NZ Demo AI bot alarms',
+    });
+    const topicId = Object.keys(template.findResources('AWS::SNS::Topic'))[0];
+    template.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      AlarmActions: [{ Ref: topicId }],
+      OKActions: [{ Ref: topicId }],
+    });
+    template.resourceCountIs('AWS::SNS::Subscription', 0);
+  });
+  it('lets CloudWatch publish to the topic and requires TLS', () => {
+    const policies = Object.values(template.findResources('AWS::SNS::TopicPolicy')) as Array<{ Properties: { PolicyDocument: { Statement: Array<Record<string, unknown>> } } }>;
+    expect(policies).toHaveLength(1);
+    const statements = policies[0]!.Properties.PolicyDocument.Statement;
+    expect(statements.find((s) => s.Sid === 'AllowCloudWatchAlarms')).toMatchObject({
+      Effect: 'Allow',
+      Principal: { Service: 'cloudwatch.amazonaws.com' },
+      Action: 'sns:Publish',
+    });
+    expect(JSON.stringify(statements)).toContain('aws:SecureTransport');
+  });
+  it('exports the alarm topic', () => {
+    const outputs = (template.toJSON() as CloudFormationTemplate).Outputs ?? {};
+    expect(outputs.BotAlarmTopicArn?.Export?.Name).toBe('TAK-Demo-AiInfra-BotAlarmTopicArn');
   });
 
   it('creates no Lambda and no custom resource when the provisioner is not enabled', () => {
@@ -209,9 +236,17 @@ describe.each(styles)('bot service stack, $name', ({ template: build, region, be
 });
 
 describe('optional settings', () => {
-  it('adds the SNS alarm action only when monitoring.alarmTopicArn is set', () => {
+  it('notifies an existing topic and creates none when monitoring.alarmTopicArn is set', () => {
     const topic = 'arn:aws:sns:ap-southeast-2:123456789012:ops';
-    demoTemplate({ monitoring: { alarmTopicArn: topic } }).hasResourceProperties('AWS::CloudWatch::Alarm', { AlarmActions: [topic] });
+    const template = demoTemplate({ monitoring: { alarmTopicArn: topic, alarmEmail: 'ops@example.org' } });
+    template.hasResourceProperties('AWS::CloudWatch::Alarm', { AlarmActions: [topic], OKActions: [topic] });
+    template.resourceCountIs('AWS::SNS::Topic', 0);
+    template.resourceCountIs('AWS::SNS::Subscription', 0);
+  });
+  it('subscribes an email address to the created topic only when monitoring.alarmEmail is set', () => {
+    const template = demoTemplate({ monitoring: { alarmEmail: 'ops@example.org' } });
+    template.resourceCountIs('AWS::SNS::Subscription', 1);
+    template.hasResourceProperties('AWS::SNS::Subscription', { Protocol: 'email', Endpoint: 'ops@example.org' });
   });
 
   it('uses the host override and TLS server name only when set', () => {
@@ -263,6 +298,7 @@ describe('optional settings', () => {
 
   it('validates the optional settings', () => {
     expect(() => validateBotConfig(demoConfig({ monitoring: { alarmTopicArn: 'not-an-arn' } }))).toThrow(/alarmTopicArn/);
+    expect(() => validateBotConfig(demoConfig({ monitoring: { alarmEmail: 'not an email' } }))).toThrow(/alarmEmail/);
     expect(() => validateBotConfig(demoConfig({ takServer: { hostOverride: 'bad host' } }))).toThrow(/hostOverride/);
     expect(() => validateBotConfig(demoConfig({ provisioner: { authentikTokenSecretArn: 'x' } }))).toThrow(/authentikTokenSecretArn/);
   });

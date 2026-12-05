@@ -14,6 +14,8 @@ export interface OutputsConfig {
   configObjectUri: string;
   /** Only set when the provisioner is enabled */
   provisionerFunctionArn?: string;
+  /** SNS topic the BotsNotReady alarm notifies */
+  alarmTopicArn: string;
 }
 
 export function registerOutputs(config: OutputsConfig): void {
@@ -37,6 +39,12 @@ export function registerOutputs(config: OutputsConfig): void {
     value: config.botLogGroupName,
     description: 'CloudWatch log group of the bot service',
     exportName: `${stackName}-BotLogGroupName`,
+  });
+
+  new cdk.CfnOutput(stack, 'BotAlarmTopicArn', {
+    value: config.alarmTopicArn,
+    description: 'SNS topic the BotsNotReady alarm notifies',
+    exportName: `${stackName}-BotAlarmTopicArn`,
   });
 
   new cdk.CfnOutput(stack, 'BotSecretPrefix', {

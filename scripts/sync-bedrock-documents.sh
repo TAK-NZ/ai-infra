@@ -22,7 +22,7 @@ usage() {
     echo ""
     echo "Example:"
     echo "  $0 Test --kb nema-cdem --source-region us-west-2"
-    echo "  $0 --dry-run Prod --kb nema-cdem --kb nzdf --source-region ap-southeast-6 --source-bucket my-source-bucket"
+    echo "  $0 --dry-run Prod --kb nema-cdem --kb other-kb --source-region ap-southeast-6 --source-bucket my-source-bucket"
     echo ""
     echo "Set AWS_PROFILE to choose the AWS account."
 }

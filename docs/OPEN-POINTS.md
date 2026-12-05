@@ -58,10 +58,11 @@ Observed on Test (account in `us-west-2`, Bedrock stack in `ap-southeast-2`, bot
 | `marti` removal | The bot saw no `marti` element in a CloudTAK message. That TAK Server removes it on delivery is inferred, not confirmed |
 | Long run | Connection stability over days, reconnect after a TAK Server restart, certificate renewal (60 days before expiry) |
 | TAKTeamManager sweep | That the bot survives the next sweeps with `svc-ai-` ignored |
-| SENTINEL, Demo and Prod | The second bot, group `Teams - NZDF`, the Demo and Prod stacks |
+| Demo and Prod | The Demo and Prod stacks. SENTINEL is dropped and not part of this repository |
 | Token scope | Whether a token's group-add permission can be limited to a list of groups. `AuthentikAiInfraTokenArn` does not exist in AuthInfra yet |
 | CI | The GitHub workflows have not run, including the Python, shellcheck and synth steps and the production deploy order |
-| Limits | The per-sender rate limit and the daily cap against real traffic. They are off when unset |
+| Limits | The per-sender rate limit (6 a minute) and the daily cap (500 calls) are set in the seeds. Their values are a first guess and have not been tuned against real traffic |
+| Alarm email | That the subscription is confirmed and the alarm and recovery messages arrive |
 | Model note in the script | A comment in the script points at `docs/TAK_GPT_MODEL_BENCHMARK.md`, which is not in this repository |
 ## Follow-ups in other repositories
 
