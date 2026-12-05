@@ -1,0 +1,6 @@
+[
+  { "name": "nema-cdem", "suffix": "NemaCdem" },
+  { "name": "nzdf", "suffix": "Nzdf" },
+  { "name": "a-b-c", "suffix": "ABC" },
+  { "name": "a--b", "suffix": "AB" }
+]

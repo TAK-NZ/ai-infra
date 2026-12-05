@@ -1,0 +1,61 @@
+# CHANGELOG
+
+## Emoji Cheatsheet
+- :pencil2: doc updates
+- :bug: when fixing a bug
+- :rocket: when making general improvements
+- :white_check_mark: when adding tests
+- :arrow_up: when upgrading dependencies
+- :tada: when adding new features
+
+## Version History
+
+### Pending Release
+
+#### Add the Bedrock stack
+- :tada: `TAK-<stackName>-AiInfraBedrock` stack in `bedrock.region`: KMS key, documents bucket, one S3 Vectors knowledge base per configured name, the GeoJSON and ArcGIS action Lambdas and the ArcGIS secret. It is created only when `bedrockStack.enabled` is set and the region differs from the TAK region
+- :tada: Config keys `bedrockStack.*` in `cdk.json` and the context overrides `bedrockStackEnabled`, `bedrockKnowledgeBases`, `bedrockStackRemovalPolicy`, `bedrockDocumentsVersioned`, `bedrockDocumentsAutoDelete` and `bedrockArcgisSecretName`
+- :tada: Agent setup script `scripts/bedrock/setup-bedrock-agent.py` with its prompt files, and `scripts/sync-bedrock-documents.sh` for the documents and ingestion jobs
+- :white_check_mark: Tests for the stack, the knowledge base construct, the Lambdas (Python), the agent script and the sync script, and bot role tests for a Test-style and a Prod-style layout
+- :rocket: CI runs the Python tests, shellcheck and the Test and Prod layout synths. The production deploy bootstraps the Bedrock region and deploys the Bedrock stack before the bot stack. Workflows and `scripts/github/*.sh` name the bot stack explicitly
+- :pencil2: Documents for the stack, outputs, parameters and open points, and a Test runbook (`docs/RUNBOOK-TEST-BEDROCK.md`)
+- :pencil2: Not tested against a live account; see `docs/OPEN-POINTS.md`
+
+#### Add the bot service
+- :rocket: The alarm email comes from the repository variables `DEMO_ALARM_EMAIL` and `PROD_ALARM_EMAIL` in the deploy workflows (`--context alarmEmail`, also in the change set check); an empty `alarmEmail` counts as unset
+- :rocket: The Demo seed uses the callsign `RELAY First Responder Bot` (the plugin is removed from Demo before ai-infra is deployed there) and the `live` alias `HIZOON0T3O` of the Demo agent, not the draft alias; it is uploaded to the Demo config bucket, disabled
+- :bug: The agent client times a call out with a timer it clears, not `AbortSignal.timeout()`: on Node 22 (the CI version) that signal does not keep the event loop alive, so six tests of the client were cancelled. All 159 service tests pass on Node 22 and 24
+- :lock: The provisioner uses the scoped Authentik token of AuthInfra (export `AuthentikAiInfraTokenArn`, blueprint `tak-aiinfra-setup.yaml` on the auth-infra branch `feat/aiinfra-scoped-token`) by default; the admin token stays a fallback override. The docs record that group membership cannot be limited to a list of groups and that adding to a superuser group needs a permission the role lacks
+- :pencil2: Move the model benchmark harness (`scripts/bedrock/benchmark/`, committed summaries only) and `docs/TAK_GPT_MODEL_BENCHMARK.md` here from tak-infra, with the plugin-era wording updated; the setup script comment that pointed at the document now resolves
+- :tada: New limit `limits.maxAgentCallsPerMinute` (per bot, all senders together, off when unset) with the reply `This bot is busy. Please try again in a minute.`; the seeds set 30. It bounds a burst and the calls in flight, also when a sender changes its sender id to avoid the per-sender limit
+- :rocket: The Test seed uses the callsign `RELAY First Responder Bot`, the name of the plugin bot that was removed on Test; the Demo seed keeps `RELAY-2` until its plugin is gone
+- :tada: The BotsNotReady alarm notifies an SNS topic that the stack creates (`TAK-<n>-AiInfra-Alarms`, TLS enforced, CloudWatch may publish) on alarm and on recovery; `monitoring.alarmEmail` (context `alarmEmail`) subscribes an address, `monitoring.alarmTopicArn` uses an existing topic instead; the topic is exported as `BotAlarmTopicArn`
+- :rocket: The Demo and Test seeds turn the limits on: 6 messages per sender per minute and 500 agent calls per UTC day, per bot
+- :rocket: Drop the SENTINEL bot: removed from the Demo seed, its agent and knowledge base from the Demo allow-list, the `nzdf` knowledge base from the Prod Bedrock stack, and its prompt file
+- :pencil2: Restructure the documentation like the sibling repositories: README with Quick Start, resources, environments, workflow and security sections; new Quick Reference, AWS & GitHub Setup and Docker Image Strategy guides; Configuration, Deployment and Architecture guides in the sibling layout
+- :pencil2: Record what was verified on Test and what is still open in `docs/OPEN-POINTS.md`; the status lines no longer say that nothing ran against a live environment
+- :pencil2: Document that TAK Server delivers a CloudTAK DM without the `marti` destination and how the bot recognises a DM
+- :bug: The bot recognises a direct message from the chat room id, the event uid or the second chat group member when TAK Server has removed the `marti` destination (the bot received a CloudTAK message on Test and ignored it); the ignore log lines now list the elements and fields it saw
+- :pencil2: Document that TAKTeamManager's sweep removes the bot from its owned groups on Test, and that adding the prefix `svc-ai-` to its ignored username prefixes keeps it (all group families, no pins needed)
+- :bug: The bot answers direct messages that CloudTAK addresses by `dest uid` (it only accepted `dest callsign`, so CloudTAK messages were ignored); a group chat that lists the bot as a member is still ignored
+- :bug: Delivered and read receipts carry `<marti><dest uid>` so TAK Server routes them to the sender
+- :rocket: The bot logs at debug level why it ignored a chat (not addressed to it, or no text)
+- :bug: The provisioner Lambda no longer treats the Lambda context argument as its dependencies (the first Test deploy failed with `Cannot read properties of undefined (reading 'CONFIG_BUCKET')`); the entry point builds its own dependencies and a test calls it the way the runtime does
+- :bug: The bot service starts only after the provisioner has run, so the account and password secret exist when the task starts
+- :pencil2: Test runs RELAY-2 in the real Response and Coordination groups with the provisioner on, using the existing AuthInfra admin token for the deploy-time provisioner; the scoped token is the Prod hardening step. `AuthentikUrl` is documented as existing
+- :rocket: Test seed config and allow-list now point at the Sydney agent (`LFJGHQCKJS`, live alias `RBQPV4MOM7`) and knowledge base (`YODVLOMG5K`)
+- :tada: Add `scripts/bedrock/check-agent.py` to question an agent alias and show its tools, knowledge base lookups and returned-control calls, because the AWS CLI has no `invoke-agent` command; the runbook and the script README use it
+- :rocket: Add the `clean` script (removes compiled output next to the sources and the contents of `cdk.out`), so the sibling repos' chain `npm audit && npm ci && npm install && npm run clean && npm run build && npm run test:coverage` works
+- :tada: Scaffold the CDK app in the `media-infra` shape: context profiles `dev-test` (Demo) and `prod`, context overrides, validation, standard tags, and CloudFormation imports from BaseInfra, TakInfra and AuthInfra. The stack imports the VPC, ECS cluster, KMS key and config bucket from BaseInfra.
+- :white_check_mark: Unit tests for imports, context overrides, tags, stack config and configuration validation
+- :tada: Bot service stack: one ARM64 Fargate task (stop before start, circuit breaker, private subnets, no public IP) with a task role scoped to the config object, the bot password and certificate secrets, the BaseInfra key and the configured Bedrock agents and knowledge bases; a security group without ingress; a `BotsNotReady` alarm with an optional SNS action (`monitoring.alarmTopicArn`)
+- :tada: Optional Authentik provisioner (`provisioner.enabled`, off when unset): a Lambda-backed custom resource that creates the bot service accounts, stores each password once in Secrets Manager and adds the accounts to their groups. It only adds, refuses accounts it did not create, and does nothing on delete
+- :tada: GitHub workflows for tests, image build and deploy, adapted from `media-infra`
+- :white_check_mark: Tests for the provisioner against a fake Authentik API and for the synthesized stack in Demo and Test style
+- :tada: Bot config format in S3 (`ai-infra/bots.yaml`, legacy keys kept), seeds for Demo and Test converted from the legacy files, a validator (`config:validate`) and `scripts/upload-config.sh`
+- :white_check_mark: Tests for the config schema, TAK client, bot runtime and agent client against fakes
+- :pencil2: Architecture, bot, configuration, parameters, deployment, provisioning and open-point documents, and requirement documents for auth-infra, TAKTeamManager and tak-infra
+- :pencil2: Not tested against a live TAK Server or Authentik; see `docs/OPEN-POINTS.md`
+- :bug: The provisioner response to CloudFormation carries counts per bot, not group names, and drops to totals when it grows, so many bots or groups cannot exceed the 4096 byte limit
+- :bug: The bot discards an issued certificate that cannot be read instead of reusing it on every retry
+- :pencil2: Document the fixed ECS service name, the unverified Authentik group name decision, and the group lookup name in the auth-infra requirements

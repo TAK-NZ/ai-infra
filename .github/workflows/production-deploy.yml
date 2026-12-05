@@ -1,0 +1,76 @@
+name: Production Deployment
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      force_deploy:
+        description: 'Force deployment without tag'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/cdk-test.yml
+
+  build-images:
+    uses: ./.github/workflows/production-build.yml
+    secrets: inherit
+
+  deploy-production:
+    runs-on: ubuntu-latest
+    environment: production
+    needs: [test, build-images]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        
+      - name: Setup CDK Environment
+        uses: ./.github/actions/setup-cdk
+        with:
+          aws-role-arn: ${{ secrets.PROD_AWS_ROLE_ARN }}
+          aws-region: ${{ secrets.PROD_AWS_REGION }}
+          role-session-name: GitHubActions-Production
+
+      - name: Bootstrap CDK (if needed)
+        run: |
+          if ! aws cloudformation describe-stacks --stack-name CDKToolkit 2>/dev/null; then
+            npx cdk bootstrap aws://${{ secrets.PROD_AWS_ACCOUNT_ID }}/${{ secrets.PROD_AWS_REGION }} --context environment=prod
+          fi
+          # The Bedrock stack deploys to bedrock.region, which differs from the TAK region
+          BEDROCK_REGION=$(jq -r '.context.prod.bedrock.region' cdk.json)
+          if ! aws cloudformation describe-stacks --stack-name CDKToolkit --region "$BEDROCK_REGION" 2>/dev/null; then
+            npx cdk bootstrap aws://${{ secrets.PROD_AWS_ACCOUNT_ID }}/"$BEDROCK_REGION" --context environment=prod
+          fi
+
+      - name: Extract Image Tag
+        id: images
+        run: |
+          VERSION=$(jq -r '.version' service/package.json)
+          REVISION=$(jq -r '.context."prod".bot.imageRevision' cdk.json)
+          BOT_TAG="bot-${VERSION}-r${REVISION}"
+          echo "bot-tag=$BOT_TAG" >> $GITHUB_OUTPUT
+      - name: Validate Production Change Set
+        env:
+          ALARM_EMAIL: ${{ vars.PROD_ALARM_EMAIL }}
+        run: |
+          # Check if override is requested
+          if [[ "${{ github.event.head_commit.message }}" == *"[force-deploy]"* ]]; then
+            echo "🚨 Force deploy detected - skipping change set validation"
+          else
+            ./scripts/github/validate-changeset.sh TAK-${{ vars.PROD_STACK_NAME }}-AiInfra
+          fi
+
+      # The first tag creates the Bedrock stack with empty agent id lists in cdk.json.
+      # The ids are added afterwards (see docs/DEPLOYMENT_GUIDE.md).
+      - name: Deploy Production Bedrock stack
+        run: npm run cdk deploy -- TAK-${{ vars.PROD_STACK_NAME }}-AiInfraBedrock --context envType=prod --context stackName=${{ vars.PROD_STACK_NAME }} --require-approval never
+
+      - name: Deploy Production
+        run: npm run cdk deploy -- TAK-${{ vars.PROD_STACK_NAME }}-AiInfra --context envType=prod --context stackName=${{ vars.PROD_STACK_NAME }} --context alarmEmail="${{ vars.PROD_ALARM_EMAIL }}" --context usePreBuiltImages=true --context botImageTag=${{ steps.images.outputs.bot-tag }} --context provisionerRevision=${{ github.run_id }} --require-approval never

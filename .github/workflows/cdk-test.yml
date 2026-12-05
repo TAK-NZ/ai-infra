@@ -1,0 +1,102 @@
+name: Test CDK code
+
+# This workflow is triggered on pushes and pull requests to the main branch.
+# It can also be triggered manually.
+# It runs the CDK unit tests, the bot service lint, tests and build, and a CDK synthesis.
+# The workflow will not run for draft pull requests.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - run: echo "🌅 Job triggered by ${{ github.event_name }} event"
+      - run: echo "💨 Job running on ${{ runner.os }}"
+      - run: echo "🕊️ Branch is ${{ github.ref }}"
+      - run: echo "👾 Repository is ${{ github.repository }}."
+      
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+            node-version: '22'
+            registry-url: https://registry.npmjs.org/
+            cache: 'npm'
+
+      - name: Install CDK package dependencies
+        run: npm ci  # Use npm ci for faster, reliable installs
+
+      - name: TypeScript compilation check
+        run: npx tsc --noEmit --skipLibCheck
+      - name: Run CDK unit tests
+        run: npm test
+      - name: Install bot service dependencies
+        working-directory: service
+        run: npm ci
+      - name: Lint bot service
+        working-directory: service
+        run: npm run lint
+      - name: Test bot service
+        working-directory: service
+        run: npm test
+      - name: Build bot service
+        working-directory: service
+        run: npm run build
+
+      - name: Check for Breaking Changes
+        run: |
+          # Check if override is requested
+          OVERRIDE="false"
+          if [[ "${{ github.event.head_commit.message }}" == *"[force-deploy]"* ]]; then
+            OVERRIDE="true"
+          fi
+          ./scripts/github/check-breaking-changes.sh ai prod $OVERRIDE
+
+      - name: Run CDK synthesis test
+        run: npm run synth -- --context envType=dev-test --context usePreBuiltImages=true
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Run Python tests (Lambdas and agent script)
+        run: npm run test:python
+      - name: Shellcheck
+        run: shellcheck scripts/*.sh scripts/github/*.sh
+
+      # The Bedrock stack exists only when bedrock.region differs from the TAK region.
+      # Each layout below must write both templates, into its own output directory.
+      - name: Synthesize the Test layout
+        env:
+          CDK_DEFAULT_ACCOUNT: '123456789012'
+          CDK_DEFAULT_REGION: us-west-2
+        run: |
+          npm run synth -- --context envType=dev-test --context stackName=Demo --context usePreBuiltImages=true --output "$RUNNER_TEMP/cdk-test-layout"
+          test -f "$RUNNER_TEMP/cdk-test-layout/TAK-Demo-AiInfra.template.json"
+          test -f "$RUNNER_TEMP/cdk-test-layout/TAK-Demo-AiInfraBedrock.template.json"
+      - name: Synthesize the Prod layout
+        env:
+          CDK_DEFAULT_ACCOUNT: '123456789012'
+          CDK_DEFAULT_REGION: ap-southeast-6
+        run: |
+          npm run synth -- --context envType=prod --context usePreBuiltImages=true --output "$RUNNER_TEMP/cdk-prod-layout"
+          test -f "$RUNNER_TEMP/cdk-prod-layout/TAK-Prod-AiInfra.template.json"
+          test -f "$RUNNER_TEMP/cdk-prod-layout/TAK-Prod-AiInfraBedrock.template.json"

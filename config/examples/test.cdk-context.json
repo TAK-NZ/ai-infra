@@ -1,0 +1,16 @@
+{
+  "context": {
+    "test": {
+      "stackName": "Demo",
+      "bedrock": {
+        "region": "ap-southeast-2",
+        "agentIds": [
+          "LFJGHQCKJS"
+        ],
+        "knowledgeBaseIds": [
+          "YODVLOMG5K"
+        ]
+      }
+    }
+  }
+}

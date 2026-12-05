@@ -1,0 +1,76 @@
+# Seed for the Test bot config, converted from the legacy TAK-GPT plugin file.
+#
+# - The TAK stack of Test runs in us-west-2. The agent and knowledge base are in Sydney
+#   (ap-southeast-2, stack TAK-Demo-AiInfraBedrock), as in the Prod layout (Auckland and Sydney).
+#   agentAliasId is the `live` alias, not TSTALIASID (which always runs the DRAFT).
+#   The legacy plugin bot keeps using its own agent in us-west-2.
+#
+# - Every bot is disabled (enabled: false). Uploading this file as is starts no bot.
+#   Set enabled: true on a bot, upload, then restart the service to apply it.
+# - callsign is the contact name users see. The plugin bot is gone on Test, so the bot takes the
+#   plugin's name. While a plugin bot runs, the callsign must differ from its name, otherwise
+#   two bots answer the same chat.
+# - limits are on, per bot: at most 6 messages per sender per minute, 30 agent calls per minute from all
+#   senders together, and 500 agent calls per UTC day.
+#   Classic InvokeAgent returns no token counts, so the daily cap counts calls, not cost.
+# - modelType is dropped: the bot only talks to Bedrock agents.
+# - serviceAccount is the Authentik account the bot signs in with.
+# - Upload with: scripts/upload-config.sh <environment> config/examples/test.bots.yaml
+#   (validates first, then copies to s3://<BaseInfra config bucket>/ai-infra/bots.yaml)
+limits:
+  perSenderPerMinute: 6
+  maxAgentCallsPerMinute: 30
+  maxAgentCallsPerDay: 500
+bots:
+  - region: "ap-southeast-2"
+    agentId: LFJGHQCKJS
+    agentAliasId: RBQPV4MOM7
+    knowledgeBaseId: YODVLOMG5K
+    knowledgeBaseResults: 8
+    botName: "RELAY First Responder Bot"
+    callsign: "RELAY First Responder Bot"
+    enabled: false
+    serviceAccount: svc-ai-relay
+    latitude: -41.2784
+    longitude: 174.7767
+    groups:
+      - "Response - Auckland"
+      - "Response - Bay of Plenty"
+      - "Response - Canterbury"
+      - "Response - Chatham Islands"
+      - "Response - Gisborne"
+      - "Response - Hawkes Bay"
+      - "Response - Manawatu-Whanganui"
+      - "Response - Marlborough"
+      - "Response - Nelson"
+      - "Response - Northland"
+      - "Response - Otago"
+      - "Response - Southland"
+      - "Response - Taranaki"
+      - "Response - Tasman"
+      - "Response - Waikato"
+      - "Response - Wellington"
+      - "Response - West Coast"
+      - "Coordination - All of New Zealand"
+      - "Coordination - All of North Island"
+      - "Coordination - All of South Island"
+      - "Coordination - Auckland"
+      - "Coordination - Bay of Plenty"
+      - "Coordination - Canterbury"
+      - "Coordination - Chatham Islands"
+      - "Coordination - Gisborne"
+      - "Coordination - Hawkes Bay"
+      - "Coordination - Manawatu-Whanganui"
+      - "Coordination - Marlborough"
+      - "Coordination - Nelson"
+      - "Coordination - Northland"
+      - "Coordination - Otago"
+      - "Coordination - Southland"
+      - "Coordination - Taranaki"
+      - "Coordination - Tasman"
+      - "Coordination - Waikato"
+      - "Coordination - Wellington"
+      - "Coordination - West Coast"
+    groupName: "Purple"
+    role: "HQ"
+    cotType: "a-f-G-I-G"
