@@ -20,7 +20,7 @@ npm run build && npm run cdk deploy -- TAK-Demo-AiInfraBedrock \
   --context bedrockStackEnabled=true \
   --require-approval never
 ```
-`scripts/deploy-test.sh bedrock` runs this command with the values from `config/examples/test.cdk-context.json` (`--dry-run` prints it). The outputs are listed in [ARCHITECTURE.md](ARCHITECTURE.md#bedrock-stack).
+`scripts/deploy-test.sh bedrock` runs this command with the values from `config/examples/test.cdk-context.json` (`--dry-run` prints it, `--diff` shows what a deploy would change). The outputs are listed in [ARCHITECTURE.md](ARCHITECTURE.md#bedrock-stack).
 ## 2. Set the ArcGIS secret value
 The values come from the operator and are never committed.
 ```bash

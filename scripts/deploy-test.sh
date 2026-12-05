@@ -8,12 +8,14 @@
 # alarm email the subscription is removed.
 #
 # Usage:
-#   scripts/deploy-test.sh [--dry-run] bot|bedrock|all [-- <extra cdk arguments>]
+#   scripts/deploy-test.sh [--dry-run | --diff] bot|bedrock|all [-- <extra cdk arguments>]
 #
 #   bot       TAK-<stackName>-AiInfra
 #   bedrock   TAK-<stackName>-AiInfraBedrock
 #   all       bedrock first, then bot
-#   --dry-run print the commands and change nothing
+#   --dry-run print the commands and run nothing (also with --diff)
+#   --diff    run `cdk diff` instead of `cdk deploy`: shows what a deploy would change and changes no stack
+#             (it still publishes the template to the CDK bootstrap bucket)
 #
 # Environment (defaults in brackets):
 #   TEST_ACCOUNT_ID       Account the script refuses to leave [453572736517]
@@ -37,11 +39,13 @@ usage() {
 }
 
 DRY_RUN=false
+DIFF=false
 TARGET=""
 EXTRA=()
 while [ $# -gt 0 ]; do
     case "$1" in
         --dry-run) DRY_RUN=true ;;
+        --diff) DIFF=true ;;
         -h|--help) usage 0 ;;
         --) shift; EXTRA=("$@"); break ;;
         bot|bedrock|all) TARGET="$1" ;;
@@ -82,16 +86,23 @@ if [ "$DRY_RUN" = false ]; then
 fi
 
 cd "$REPO_DIR"
+VERB=deploy
+APPROVAL=(--require-approval never)
+if [ "$DIFF" = true ]; then
+    # cdk diff takes the same contexts and has no approval option
+    VERB='diff'
+    APPROVAL=()
+fi
 # The command is an array so that a value with spaces ("TAK on AWS") stays one argument
 for step in "${STEPS[@]}"; do
     case "$step" in
         bedrock)
-            CMD=(npm run cdk deploy -- "$BEDROCK_STACK" "${COMMON[@]}" --context bedrockStackEnabled=true --require-approval never) ;;
+            CMD=(npm run cdk "$VERB" -- "$BEDROCK_STACK" "${COMMON[@]}" --context bedrockStackEnabled=true) ;;
         bot)
-            CMD=(npm run cdk deploy -- "$BOT_STACK" "${COMMON[@]}" --context "bedrockAgentIds=$AGENT_IDS" --context "bedrockKnowledgeBaseIds=$KB_IDS"
-                 --context provisionerEnabled=true --context "provisionerRevision=$PROVISIONER_REVISION" --context "alarmEmail=$ALARM_EMAIL" --require-approval never) ;;
+            CMD=(npm run cdk "$VERB" -- "$BOT_STACK" "${COMMON[@]}" --context "bedrockAgentIds=$AGENT_IDS" --context "bedrockKnowledgeBaseIds=$KB_IDS"
+                 --context provisionerEnabled=true --context "provisionerRevision=$PROVISIONER_REVISION" --context "alarmEmail=$ALARM_EMAIL") ;;
     esac
-    CMD+=(${EXTRA[@]+"${EXTRA[@]}"})
+    CMD+=(${APPROVAL[@]+"${APPROVAL[@]}"} ${EXTRA[@]+"${EXTRA[@]}"})
     echo "==> $step"
     printf '%q ' "${CMD[@]}"; echo
     if [ "$DRY_RUN" = false ]; then

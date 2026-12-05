@@ -64,6 +64,17 @@ class DeployTestScriptTest(unittest.TestCase):
         for name in ("bedrockAgentIds", "bedrockKnowledgeBaseIds", "alarmEmail", "provisionerEnabled"):
             self.assertNotIn(name, values)
 
+    def test_diff_runs_cdk_diff_without_the_approval_option(self):
+        steps = commands(run("--dry-run", "--diff", "all"))
+        self.assertEqual([step[3] for step in steps], ["diff", "diff"])
+        for step in steps:
+            self.assertNotIn("--require-approval", step)
+            self.assertNotIn("never", step)
+            self.assertNotIn("", step)
+        bot = contexts(steps[1])
+        self.assertEqual(bot["bedrockAgentIds"], ",".join(self.test_context["bedrock"]["agentIds"]))
+        self.assertEqual(bot["alarmEmail"], "admin@tak.nz")
+
     def test_all_deploys_the_bedrock_stack_first(self):
         steps = commands(run("--dry-run", "all"))
         self.assertEqual([step[5] for step in steps], ["TAK-Demo-AiInfraBedrock", "TAK-Demo-AiInfra"])

@@ -94,7 +94,7 @@ aws ecs update-service --cluster TAK-Demo-BaseInfra --service TAK-Demo-AiInfra-B
 | `config/examples/demo.bots.yaml` | Demo seed (RELAY), enabled, with limits on |
 | `config/examples/test.bots.yaml` | Test seed (RELAY with the Sydney agent), disabled |
 | `config/examples/test.cdk-context.json` | Test allow-list for the validator (`--profile test`) and the values `scripts/deploy-test.sh` deploys with |
-| `scripts/deploy-test.sh` | Deploy the Test stacks: `[--dry-run] bot\|bedrock\|all`. Refuses another account |
+| `scripts/deploy-test.sh` | Deploy the Test stacks: `[--dry-run \| --diff] bot\|bedrock\|all`. Refuses another account |
 
 ---
 
