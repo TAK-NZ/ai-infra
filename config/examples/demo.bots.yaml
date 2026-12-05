@@ -2,12 +2,14 @@
 #
 # - Every bot is disabled (enabled: false). Uploading this file as is starts no bot.
 #   Set enabled: true on a bot, upload, then restart the service to apply it.
-# - callsign must differ from the plugin bot's name while both run, otherwise two
-#   bots answer the same chat. RELAY-2 is a placeholder for that. The plugin bot still runs in
-#   Demo; at cutover, set the callsign to "RELAY First Responder Bot".
+# - callsign is the contact name users see. The plugin bot is removed from Demo before ai-infra is
+#   deployed there, so the bot takes the plugin's name. If a plugin bot still runs, change the callsign
+#   (for example to RELAY-2) before you enable the bot, otherwise two bots answer the same chat.
 # - limits are on, per bot: at most 6 messages per sender per minute, 30 agent calls per minute from all
 #   senders together, and 500 agent calls per UTC day.
 #   Classic InvokeAgent returns no token counts, so the daily cap counts calls, not cost.
+# - agentAliasId is the `live` alias of the Demo agent (version 11 when this file was written), not
+#   TSTALIASID, which always runs the DRAFT. The plugin bot used the draft.
 # - modelType is dropped: the bot only talks to Bedrock agents.
 # - serviceAccount is the Authentik account the bot signs in with.
 # - Upload with: scripts/upload-config.sh <environment> config/examples/demo.bots.yaml
@@ -19,11 +21,11 @@ limits:
 bots:
   - region: "ap-southeast-2"
     agentId: DVZVXNLGEU
-    agentAliasId: TSTALIASID
+    agentAliasId: HIZOON0T3O
     knowledgeBaseId: 2FJXYNTYOF
     knowledgeBaseResults: 8
     botName: "RELAY First Responder Bot"
-    callsign: "RELAY-2"
+    callsign: "RELAY First Responder Bot"
     enabled: false
     serviceAccount: svc-ai-relay
     latitude: -41.2784
