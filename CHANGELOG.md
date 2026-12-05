@@ -22,6 +22,7 @@
 - :pencil2: Not tested against a live account; see `docs/OPEN-POINTS.md`
 
 #### Add the bot service
+- :bug: The agent client times a call out with a timer it clears, not `AbortSignal.timeout()`: on Node 22 (the CI version) that signal does not keep the event loop alive, so six tests of the client were cancelled. All 159 service tests pass on Node 22 and 24
 - :lock: The provisioner uses the scoped Authentik token of AuthInfra (export `AuthentikAiInfraTokenArn`, blueprint `tak-aiinfra-setup.yaml` on the auth-infra branch `feat/aiinfra-scoped-token`) by default; the admin token stays a fallback override. The docs record that group membership cannot be limited to a list of groups and that adding to a superuser group needs a permission the role lacks
 - :pencil2: Move the model benchmark harness (`scripts/bedrock/benchmark/`, committed summaries only) and `docs/TAK_GPT_MODEL_BENCHMARK.md` here from tak-infra, with the plugin-era wording updated; the setup script comment that pointed at the document now resolves
 - :tada: New limit `limits.maxAgentCallsPerMinute` (per bot, all senders together, off when unset) with the reply `This bot is busy. Please try again in a minute.`; the seeds set 30. It bounds a burst and the calls in flight, also when a sender changes its sender id to avoid the per-sender limit

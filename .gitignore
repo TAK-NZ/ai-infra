@@ -158,3 +158,6 @@ dist
 .tern-port
 service/node_modules
 service/dist
+
+# Written by scripts/github/check-breaking-changes.sh
+stack-diff.txt

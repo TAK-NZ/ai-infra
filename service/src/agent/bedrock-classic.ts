@@ -107,7 +107,11 @@ export class BedrockClassicAgentClient implements AgentClient {
 
   /** One InvokeAgent call, limited to the call timeout from the request to the last chunk */
   private async runCall(input: InvokeAgentCommandInput): Promise<{ text: string; returnControl: ReturnControlPayload | undefined }> {
-    const signal = AbortSignal.timeout(this.callTimeoutMs);
+    // A normal timer, cleared when the call ends. AbortSignal.timeout() does not keep the event loop alive
+    // on Node 22, so a call that never answers would leave nothing to wake the process (and a test) up.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.callTimeoutMs);
+    const signal = controller.signal;
     let onAbort: (() => void) | undefined;
     const aborted = new Promise<never>((_, reject) => {
       onAbort = () => reject(new AgentTimeoutError(`agent call timed out after ${this.callTimeoutMs} ms`));
@@ -130,6 +134,7 @@ export class BedrockClassicAgentClient implements AgentClient {
     try {
       return await Promise.race([reading, aborted]);
     } finally {
+      clearTimeout(timer);
       if (onAbort) signal.removeEventListener('abort', onAbort);
     }
   }
