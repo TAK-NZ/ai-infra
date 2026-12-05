@@ -71,3 +71,5 @@
 - :bug: The provisioner response to CloudFormation carries counts per bot, not group names, and drops to totals when it grows, so many bots or groups cannot exceed the 4096 byte limit
 - :bug: The bot discards an issued certificate that cannot be read instead of reusing it on every retry
 - :pencil2: Document the fixed ECS service name, the unverified Authentik group name decision, and the group lookup name in the auth-infra requirements
+#### Set the npm audit policy
+- :pencil2: Add `.npmrc` with `audit-level=critical`, as in tak-infra, auth-infra and utils-infra, so `npm audit` exits 0 for the two low findings about the minimatch copy bundled in aws-cdk-lib 2.278.0. The note in the file says why they cannot be fixed yet and when to re-check
