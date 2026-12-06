@@ -23,7 +23,7 @@ This provides the best of both worlds:
 | Parameter | Description | Example |
 |-----------|-------------|---------|
 | `usePreBuiltImages` | Use the pre-built image (`true`) or build during the deploy (`false`) | `true` or `false` |
-| `botImageTag` | Tag of the pre-built image | `bot-0.1.0-r1` |
+| `botImageTag` | Tag of the pre-built image | `bot-1.0.0-r1` |
 
 The `cdk.json` keys are `usePreBuiltImages`, `bot.imageTag` and `bot.imageRevision`. See [Parameters](PARAMETERS.md).
 
@@ -42,7 +42,7 @@ The `cdk.json` keys are `usePreBuiltImages`, `bot.imageTag` and `bot.imageRevisi
 ```bash
 npm run deploy:prod -- \
   --context usePreBuiltImages=true \
-  --context botImageTag=bot-0.1.0-r1
+  --context botImageTag=bot-1.0.0-r1
 ```
 
 ### Local Development (Build on Demand)
@@ -127,7 +127,7 @@ Error: Docker build failed
 # Test synthesis with pre-built images
 npm run synth:dev -- \
   --context usePreBuiltImages=true \
-  --context botImageTag=bot-0.1.0-r1
+  --context botImageTag=bot-1.0.0-r1
 
 # Test synthesis with local building
 npm run synth:dev -- \
