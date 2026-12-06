@@ -1,5 +1,10 @@
-name: Demo Testing Pipeline
-
+name: Demo Deployment
+# This workflow deploys AiInfra to the demo environment. It runs on pushes to main: tests the CDK
+# code, builds the bot image, validates the change set of both stacks and deploys them.
+#
+# Demo stays on the dev-test profile the whole time. It is never switched to the prod profile and
+# back. The prod profile is covered by the CDK unit tests and, for a real deploy, by Production
+# Deployment on a version tag. To try the prod profile on a live stack, deploy it by hand to Test.
 on:
   push:
     branches: [main]
@@ -8,141 +13,84 @@ on:
       - '*.md'
       - '.gitignore'
   workflow_dispatch:
-
 permissions:
   id-token: write
   contents: read
-
 concurrency:
   group: demo-deploy
   cancel-in-progress: false
 env:
-  # The Bedrock stack of Demo. It lives in the TAK region (bedrockStackAllowSameRegion) and stays on the
-  # dev-test profile in every phase, so it is not switched to the prod profile for the test window: the
-  # profiles differ in removal policy and bucket settings. The knowledge base suffix and the secret name
-  # avoid a clash with the knowledge base and the secret that tak-infra still creates in Demo. Both are
-  # literals on purpose: an unset variable would change the name and replace the resource.
+  # The Bedrock stack of Demo. It lives in the TAK region (bedrockStackAllowSameRegion) and runs the dev-test
+  # profile, like the bot stack. The knowledge base suffix and the secret name avoid a clash with the knowledge
+  # base and the secret that tak-infra still creates in Demo. Both are literals on purpose: an unset variable
+  # would change the name and replace the resource.
   # agentRuntimeEnabled adds the AgentCore Runtime of the RELAY agent to the stack. The bot reaches it only
   # when its bots.yaml has agentType: agentcore, so Classic keeps answering until that file is changed.
-  BEDROCK_CONTEXT: --context bedrockStackEnabled=true --context bedrockStackAllowSameRegion=true --context bedrockKnowledgeBaseNameSuffix=demo --context bedrockArcgisSecretName=tak-arcgis-credentials-ai --context agentRuntimeEnabled=true
-
+  BEDROCK_CONTEXT: >-
+    --context envType=dev-test
+    --context stackName=${{ vars.DEMO_STACK_NAME }}
+    --context bedrockStackEnabled=true
+    --context bedrockStackAllowSameRegion=true
+    --context bedrockKnowledgeBaseNameSuffix=demo
+    --context bedrockArcgisSecretName=tak-arcgis-credentials-ai
+    --context agentRuntimeEnabled=true
+  # Every synth and deploy of the bot stack names the stack and sets bedrockStackEnabled=false. The
+  # Bedrock stack has its own steps, with BEDROCK_CONTEXT. An unset variable expands to an empty string,
+  # and an empty alarmEmail means "no subscription": every deploy of the stack must pass the same address.
+  BOT_CONTEXT: >-
+    --context envType=dev-test
+    --context stackName=${{ vars.DEMO_STACK_NAME }}
+    --context bedrockStackEnabled=false
+    --context alarmEmail=${{ vars.DEMO_ALARM_EMAIL }}
+    --context takServerTlsServerName=${{ vars.DEMO_TAK_TLS_SERVER_NAME }}
 jobs:
   # Run CDK unit tests and linting
   test:
     uses: ./.github/workflows/cdk-test.yml
-
   # Build Docker images for demo environment
   build-images:
     uses: ./.github/workflows/demo-build.yml
     secrets: inherit
-
-  # Every synth and deploy of the bot stack below names the stack and sets bedrockStackEnabled=false. The
-  # Bedrock stack has its own steps, with BEDROCK_CONTEXT.
-
-  # Validate production configuration without deploying
-  # Runs in parallel with build-images to save time
-  validate-prod:
-    runs-on: ubuntu-latest
-    environment: demo
-    needs: [test]
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        
-      - name: Setup CDK Environment
-        uses: ./.github/actions/setup-cdk
-        with:
-          aws-role-arn: ${{ secrets.DEMO_AWS_ROLE_ARN }}
-          aws-region: ${{ secrets.DEMO_AWS_REGION }}
-          role-session-name: GitHubActions-Demo
-
-      - name: Validate CDK Synthesis (Prod Profile)
-        run: npm run cdk synth -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra --context bedrockStackEnabled=false --context envType=prod --context stackName=${{ vars.DEMO_STACK_NAME }} --context alarmEmail="${{ vars.DEMO_ALARM_EMAIL }}" --context takServerTlsServerName="${{ vars.DEMO_TAK_TLS_SERVER_NAME }}"
-
-      - name: Validate Bedrock CDK Synthesis (Dev-Test Profile)
-        run: npm run cdk synth -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfraBedrock --context envType=dev-test --context stackName=${{ vars.DEMO_STACK_NAME }} $BEDROCK_CONTEXT
-      - name: Validate Change Set
-        env:
-          ALARM_EMAIL: ${{ vars.DEMO_ALARM_EMAIL }}
-          TAK_TLS_SERVER_NAME: ${{ vars.DEMO_TAK_TLS_SERVER_NAME }}
-        run: |
-          # Check if override is requested
-          if [[ "${{ github.event.head_commit.message }}" == *"[force-deploy]"* ]]; then
-            echo "🚨 Force deploy detected - skipping change set validation"
-          else
-            ./scripts/github/validate-changeset.sh TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra
-            ENV_TYPE=dev-test EXTRA_CONTEXT="$BEDROCK_CONTEXT" ./scripts/github/validate-changeset.sh TAK-${{ vars.DEMO_STACK_NAME }}-AiInfraBedrock
-          fi
-
-  # Deploy demo environment with production configuration for testing
-  # Uses the built image and runs automated tests
-  deploy-and-test:
+  # Validate and deploy both stacks. The change sets are made from the templates that get deployed
+  # (same flags, same image tag), which is why this job runs after build-images.
+  deploy-demo:
     # CDK builds the arm64 image of the agent (agent/) in the Bedrock stack deploy, and the Dockerfile runs pip.
     # A native arm runner builds it without emulation, as in CloudTAK and utils-infra. CDK skips the build
     # when the image of that content hash is already in the asset repository.
     runs-on: ubuntu-24.04-arm
-    # A healthy deploy takes a few minutes plus the testing period. Fail early on a stuck ECS deployment
-    # instead of running until the AWS session token expires.
+    # A healthy deploy takes a few minutes. Fail early on a stuck ECS deployment instead of running
+    # until the AWS session token expires.
     timeout-minutes: 30
     environment: demo
-    needs: [validate-prod, build-images]
-    outputs:
-      bot-tag: ${{ steps.images.outputs.bot-tag }}
+    needs: [test, build-images]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        
       - name: Setup CDK Environment
         uses: ./.github/actions/setup-cdk
         with:
           aws-role-arn: ${{ secrets.DEMO_AWS_ROLE_ARN }}
           aws-region: ${{ secrets.DEMO_AWS_REGION }}
           role-session-name: GitHubActions-Demo
-
-      - name: Extract Image Tag and Bedrock Allow-list
+      - name: Extract Image Tag
         id: images
         run: |
           VERSION=$(jq -r '.version' service/package.json)
           REVISION=$(jq -r '.context."dev-test".bot.imageRevision' cdk.json)
           BOT_TAG="bot-${VERSION}-r${REVISION}"
-          echo "bot-tag=$BOT_TAG" >> $GITHUB_OUTPUT
-          # The prod profile has empty Bedrock allow-lists. Keep the dev-test lists, or the bot role
-          # would lose its runtime permission for the length of the window.
-          echo "bedrock-region=$(jq -r '.context."dev-test".bedrock.region' cdk.json)" >> $GITHUB_OUTPUT
-          echo "bedrock-runtimes=$(jq -r '(.context."dev-test".bedrock.agentRuntimeIds // []) | join(",")' cdk.json)" >> $GITHUB_OUTPUT
+          # provisionerRevision changes on every run, so the provisioner runs on every deploy
+          echo "bot-context=--context usePreBuiltImages=true --context botImageTag=$BOT_TAG --context provisionerRevision=${{ github.run_id }}" >> $GITHUB_OUTPUT
+      - name: Validate Bedrock CDK Synthesis
+        run: npm run cdk synth -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfraBedrock $BEDROCK_CONTEXT
+      - name: Validate Bedrock Change Set
+        # Blocks the deploy when a resource would be deleted, unless its logical ID is listed
+        # in .github/accepted-deletes.txt (changed through a reviewed pull request).
+        run: ./scripts/github/validate-changeset.sh TAK-${{ vars.DEMO_STACK_NAME }}-AiInfraBedrock
+      - name: Validate CDK Synthesis
+        run: npm run cdk synth -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra $BOT_CONTEXT ${{ steps.images.outputs.bot-context }}
+      - name: Validate Change Set
+        run: ./scripts/github/validate-changeset.sh TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra
       - name: Deploy Demo Bedrock stack
-        run: npm run cdk deploy -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfraBedrock --context envType=dev-test --context stackName=${{ vars.DEMO_STACK_NAME }} $BEDROCK_CONTEXT --require-approval never
-      - name: Deploy Demo with Prod Profile
-        run: npm run cdk deploy -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra --context bedrockStackEnabled=false --context envType=prod --context stackName=${{ vars.DEMO_STACK_NAME }} --context alarmEmail="${{ vars.DEMO_ALARM_EMAIL }}" --context takServerTlsServerName="${{ vars.DEMO_TAK_TLS_SERVER_NAME }}" --context bedrockRegion=${{ steps.images.outputs.bedrock-region }} --context "bedrockAgentRuntimeIds=${{ steps.images.outputs.bedrock-runtimes }}" --context usePreBuiltImages=true --context botImageTag=${{ steps.images.outputs.bot-tag }} --context provisionerRevision=${{ github.run_id }} --require-approval never
-      - name: Wait for Testing Period
-        run: sleep ${{ vars.DEMO_TEST_DURATION || '300' }}
-
-      - name: Run Automated Tests
-        run: |
-          echo "Placeholder for automated tests"
-          # TODO: Add health checks and integration tests
-          # The BotsNotReady alarm and the BotLogGroupName output of the AiInfra stack are the place to start
-
-  # Always revert demo environment back to dev-test configuration
-  # Ensures demo environment is left in a consistent state regardless of test results
-  revert-to-dev-test:
-    runs-on: ubuntu-latest
-    environment: demo
-    needs: [deploy-and-test]
-    if: always()
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        
-      - name: Setup CDK Environment
-        uses: ./.github/actions/setup-cdk
-        with:
-          aws-role-arn: ${{ secrets.DEMO_AWS_ROLE_ARN }}
-          aws-region: ${{ secrets.DEMO_AWS_REGION }}
-          role-session-name: GitHubActions-Demo
-
-      - name: Validate CDK Synthesis (Dev-Test Profile)
-        run: npm run cdk synth -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra --context bedrockStackEnabled=false --context envType=dev-test --context stackName=${{ vars.DEMO_STACK_NAME }} --context alarmEmail="${{ vars.DEMO_ALARM_EMAIL }}" --context takServerTlsServerName="${{ vars.DEMO_TAK_TLS_SERVER_NAME }}"
-
-      - name: Revert Demo to Dev-Test Profile
-        run: npm run cdk deploy -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra --context bedrockStackEnabled=false --context envType=dev-test --context stackName=${{ vars.DEMO_STACK_NAME }} --context alarmEmail="${{ vars.DEMO_ALARM_EMAIL }}" --context takServerTlsServerName="${{ vars.DEMO_TAK_TLS_SERVER_NAME }}" --context usePreBuiltImages=true --context botImageTag=${{ needs.deploy-and-test.outputs.bot-tag }} --context provisionerRevision=${{ github.run_id }} --require-approval never
+        run: npm run cdk deploy -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfraBedrock $BEDROCK_CONTEXT --require-approval never
+      - name: Deploy Demo
+        run: npm run cdk deploy -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra $BOT_CONTEXT ${{ steps.images.outputs.bot-context }} --require-approval never

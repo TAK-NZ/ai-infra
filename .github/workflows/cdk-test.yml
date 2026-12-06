@@ -1,14 +1,12 @@
 name: Test CDK code
 
-# This workflow is triggered on pushes and pull requests to the main branch.
-# It can also be triggered manually.
+# This workflow is triggered on pull requests to the main branch.
+# It can also be triggered manually, and it is called by Demo Deployment and Production Deployment.
+# There is no push trigger: every push to main runs Demo Deployment, which calls this workflow.
 # It runs the CDK unit tests, the bot service lint, tests and build, and a CDK synthesis.
 # The workflow will not run for draft pull requests.
 
 on:
-  push:
-    branches:
-      - main
   pull_request:
     branches:
       - main
@@ -60,15 +58,6 @@ jobs:
       - name: Build bot service
         working-directory: service
         run: npm run build
-
-      - name: Check for Breaking Changes
-        run: |
-          # Check if override is requested
-          OVERRIDE="false"
-          if [[ "${{ github.event.head_commit.message }}" == *"[force-deploy]"* ]]; then
-            OVERRIDE="true"
-          fi
-          ./scripts/github/check-breaking-changes.sh ai prod $OVERRIDE
 
       - name: Run CDK synthesis test
         run: npm run synth -- --context envType=dev-test --context usePreBuiltImages=true

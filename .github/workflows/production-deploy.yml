@@ -4,12 +4,6 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
-    inputs:
-      force_deploy:
-        description: 'Force deployment without tag'
-        required: false
-        type: boolean
-        default: false
 
 permissions:
   id-token: write
@@ -56,17 +50,18 @@ jobs:
           REVISION=$(jq -r '.context."prod".bot.imageRevision' cdk.json)
           BOT_TAG="bot-${VERSION}-r${REVISION}"
           echo "bot-tag=$BOT_TAG" >> $GITHUB_OUTPUT
+      - name: Synthesize Production Bedrock Template
+        # The change sets are made from the templates that get deployed (cdk.out), so each synth
+        # uses the same flags as its deploy step below.
+        run: npm run cdk synth -- TAK-${{ vars.PROD_STACK_NAME }}-AiInfraBedrock --context envType=prod --context stackName=${{ vars.PROD_STACK_NAME }}
+      - name: Validate Production Bedrock Change Set
+        # Blocks the deploy when a resource would be deleted, unless its logical ID is listed
+        # in .github/accepted-deletes.txt (changed through a reviewed pull request).
+        run: ./scripts/github/validate-changeset.sh TAK-${{ vars.PROD_STACK_NAME }}-AiInfraBedrock
+      - name: Synthesize Production Template
+        run: npm run cdk synth -- TAK-${{ vars.PROD_STACK_NAME }}-AiInfra --context envType=prod --context stackName=${{ vars.PROD_STACK_NAME }} --context alarmEmail="${{ vars.PROD_ALARM_EMAIL }}" --context usePreBuiltImages=true --context botImageTag=${{ steps.images.outputs.bot-tag }} --context provisionerRevision=${{ github.run_id }}
       - name: Validate Production Change Set
-        env:
-          ALARM_EMAIL: ${{ vars.PROD_ALARM_EMAIL }}
-        run: |
-          # Check if override is requested
-          if [[ "${{ github.event.head_commit.message }}" == *"[force-deploy]"* ]]; then
-            echo "🚨 Force deploy detected - skipping change set validation"
-          else
-            ./scripts/github/validate-changeset.sh TAK-${{ vars.PROD_STACK_NAME }}-AiInfra
-          fi
-
+        run: ./scripts/github/validate-changeset.sh TAK-${{ vars.PROD_STACK_NAME }}-AiInfra
       # The first tag creates the Bedrock stack with empty agent id lists in cdk.json.
       # The ids are added afterwards (see docs/DEPLOYMENT_GUIDE.md).
       - name: Deploy Production Bedrock stack
