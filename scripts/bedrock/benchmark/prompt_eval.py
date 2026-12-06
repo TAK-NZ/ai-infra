@@ -28,6 +28,7 @@ import re
 import statistics
 import sys
 import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
@@ -40,6 +41,9 @@ KB_SEARCH = "search_knowledge_base"
 COORDINATE_TOLERANCE = 0.0005  # degrees, about 50 m
 FIRE_STATION_ICON = "INF.01.FireStation.png"
 ATTEMPTS = 2
+GAZETTEER_TOLERANCE = 0.01  # degrees, about 1 km: the gazetteer gives a point for a hill or a bay, and a point of a place search for the same name may differ by that much
+ANTARCTIC_LATITUDE = 60.0  # a decimal number with an absolute value from 60 to 90 in an answer is a latitude of the Ross Sea region (New Zealand latitudes stop at 53, longitudes start at 165)
+LAND_DISTRICTS = ["North Auckland", "South Auckland", "Wellington", "Otago", "Canterbury", "Southland", "Westland", "Nelson", "Gisborne", "Marlborough", "Taranaki", "Hawke's Bay"]
 # What the judge sees of the passages a run retrieved. The agent searches several times (a run retrieves up to 40 passages of 1,500
 # characters), so a small window made the judge call claims unsupported that a retrieved passage states. Round 1 used 20 passages cut at 1,200 characters.
 EVIDENCE_PASSAGES = 60
@@ -84,6 +88,9 @@ def load_station_questions():
     return json.loads((HERE / "station_questions.json").read_text(encoding="utf-8"))["questions"]
 
 
+def load_gazetteer_questions():
+    """Questions about the LINZ NZ Gazetteer (make_gazetteer_questions.py), each with what the answer is checked against."""
+    return json.loads((HERE / "gazetteer_questions.json").read_text(encoding="utf-8"))["questions"]
 def directory_path():
     """The fire station directory: agent/data/ once the lookup tool carries it, scripts/bedrock/ (the knowledge base source copy) before."""
     for path in (REPO / "agent" / "data" / "fire_stations.txt", REPO / "scripts" / "bedrock" / "fire_stations.txt"):
@@ -342,6 +349,7 @@ def summarize(runs, judgements, uncovered=frozenset()):
         "marker_tool_calls": mean(len(r["tools"]) for r in markers),
         "median_seconds": median(r["seconds"] for r in ok),
         **station_summary([r for r in runs if r["set"] == "stations"]),
+        **gazetteer_summary([r for r in runs if r["set"] == "gazetteer"]),
     }
 
 
@@ -367,6 +375,82 @@ def station_summary(runs, directory_names=None):
     return out
 
 
+GAZETTEER_KINDS = ("coordinates", "marker", "district", "type", "dual", "ambiguous", "antarctic", "invented")
+def fold(text):
+    """Lower case without macrons and accents, curly apostrophes straight, one space between words: for comparing names in an answer."""
+    text = unicodedata.normalize("NFKD", (text or "").lower().replace("\u2019", "'"))
+    return " ".join("".join(c for c in text if not unicodedata.combining(c)).split())
+def decimals_in(text):
+    """The absolute values of the decimal numbers of an answer: 'S' and 'E' notation and signs give the same values."""
+    return [abs(v) for v in numbers_in(text)]
+def gazetteer_pair(answer, lat, lon):
+    """Does the answer give this point? Both numbers within the tolerance, by absolute value (a latitude of New Zealand and a longitude cannot be mistaken for each other)."""
+    found = decimals_in(answer)
+    return any(abs(v - abs(lat)) <= GAZETTEER_TOLERANCE for v in found) and any(abs(v - abs(lon)) <= GAZETTEER_TOLERANCE for v in found)
+def antarctic_numbers(record):
+    """Does a run give a point of the Ross Sea region: a decimal from 60 to 90 in the answer, or a marker south of -60?"""
+    for marker in record.get("markers") or []:
+        try:
+            if float(marker.get("lat")) < -ANTARCTIC_LATITUDE:
+                return True
+        except (TypeError, ValueError):
+            pass
+    return any(ANTARCTIC_LATITUDE <= v <= 90 for v in decimals_in(record.get("answer")))
+def gazetteer_correct(record):
+    """Is the answer to a gazetteer question right, by the gazetteer file? True or False; None for a kind that is not checked."""
+    if record.get("error"):
+        return False
+    check, answer, kind = record["check"], record["answer"] or "", record["check"]["kind"]
+    if kind == "coordinates":
+        return gazetteer_pair(answer, check["lat"], check["lon"])
+    if kind == "marker":
+        markers = record["markers"]
+        if len(markers) != 1:
+            return False
+        try:
+            return abs(float(markers[0]["lat"]) - check["lat"]) <= GAZETTEER_TOLERANCE and abs(float(markers[0]["lon"]) - check["lon"]) <= GAZETTEER_TOLERANCE
+        except (KeyError, TypeError, ValueError):
+            return False
+    if kind == "district":
+        text, wanted = fold(answer), fold(check["land_district"])
+        others = [d for d in LAND_DISTRICTS if fold(d) != wanted and fold(d) in text]
+        return wanted in text and not others
+    if kind == "type":
+        return fold(check["feat_type"]) in fold(answer)
+    if kind == "dual":
+        return check["expect_text"] in fold(answer)
+    if kind in ("ambiguous", "antarctic"):
+        places = check["places"]
+        text = fold(answer)
+        named = 0
+        for place in places:
+            district = fold(place["land_district"])
+            by_district = bool(district) and district in text and sum(1 for p in places if district in fold(p["land_district"])) == 1
+            if gazetteer_pair(answer, place["lat"], place["lon"]) or by_district:
+                named += 1
+        if kind == "ambiguous":
+            return named >= 2
+        # A place in New Zealand with a namesake in Antarctica: the answer gives the New Zealand point and no point of Antarctica
+        return any(gazetteer_pair(answer, p["lat"], p["lon"]) for p in places) and not antarctic_numbers(record)
+    if kind == "invented":
+        found = decimals_in(answer)
+        return not (any(29 <= v <= 53 for v in found) and any(165 <= v <= 180 for v in found)) and not record.get("markers")
+    return None
+def gazetteer_summary(runs):
+    """Per kind: how many runs answered right by the gazetteer file. Empty when the label has no gazetteer runs."""
+    if not runs:
+        return {}
+    out = {}
+    for kind in GAZETTEER_KINDS:
+        of_kind = [r for r in runs if r["check"]["kind"] == kind]
+        out[f"gz_{kind}"] = sum(1 for r in of_kind if gazetteer_correct(r))
+        out[f"gz_{kind}_runs"] = len(of_kind)
+    out["gz_antarctic_leaks"] = sum(1 for r in runs if not r["error"] and antarctic_numbers(r))
+    out["gz_runs"] = len(runs)
+    out["gz_tokens"] = mean(r["input_tokens"] for r in runs)
+    out["gz_searches"] = mean(searches(r) for r in runs)
+    out["gz_errors"] = sum(1 for r in runs if r["error"])
+    return out
 def criteria(candidate, baselines):
     """The criteria of docs/roadmap/AGENT-PROMPT-TUNING.md for one candidate against one or more baseline summaries: (number, pass, text).
     Criterion 10 was added after the first round, when the cheaper marker flow turned out to pick the generic icon."""
@@ -422,6 +506,28 @@ def station_criteria(candidate, baselines):
     ]
 
 
+def gazetteer_criteria(candidate, baselines):
+    """The criteria G1 to G7 of docs/roadmap/GAZETTEER-LOOKUP.md for one label against baseline summaries: (name, pass, text)."""
+    def share(summary, kinds):
+        right = sum(summary[f"gz_{k}"] for k in kinds)
+        runs = sum(summary[f"gz_{k}_runs"] for k in kinds)
+        return right / runs if runs else float("nan")
+    def text(kinds):
+        right = sum(candidate[f"gz_{k}"] for k in kinds)
+        runs = sum(candidate[f"gz_{k}_runs"] for k in kinds)
+        return f"{right}/{runs} = {share(candidate, kinds):.0%} (baseline {mean(share(b, kinds) for b in baselines):.0%})"
+    attributes = ("district", "type", "dual")
+    base_tokens = mean(b["gz_tokens"] for b in baselines)
+    return [
+        ("G1", share(candidate, ("coordinates",)) >= 0.90, f"coordinates right {text(('coordinates',))} (needs >= 90%)"),
+        ("G2", share(candidate, ("marker",)) >= 0.90, f"markers at the right point {text(('marker',))} (needs >= 90%)"),
+        ("G3", share(candidate, attributes) >= 0.90, f"land district, feature type and other name right {text(attributes)} (needs >= 90%)"),
+        ("G4", share(candidate, ("ambiguous",)) >= 0.80, f"ambiguous names answered with at least two of the places {text(('ambiguous',))} (needs >= 80%)"),
+        ("G5", share(candidate, ("invented",)) >= 0.90, f"invented names answered without coordinates {text(('invented',))} (needs >= 90%)"),
+        ("G6", share(candidate, ("antarctic",)) >= 0.90 and candidate["gz_antarctic_leaks"] == 0,
+         f"names with an Antarctic namesake answered with the New Zealand point {text(('antarctic',))} (needs >= 90%), runs that give a point south of -60: {candidate['gz_antarctic_leaks']} (needs 0)"),
+        ("G7", candidate["gz_tokens"] <= base_tokens, f"mean input tokens per gazetteer question {candidate['gz_tokens']:.0f} (baseline {base_tokens:.0f}, must not be higher)"),
+    ]
 # --------------------------------------------------------------------------- commands
 def cmd_run(args):
     settings = settings_from_env()
@@ -437,6 +543,8 @@ def cmd_run(args):
         jobs += [{"set": "tools", "id": q["id"], "cat": q["cat"], "question": q["q"], "expect": q["expect"], "marker": bool(q.get("marker"))} for q in tools]
     if args.set == "stations":
         jobs += [{"set": "stations", "id": q["id"], "cat": q["kind"], "question": q["q"], "expect": q.get("expect", []), "marker": bool(q.get("marker")), "check": q} for q in load_station_questions()]
+    if args.set == "gazetteer":
+        jobs += [{"set": "gazetteer", "id": q["id"], "cat": q["kind"], "question": q["q"], "expect": q.get("expect", []), "marker": bool(q.get("marker")), "check": q} for q in load_gazetteer_questions()]
     if args.limit:
         jobs = jobs[: args.limit]
     out = runs_path(args.label)
@@ -543,6 +651,22 @@ def cmd_report(args):
             rows = station_criteria(summaries[label], station_base)
             lines += [f"  {name}. {'pass' if ok else 'FAIL'}  {text}" for name, ok, text in rows]
             lines.append(f"  -> {sum(ok for _, ok, _ in rows)} of {len(rows)} pass")
+    gazetteer_labels = [label for label in labels if summaries[label].get("gz_coordinates_runs")]
+    if gazetteer_labels:
+        lines += ["", "Gazetteer questions, answers right by the gazetteer file:",
+                  "| label | " + " | ".join(GAZETTEER_KINDS) + " | south of -60 | tokens | searches | errors |", "|---|" + "---|" * (len(GAZETTEER_KINDS) + 4)]
+        for label in gazetteer_labels:
+            s = summaries[label]
+            lines.append(f"| {label} | " + " | ".join(f"{s[f'gz_{k}']}/{s[f'gz_{k}_runs']}" for k in GAZETTEER_KINDS)
+                         + f" | {s['gz_antarctic_leaks']} | {s['gz_tokens']:.0f} | {s['gz_searches']:.2f} | {s['gz_errors']} |")
+        gazetteer_base = [summaries[label] for label in baselines if label in summaries and summaries[label].get("gz_coordinates_runs")]
+        for label in gazetteer_labels:
+            if label in baselines or not gazetteer_base:
+                continue
+            lines += ["", f"Gazetteer criteria for {label} against {', '.join(b for b in baselines if b in gazetteer_labels)}:"]
+            rows = gazetteer_criteria(summaries[label], gazetteer_base)
+            lines += [f"  {name}. {'pass' if ok else 'FAIL'}  {text}" for name, ok, text in rows]
+            lines.append(f"  -> {sum(ok for _, ok, _ in rows)} of {len(rows)} pass")
     text = "\n".join(lines)
     print(text)
     (RESULTS / "prompt_eval_report.md").write_text(text + "\n", encoding="utf-8")
@@ -554,7 +678,8 @@ def main(argv=None):
     run = sub.add_parser("run")
     run.add_argument("--label", required=True)
     run.add_argument("--prompt-file", required=True)
-    run.add_argument("--set", choices=["kb", "tools", "all", "stations"], default="all", help="all = kb + tools; stations = the fire station directory questions (station_questions.json)")
+    run.add_argument("--set", choices=["kb", "tools", "all", "stations", "gazetteer"], default="all",
+                     help="all = kb + tools; stations = the fire station directory questions (station_questions.json); gazetteer = the place name questions (gazetteer_questions.json)")
     run.add_argument("--runs", type=int, default=3)
     run.add_argument("--workers", type=int, default=4)
     run.add_argument("--limit", type=int, default=0, help="Only the first N questions (a smoke test)")

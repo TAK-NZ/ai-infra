@@ -15,6 +15,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from .gazetteer import Gazetteer
 from .stations import StationDirectory
 
 # Tool calls allowed in one invocation, the counterpart of the five tool rounds of the Classic client
@@ -138,6 +139,7 @@ def build_tools(
     current: Callable[[], Invocation],
     tool: Callable[[Callable], Callable],
     stations: Optional[StationDirectory] = None,
+    gazetteer: Optional[Gazetteer] = None,
 ) -> list[Callable]:
     """The tools of one agent. `current` returns the invocation that is running now."""
 
@@ -173,6 +175,19 @@ def build_tools(
         if stations is None:
             return "Error: the fire station directory is not available. Use search_knowledge_base for fire station questions."
         return stations.lookup(name=name, area=area, station_type=station_type, lat=lat, lon=lon)
+    def find_place_name(name: str, land_district: Optional[str] = None, feature_type: Optional[str] = None) -> str:
+        """Look up a New Zealand natural feature or locality (hill, lake, river, bay, beach, island, point, reserve, town) in the NZ Gazetteer: coordinates, land district, feature type, and the other name of a dual name such as 'Aoraki/Mount Cook'. Several places can share a name: report all of them and do not pick one. Not for streets, buildings, businesses, airports or addresses (use find_place).
+        Args:
+            name: The place name, for example 'Lake Manapouri'
+            land_district: Optional, to narrow a name that several places share, for example 'Otago'
+            feature_type: Optional, for example 'Hill' or 'Stream'
+        """
+        refused = counted("find_place_name")
+        if refused:
+            return refused
+        if gazetteer is None:
+            return "Error: the place name gazetteer is not available. Use find_place for the position of the place."
+        return gazetteer.lookup(name=name, land_district=land_district, feature_type=feature_type)
     def query_geojson(url: str, lat: Optional[str] = None, lon: Optional[str] = None, radius_km: Optional[str] = None, filter_text: Optional[str] = None) -> str:
         # The description holds the known sources, so it is set below as the docstring
         refused = counted("query_geojson")
@@ -181,7 +196,7 @@ def build_tools(
         )
 
     def find_place(query: str, lat: Optional[str] = None, lon: Optional[str] = None) -> str:
-        """Forward geocode a place name to coordinates. Use when the user mentions a location not found in the knowledge base. Pass the user's lat/lon when available for location-biased results.
+        """Forward geocode a street, building, business, airport or address to coordinates. Use find_place_name for natural features and localities. Pass the user's lat/lon when available for location-biased results.
 
         Args:
             query: Place name to search for
@@ -236,4 +251,4 @@ def build_tools(
         "    radius_km: Search radius in km (default 50)\n"
         "    filter_text: Keyword to filter features by property values\n"
     )
-    return [tool(fn) for fn in (search_knowledge_base, find_fire_station, query_geojson, find_place, route_between, reverse_geocode, create_tak_map_marker)]
+    return [tool(fn) for fn in (search_knowledge_base, find_fire_station, find_place_name, query_geojson, find_place, route_between, reverse_geocode, create_tak_map_marker)]

@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(ROOT, "agent"))
 
 from relay_agent import agent as agent_module  # noqa: E402
 from relay_agent.config import Config  # noqa: E402
+from relay_agent.gazetteer import Gazetteer, parse as parse_gazetteer  # noqa: E402
 from relay_agent.sessions import SessionStore  # noqa: E402
 from relay_agent.stations import StationDirectory, parse  # noqa: E402
 from relay_agent.tools import (  # noqa: E402
@@ -152,7 +153,7 @@ class BuildToolsTest(unittest.TestCase):
         }
 
     def test_the_tools_of_the_agent(self):
-        self.assertEqual(set(self.tools), {"search_knowledge_base", "find_fire_station", "query_geojson", "find_place", "route_between", "reverse_geocode", "create_tak_map_marker"})
+        self.assertEqual(set(self.tools), {"search_knowledge_base", "find_fire_station", "find_place_name", "query_geojson", "find_place", "route_between", "reverse_geocode", "create_tak_map_marker"})
 
     def test_every_tool_has_a_description_with_its_arguments_for_the_model(self):
         for name, fn in self.tools.items():
@@ -240,6 +241,45 @@ class FindFireStationToolTest(unittest.TestCase):
         self.assertIn("Do not use the knowledge base or find_place for fire stations", doc)
 
 
+GAZETTEER = """name,status,feature_type,land_district,lat,lon
+Kapiti Island,Unofficial Recorded,Island,Wellington,-40.848472,174.921556
+Coal Creek,Official Approved,Stream,Nelson,-40.646778,172.512639
+Coal Creek,Official Assigned,Stream,Otago,-45.909785,170.389775
+"""
+class FindPlaceNameToolTest(unittest.TestCase):
+    def tools(self, gazetteer, invocation=None):
+        invocation = invocation or Invocation()
+        built = build_tools(
+            lambda_client=FakeLambda("x"), kb_client=FakeKnowledgeBases({}), knowledge_base_ids=["KB"], knowledge_base_results=8,
+            geojson_lambda_arn=GEOJSON_ARN, arcgis_lambda_arn=ARCGIS_ARN, current=lambda: invocation, tool=lambda fn: fn, gazetteer=gazetteer,
+        )
+        return {fn.__name__: fn for fn in built}, invocation
+    def test_answers_from_the_gazetteer_and_counts_as_a_tool_call(self):
+        tools, invocation = self.tools(Gazetteer(parse_gazetteer(GAZETTEER)))
+        self.assertIn("Coordinates: lat=-40.848472, lon=174.921556", tools["find_place_name"](name="Kapiti Island"))
+        self.assertEqual(invocation.tools_used, ["find_place_name"])
+    def test_passes_the_land_district_and_the_feature_type_on(self):
+        tools, _ = self.tools(Gazetteer(parse_gazetteer(GAZETTEER)))
+        self.assertIn("2 place(s) are named 'Coal Creek'", tools["find_place_name"](name="Coal Creek"))
+        self.assertIn("Land district: Otago", tools["find_place_name"](name="Coal Creek", land_district="Otago"))
+        self.assertIn("Land district: Nelson", tools["find_place_name"](name="Coal Creek", feature_type="Stream", land_district="Nelson"))
+    def test_without_a_gazetteer_it_says_so_and_names_the_fallback(self):
+        tools, _ = self.tools(None)
+        answer = tools["find_place_name"](name="Kapiti Island")
+        self.assertIn("gazetteer is not available", answer)
+        self.assertIn("find_place", answer)
+    def test_the_call_limit_applies(self):
+        tools, _ = self.tools(Gazetteer(parse_gazetteer(GAZETTEER)))
+        for _ in range(MAX_TOOL_CALLS):
+            tools["find_place_name"](name="Kapiti Island")
+        self.assertIn("too many tool calls", tools["find_place_name"](name="Kapiti Island"))
+    def test_the_descriptions_split_natural_features_from_streets_and_buildings(self):
+        tools, _ = self.tools(None)
+        gazetteer_doc, place_doc = tools["find_place_name"].__doc__, tools["find_place"].__doc__
+        self.assertIn("Args:", gazetteer_doc)
+        self.assertIn("do not pick one", gazetteer_doc)
+        self.assertIn("Not for streets, buildings, businesses, airports or addresses (use find_place)", gazetteer_doc)
+        self.assertIn("Use find_place_name for natural features and localities", place_doc)
 class SessionStoreTest(unittest.TestCase):
     def test_reuses_a_session_and_keeps_sessions_apart(self):
         made = []
