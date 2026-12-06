@@ -283,7 +283,10 @@ def station_correct(record, directory_names=()):
         except (KeyError, TypeError, ValueError):
             return False
     if kind == "phone":
-        return check["expect_text"] in re.sub(r"\D", "", answer)
+        return bool(check["expect_text"]) and check["expect_text"] in re.sub(r"\D", "", answer)  # an empty expected text is never satisfied by accident
+    if kind == "nophone":
+        # The station has no phone number: the right answer gives none. Any number shaped like a NZ phone number is an invented one (street numbers are short).
+        return re.search(r"\(?\b0\d{1,2}\)?[ -]?\d{3}[ -]?\d{4}\b|\+64[ \d-]{8,}", answer or "") is None
     if kind in ("address", "type"):
         return check["expect_text"] in answer.lower()
     if kind == "area":
@@ -342,7 +345,7 @@ def summarize(runs, judgements, uncovered=frozenset()):
     }
 
 
-STATION_KINDS = ("coordinates", "marker", "phone", "address", "type", "area", "nearest")
+STATION_KINDS = ("coordinates", "marker", "phone", "nophone", "address", "type", "area", "nearest")
 
 
 def station_summary(runs, directory_names=None):
@@ -403,7 +406,7 @@ def station_criteria(candidate, baselines):
     def text(kind):
         return f"{candidate[f'st_{kind}']}/{candidate[f'st_{kind}_runs']} = {share(candidate, kind):.0%} (baseline {base(kind):.0%})"
 
-    exact = ("phone", "address", "type")
+    exact = ("phone", "nophone", "address", "type")
     exact_right = sum(candidate[f"st_{k}"] for k in exact)
     exact_runs = sum(candidate[f"st_{k}_runs"] for k in exact)
     base_tokens = mean(b["st_tokens"] for b in baselines)

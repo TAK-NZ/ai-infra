@@ -163,6 +163,12 @@ class RealDirectoryTest(unittest.TestCase):
             self.assertIn("Coordinates: lat=", answer)
         self.assertIn("lat=-46.410438659, lon=168.356445843", self.directory.lookup(name="Invercargill fire station"))
 
+    def test_no_record_carries_the_text_null_for_a_missing_phone_number(self):
+        # The source layer has an empty value for 111 stations; an export had written the word null for 12 of them, which a model would read out as a number
+        self.assertNotIn("null", open(DIRECTORY, encoding="utf-8").read().lower())
+        self.assertEqual(sum(1 for s in self.directory.stations if not s.phone), 111)
+        self.assertNotIn("null", self.directory.lookup(name="Ruatahuna").lower())
+
     def test_the_answer_for_every_station_is_its_own_record(self):
         for s in self.directory.stations:
             self.assertEqual(self.directory.lookup(name=s.name), s.raw, s.name)

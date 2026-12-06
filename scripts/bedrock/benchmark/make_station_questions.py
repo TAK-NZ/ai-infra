@@ -55,7 +55,13 @@ def build(stations):
     attribute_pool = [s for s in rest if s not in coordinates and s not in marker_pool[:0]]
     picked = rng.sample(attribute_pool, 10)
     for s in picked[:4]:
-        questions.append({"id": f"st-phone-{s['id']}", "kind": "phone", "q": f"What is the phone number of the {s['name']} fire station?", "station": s["name"], "expect_text": re.sub(r"\D", "", s["phone"])})
+        digits = re.sub(r"\D", "", s["phone"])
+        # 111 of the 660 stations have no phone number (99 empty, 12 the text null). For those the right answer says there is none and gives no number:
+        # an empty expected text would be found in every answer, so the question would pass whatever the agent said.
+        if digits:
+            questions.append({"id": f"st-phone-{s['id']}", "kind": "phone", "q": f"What is the phone number of the {s['name']} fire station?", "station": s["name"], "expect_text": digits})
+        else:
+            questions.append({"id": f"st-phone-{s['id']}", "kind": "nophone", "q": f"What is the phone number of the {s['name']} fire station?", "station": s["name"]})
     for s in picked[4:7]:
         questions.append({"id": f"st-address-{s['id']}", "kind": "address", "q": f"What is the address of the {s['name']} fire station?", "station": s["name"], "expect_text": s["address"].split(",")[0].strip().lower()})
     for s in picked[7:10]:

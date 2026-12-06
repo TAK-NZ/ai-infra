@@ -297,17 +297,15 @@
   },
   {
    "id": "st-phone-3998",
-   "kind": "phone",
+   "kind": "nophone",
    "q": "What is the phone number of the Drummond fire station?",
-   "station": "Drummond",
-   "expect_text": ""
+   "station": "Drummond"
   },
   {
    "id": "st-phone-1247",
-   "kind": "phone",
+   "kind": "nophone",
    "q": "What is the phone number of the Rawhiti fire station?",
-   "station": "Rawhiti",
-   "expect_text": ""
+   "station": "Rawhiti"
   },
   {
    "id": "st-address-3598",

@@ -155,6 +155,18 @@ class StationAnswerTest(unittest.TestCase):
         self.assertTrue(prompt_eval.station_correct(station("type", "It is a Volunteer station", expect_text="volunteer")))
         self.assertFalse(prompt_eval.station_correct(station("type", "It is a paid station", expect_text="volunteer")))
 
+    def test_an_empty_expected_phone_text_is_never_satisfied_by_accident(self):
+        # 111 of the 660 stations have no phone number; "" is a substring of every answer, so such a question could not fail
+        self.assertFalse(prompt_eval.station_correct(station("phone", "03 218 5999", expect_text="")))
+        self.assertFalse(prompt_eval.station_correct(station("phone", "", expect_text="")))
+
+    def test_a_station_without_a_number_is_answered_right_when_the_answer_gives_no_number(self):
+        for answer in ("The directory has no phone number for Drummond fire station.", "No phone number is listed. The address is 11 Hamilton Street, Drummond.",
+                       "There is no number, call 111 in an emergency."):
+            self.assertTrue(prompt_eval.station_correct(station("nophone", answer)), answer)
+        for answer in ("Phone: 03 218 5999", "Call 03 2185999", "It is (03) 218 5999", "+64 3 218 5999", "03-218-5999"):
+            self.assertFalse(prompt_eval.station_correct(station("nophone", answer)), answer)
+
     def test_an_area_list_needs_its_stations_and_none_of_another_area(self):
         check = {"names": ["Albany", "Browns Bay", "Takapuna", "Devonport"]}
         everyone = ["Albany", "Browns Bay", "Takapuna", "Devonport", "Whangarei", "Queenstown"]

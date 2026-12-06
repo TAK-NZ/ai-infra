@@ -97,7 +97,7 @@ Type: Industry
 Address: 218 Wiroa Road, Kerikeri
 Territorial Authority: Far North District
 FENZ District: Northland, Region: Te Hiku
-Phone: null
+Phone: 
 Coordinates: lat=-35.263171782, lon=173.91226161
 
 Fire Station: Air Rescue Whangarei (1224)
@@ -105,7 +105,7 @@ Type: Industry
 Address: 63 Handforth Street, Whangarei Airport
 Territorial Authority: Whangarei District
 FENZ District: Northland, Region: Te Hiku
-Phone: null
+Phone: 
 Coordinates: lat=-35.767721767, lon=174.362358206
 
 Fire Station: Kaikohe VRFF (1245)
@@ -1241,7 +1241,7 @@ Type: Industry
 Address: Te Ohaki Road, Huntly
 Territorial Authority: Waikato District
 FENZ District: Waikato, Region: Nga Tai ki te Puku
-Phone: null
+Phone: 
 Coordinates: lat=-37.545453145, lon=175.149576502
 
 Fire Station: Hamilton Volunteer (1690)
@@ -1249,7 +1249,7 @@ Type: Volunteer
 Address: 70A Crosby Road, Chartwell
 Territorial Authority: Hamilton City
 FENZ District: Waikato, Region: Nga Tai ki te Puku
-Phone: null
+Phone: 
 Coordinates: lat=-37.7551667549999, lon=175.289098423
 
 Fire Station: Glenbrook Steel Mill (1739)
@@ -1393,7 +1393,7 @@ Type: Industry
 Address: 5905 Ruatahuna Road, Ruatahuna
 Territorial Authority: Whakatane District
 FENZ District: Bay of Plenty, Region: Nga Tai ki te Puku
-Phone: null
+Phone: 
 Coordinates: lat=-38.613234604, lon=176.958628147
 
 Fire Station: Minginui (1859)
@@ -1433,7 +1433,7 @@ Type: Industry
 Address: SH 5, Reporoa
 Territorial Authority: Rotorua District
 FENZ District: Bay of Plenty, Region: Nga Tai ki te Puku
-Phone: null
+Phone: 
 Coordinates: lat=-38.424580449, lon=176.314642784
 
 Fire Station: Lake Okareka (1865)
@@ -1457,7 +1457,7 @@ Type: Volunteer
 Address: 1 Fyfe Road, Waihi Beach
 Territorial Authority: Western Bay of Plenty District
 FENZ District: Bay of Plenty, Region: Nga Tai ki te Puku
-Phone: null
+Phone: 
 Coordinates: lat=-37.399824598, lon=175.935354943
 
 Fire Station: Mayor View (1868)
@@ -2185,7 +2185,7 @@ Type: Rural
 Address: 40 Willowflat Road, Kotemaori
 Territorial Authority: Wairoa District
 FENZ District: Hawke's Bay, Region: Te Upoko
-Phone: null
+Phone: 
 Coordinates: lat=-39.066079456, lon=177.023709135
 
 Fire Station: Te Haroto (2648)
@@ -2193,7 +2193,7 @@ Type: Rural
 Address: 4721 SH 5, Te Haroto
 Territorial Authority: Hastings District
 FENZ District: Hawke's Bay, Region: Te Upoko
-Phone: null
+Phone: 
 Coordinates: lat=-39.1359279169999, lon=176.605568856
 
 Fire Station: Waikoau (2649)
@@ -2265,7 +2265,7 @@ Type: Volunteer
 Address: 20A Taradale Road, Marewa
 Territorial Authority: Napier City
 FENZ District: Hawke's Bay, Region: Te Upoko
-Phone: null
+Phone: 
 Coordinates: lat=-39.497122439, lon=176.892724471
 
 Fire Station: Maraetotara (2662)
@@ -3561,7 +3561,7 @@ Type: Industry
 Address: Rapide Place, Nelson Airport
 Territorial Authority: Nelson City
 FENZ District: Nelson Marlborough, Region: Te Ihu
-Phone: null
+Phone: 
 Coordinates: lat=-41.2981698, lon=173.226448388
 
 Fire Station: Inangahua (3294)
@@ -4905,7 +4905,7 @@ Type: Industry
 Address: 16 Lloyd Dunn Avenue, Wanaka
 Territorial Authority: Queenstown-Lakes District
 FENZ District: Otago, Region: Te Kei
-Phone: null
+Phone: 
 Coordinates: lat=-44.722880701, lon=169.243598678
 
 Fire Station: Kakanui (3791)
