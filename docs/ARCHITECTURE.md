@@ -89,7 +89,7 @@ Exported as `TAK-<stackName>-AiInfraBedrock-<Name>`.
 |---|---|---|
 | Test | `us-west-2` | `ap-southeast-2` |
 | Prod | `ap-southeast-6` | `ap-southeast-2` |
-| Demo | `ap-southeast-2` | None. One region, the Bedrock resources stay in `tak-infra` |
+| Demo | `ap-southeast-2` | `ap-southeast-2`, the same region. The stack exists through `bedrockStack.allowSameRegion` |
 Rule: no cross-region lookup. The bot stack does not read the Bedrock stack. The ids reach it through `cdk.json` (or the `--context` overrides) and `bots.yaml`.
 ## IAM
 

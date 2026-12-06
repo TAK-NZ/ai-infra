@@ -69,7 +69,7 @@ For Test, with the TAK stack in one region and the Bedrock stack in Sydney, foll
 - **Action Lambdas** - GeoJSON query and ArcGIS geocode and routing, with the ArcGIS credentials secret
 - **Agent** - Created by [`scripts/bedrock/setup-bedrock-agent.py`](scripts/bedrock/README.md), not by CDK
 
-The Bedrock stack exists when `bedrock.region` differs from the TAK region, or is the same and `bedrockStack.allowSameRegion` is true. Demo is moving these resources from [tak-infra](https://github.com/TAK-NZ/tak-infra) to this stack ([plan](docs/roadmap/DEMO-BEDROCK-MIGRATION.md)).
+The Bedrock stack exists when `bedrock.region` differs from the TAK region, or is the same and `bedrockStack.allowSameRegion` is true. Demo's resources moved here from [tak-infra](https://github.com/TAK-NZ/tak-infra) on 2026-12-05 ([plan and log](docs/roadmap/DEMO-BEDROCK-MIGRATION.md)).
 
 ### CDK Utilities
 - **Context Overrides** - Command-line parameter override system (`lib/utils/context-overrides.ts`)
@@ -123,7 +123,7 @@ See [Bot behaviour](docs/BOT.md) for the details.
 | `dev-test` | `TAK-Demo-AiInfra` | Demo and Test; debug logging, ECS Exec on, resources destroyed with the stack | `ap-southeast-2` |
 | `prod` | `TAK-Prod-AiInfra`, `TAK-Prod-AiInfraBedrock` | Production; resources retained | `ap-southeast-2` |
 
-Demo runs in Sydney. Its workflow deploys the bot stack and the Bedrock stack in the same region; the live agent still uses the Bedrock resources of tak-infra until the cutover. Test runs the TAK stack in `us-west-2` and the Bedrock stack in `ap-southeast-2`.
+Demo runs in Sydney. Its workflow deploys the bot stack and the Bedrock stack in the same region, and the live agent uses the Bedrock stack. Test runs the TAK stack in `us-west-2` and the Bedrock stack in `ap-southeast-2`.
 
 ## Development Workflow
 

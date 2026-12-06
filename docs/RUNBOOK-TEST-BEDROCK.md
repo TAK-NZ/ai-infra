@@ -103,11 +103,11 @@ npm run build && npm run cdk deploy -- TAK-Demo-AiInfra \
 ## Prod
 The same commands with `envType=prod`, `tak-region=ap-southeast-6` and the prod `stackName`. Deploy the Bedrock stack first; the production tag workflow does this too and bootstraps the region. The first tag creates the stack with empty id lists. Do steps 2 to 6 afterwards, put the ids in `cdk.json` and `bots.yaml`, then deploy again. Prod has one knowledge base, `nema-cdem`, and one agent (RELAY). SENTINEL is dropped.
 ## Demo
-The Demo workflow deploys the Bedrock stack next to the resources in `tak-infra`; the cutover is manual (see [roadmap/DEMO-BEDROCK-MIGRATION.md](roadmap/DEMO-BEDROCK-MIGRATION.md), recreate and re-sync). The older retain-and-import idea needed:
+Demo moved on 2026-12-05: the workflow deploys the Bedrock stack, and the agent, knowledge base and Lambdas were switched by recreate and re-sync ([roadmap/DEMO-BEDROCK-MIGRATION.md](roadmap/DEMO-BEDROCK-MIGRATION.md)). The retain-and-import idea that the design started from needed:
 1. Set retain on the `tak-infra` resources and deploy.
 2. Remove the constructs from `tak-infra`.
 3. Import the retained resources into the Bedrock stack with `cdk import` or a CloudFormation import change set.
 4. Keep the secret name `tak-arcgis-credentials` through `bedrockStack.arcgis.secretName`.
 5. The documents bucket and the ids change, so `cdk.json` and `bots.yaml` need new ids, or the knowledge bases are re-synced.
 6. `bedrockStack.allowSameRegion` allows the Bedrock stack in the same region as the TAK stack (done). `bedrockStack.knowledgeBaseNameSuffix` avoids a clash with the knowledge base name in `tak-infra` (done).
-The rollout is not done. The plan, with the recommended recreate-and-re-sync path, is in [roadmap/DEMO-BEDROCK-MIGRATION.md](roadmap/DEMO-BEDROCK-MIGRATION.md).
+It was not used. The plan and the log of the move are in [roadmap/DEMO-BEDROCK-MIGRATION.md](roadmap/DEMO-BEDROCK-MIGRATION.md).

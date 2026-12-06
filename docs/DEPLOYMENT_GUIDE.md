@@ -57,7 +57,7 @@ The Test commands are in [RUNBOOK-TEST-BEDROCK.md](RUNBOOK-TEST-BEDROCK.md). Wit
 | Item | Needed for |
 |---|---|
 | BaseInfra and TakInfra stacks of the same `stackName` | Imports |
-| Bedrock agents and knowledge bases, their ids in `bedrock.agentIds` and `bedrock.knowledgeBaseIds`. Created by the Bedrock stack and the agent script, or by `tak-infra` in Demo | IAM scope |
+| Bedrock agents and knowledge bases, their ids in `bedrock.agentIds` and `bedrock.knowledgeBaseIds`. Created by the Bedrock stack and the agent script | IAM scope |
 | CDK bootstrap in the Bedrock region | The Bedrock stack |
 | Image `bot-<version>-r<imageRevision>` in the BaseInfra ECR repository | `usePreBuiltImages` true |
 | For the provisioner: AuthInfra export `AuthentikUrl` (exists) and a token secret: the export `AuthentikAiInfraTokenArn` (AuthInfra with the blueprint `tak-aiinfra-setup.yaml`) or `provisionerAuthentikTokenSecretArn` | [PROVISIONING.md](PROVISIONING.md) |
@@ -91,7 +91,7 @@ The build workflows (`demo-build.yml`, `production-build.yml`) build `docker/ai-
 ## **🏷 Production Tag Flow**
 `production-deploy.yml` bootstraps the Bedrock region if needed, deploys `TAK-<PROD_STACK_NAME>-AiInfraBedrock`, then the bot stack by name. The first tag creates the Bedrock stack while the agent id lists in `cdk.json` are empty. After that tag, run the sync and agent scripts by hand, add the ids to `cdk.json` and `bots.yaml`, and tag again. Not run yet.
 ## **🧪 Demo**
-The Demo workflow deploys `TAK-Demo-AiInfraBedrock` in the Demo region next to the Bedrock resources that `tak-infra` still creates. Nothing reads the new stack until the cutover: the knowledge base is empty, the agent and the bot allow-list still point at the `tak-infra` ones. The cutover is manual and described in [roadmap/DEMO-BEDROCK-MIGRATION.md](roadmap/DEMO-BEDROCK-MIGRATION.md).
+The Demo workflow deploys `TAK-Demo-AiInfraBedrock` in the Demo region, and the live agent uses it. `tak-infra` no longer creates Bedrock resources. The documents are copied and the agent is set up by hand with the scripts (see [roadmap/DEMO-BEDROCK-MIGRATION.md](roadmap/DEMO-BEDROCK-MIGRATION.md) for the move on 2026-12-05).
 ## **🗺 Roll-out Order**
 
 Demo first, then Test. Run the bot next to the plugin bot under a different callsign in each. Disable the plugin bot only after the bot service is confirmed working in that environment.
