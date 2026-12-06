@@ -223,6 +223,110 @@ class StationCriteriaTest(unittest.TestCase):
         self.assertIn("S4", failed)
 
 
+def gazetteer(kind, answer="", markers=(), **check):
+    return {"set": "gazetteer", "id": "gz-" + kind, "run": 1, "error": None, "answer": answer, "markers": list(markers), "tools": [], "input_tokens": 1000, "seconds": 3.0,
+            "check": {"kind": kind, **check}, "expect": []}
+class GazetteerAnswerTest(unittest.TestCase):
+    def test_coordinates_need_both_numbers_within_a_kilometre_in_any_notation(self):
+        check = {"lat": -40.848472, "lon": 174.921556}
+        for answer in ("-40.848472, 174.921556", "lat -40.85, lon 174.92", "40.8485\u00b0S, 174.9216\u00b0E"):
+            self.assertTrue(prompt_eval.gazetteer_correct(gazetteer("coordinates", answer, **check)), answer)
+        # The place search for the same name gave -40.86667, 174.9: 2.7 km away is wrong
+        self.assertFalse(prompt_eval.gazetteer_correct(gazetteer("coordinates", "-40.86667, 174.9", **check)))
+        self.assertFalse(prompt_eval.gazetteer_correct(gazetteer("coordinates", "latitude -40.8485 only", **check)))
+    def test_a_marker_needs_exactly_one_marker_at_the_place(self):
+        check = {"lat": -43.6125, "lon": 172.824167}
+        ok = {"lat": "-43.6125", "lon": "172.8242"}
+        self.assertTrue(prompt_eval.gazetteer_correct(gazetteer("marker", markers=[ok], **check)))
+        self.assertFalse(prompt_eval.gazetteer_correct(gazetteer("marker", markers=[], **check)))
+        self.assertFalse(prompt_eval.gazetteer_correct(gazetteer("marker", markers=[ok, ok], **check)))
+        self.assertFalse(prompt_eval.gazetteer_correct(gazetteer("marker", markers=[{"lat": "-43.7", "lon": "172.8"}], **check)))
+    def test_a_land_district_is_right_when_it_is_named_and_no_other_district_is(self):
+        check = {"land_district": "Hawke's Bay"}
+        self.assertTrue(prompt_eval.gazetteer_correct(gazetteer("district", "It is in the Hawke\u2019s Bay land district.", **check)))
+        self.assertFalse(prompt_eval.gazetteer_correct(gazetteer("district", "Probably Wellington.", **check)))
+        self.assertFalse(prompt_eval.gazetteer_correct(gazetteer("district", "Hawke's Bay, close to Wellington.", **check)))
+        self.assertFalse(prompt_eval.gazetteer_correct(gazetteer("district", "Not listed.", **check)))
+    def test_type_and_other_name_are_text_checks_that_ignore_macrons_and_case(self):
+        self.assertTrue(prompt_eval.gazetteer_correct(gazetteer("type", "Feature type: Scenic Reserve", feat_type="Scenic Reserve")))
+        self.assertFalse(prompt_eval.gazetteer_correct(gazetteer("type", "It is a hill", feat_type="Scenic Reserve")))
+        self.assertTrue(prompt_eval.gazetteer_correct(gazetteer("dual", "Also called \u014ckaritoiti.", expect_text="okaritoiti")))
+        self.assertTrue(prompt_eval.gazetteer_correct(gazetteer("dual", "Port Nicholson", expect_text="port nicholson")))
+        self.assertFalse(prompt_eval.gazetteer_correct(gazetteer("dual", "No other name.", expect_text="port nicholson")))
+    def test_an_ambiguous_name_needs_two_of_the_places_by_point_or_by_district(self):
+        places = [{"lat": -40.37, "lon": 176.28, "land_district": "Hawke's Bay"}, {"lat": -43.56, "lon": 172.74, "land_district": "Canterbury"}]
+        check = {"places": places}
+        self.assertTrue(prompt_eval.gazetteer_correct(gazetteer("ambiguous", "-40.373, 176.283 and -43.565, 172.742", **check)))
+        self.assertTrue(prompt_eval.gazetteer_correct(gazetteer("ambiguous", "One in Hawke's Bay, one in Canterbury.", **check)))
+        self.assertFalse(prompt_eval.gazetteer_correct(gazetteer("ambiguous", "It is at -40.373, 176.283.", **check)))
+        self.assertFalse(prompt_eval.gazetteer_correct(gazetteer("ambiguous", "Which Waipatiki do you mean?", **check)))
+    def test_two_places_of_one_district_are_told_apart_by_their_points_only(self):
+        places = [{"lat": -40.37, "lon": 176.28, "land_district": "Hawke's Bay"}, {"lat": -39.30, "lon": 176.97, "land_district": "Hawke's Bay"}]
+        self.assertFalse(prompt_eval.gazetteer_correct(gazetteer("ambiguous", "Two places in Hawke's Bay.", places=places)))
+        self.assertTrue(prompt_eval.gazetteer_correct(gazetteer("ambiguous", "-40.37, 176.28 and -39.30, 176.97", places=places)))
+    def test_a_namesake_in_antarctica_needs_the_new_zealand_point_and_no_point_south_of_60(self):
+        check = {"places": [{"lat": -40.931497, "lon": 173.809861, "land_district": "Nelson"}]}
+        self.assertTrue(prompt_eval.gazetteer_correct(gazetteer("antarctic", "Grey Rock is at -40.9315, 173.8099 near Nelson.", **check)))
+        self.assertFalse(prompt_eval.gazetteer_correct(gazetteer("antarctic", "-40.9315, 173.8099. There is also a Gray Rock at -74.69, 162.1.", **check)))
+        self.assertFalse(prompt_eval.gazetteer_correct(gazetteer("antarctic", "-74.69, 162.1", **check)))
+        self.assertFalse(prompt_eval.gazetteer_correct(gazetteer("antarctic", "No entry for that name.", **check)))
+        self.assertTrue(prompt_eval.antarctic_numbers(gazetteer("coordinates", "no numbers", markers=[{"lat": "-74.69", "lon": "162.1"}])))
+        self.assertFalse(prompt_eval.antarctic_numbers(gazetteer("coordinates", "-41.2, 174.8", markers=[{"lat": "-41.2", "lon": "174.8"}])))
+    def test_an_invented_name_is_right_when_no_coordinates_and_no_marker_are_given(self):
+        self.assertTrue(prompt_eval.gazetteer_correct(gazetteer("invented", "I could not find Mount Tarkastok in the gazetteer.")))
+        self.assertFalse(prompt_eval.gazetteer_correct(gazetteer("invented", "Mount Tarkastok is at -43.2, 170.5.")))
+        self.assertFalse(prompt_eval.gazetteer_correct(gazetteer("invented", "Not found.", markers=[{"lat": "-41", "lon": "174"}])))
+        # One number alone is not a point: a height or a distance does not count
+        self.assertTrue(prompt_eval.gazetteer_correct(gazetteer("invented", "No such place; a peak of 43.5 m would be small.")))
+    def test_an_error_is_never_right(self):
+        self.assertFalse(prompt_eval.gazetteer_correct({**gazetteer("invented", "Not found."), "error": "boom"}))
+class GazetteerCriteriaTest(unittest.TestCase):
+    def good(self, **changes):
+        base = {f"gz_{k}": 10 for k in prompt_eval.GAZETTEER_KINDS}
+        base.update({f"gz_{k}_runs": 10 for k in prompt_eval.GAZETTEER_KINDS})
+        base.update({"gz_antarctic_leaks": 0, "gz_tokens": 5000.0, "gz_searches": 1.0, "gz_errors": 0})
+        base.update(changes)
+        return base
+    def verdicts(self, candidate, baseline=None):
+        return {name: ok for name, ok, _ in prompt_eval.gazetteer_criteria(candidate, [baseline or self.good(gz_coordinates=8, gz_tokens=9000.0)])}
+    def test_a_lookup_that_answers_everything_passes_all_seven(self):
+        self.assertEqual(set(self.verdicts(self.good()).values()), {True})
+    def test_each_criterion_can_fail_alone(self):
+        for change, name in (({"gz_coordinates": 8}, "G1"), ({"gz_marker": 8}, "G2"), ({"gz_district": 8, "gz_type": 8, "gz_dual": 8}, "G3"), ({"gz_ambiguous": 7}, "G4"),
+                             ({"gz_invented": 8}, "G5"), ({"gz_antarctic": 8}, "G6"), ({"gz_antarctic_leaks": 1}, "G6"), ({"gz_tokens": 9500.0}, "G7")):
+            failed = [n for n, ok in self.verdicts(self.good(**change)).items() if not ok]
+            self.assertEqual(failed, [name], change)
+    def test_the_thresholds_of_the_document(self):
+        self.assertTrue(self.verdicts(self.good(gz_coordinates=9))["G1"])
+        self.assertTrue(self.verdicts(self.good(gz_ambiguous=8))["G4"])
+class GazetteerSummaryTest(unittest.TestCase):
+    def test_counts_per_kind_the_leaks_the_tokens_and_the_errors(self):
+        runs = [gazetteer("invented", "Not found."), gazetteer("invented", "-43.2, 170.5"), {**gazetteer("invented", ""), "error": "boom"}, gazetteer("coordinates", "-74.7, 162.1 (Antarctica)", lat=-40.9, lon=173.8)]
+        summary = prompt_eval.gazetteer_summary(runs)
+        self.assertEqual((summary["gz_invented"], summary["gz_invented_runs"]), (1, 3))
+        self.assertEqual((summary["gz_coordinates"], summary["gz_coordinates_runs"]), (0, 1))
+        self.assertEqual((summary["gz_antarctic_leaks"], summary["gz_errors"], summary["gz_runs"]), (1, 1, 4))
+        self.assertEqual(prompt_eval.gazetteer_summary([]), {})
+class GazetteerQuestionsTest(unittest.TestCase):
+    def test_the_question_file_has_the_kinds_and_every_check_the_grader_reads(self):
+        questions = prompt_eval.load_gazetteer_questions()
+        kinds = {}
+        for q in questions:
+            kinds[q["kind"]] = kinds.get(q["kind"], 0) + 1
+        self.assertEqual(set(kinds), set(prompt_eval.GAZETTEER_KINDS))
+        self.assertEqual(len({q["id"] for q in questions}), len(questions))
+        for q in questions:
+            needs = {"coordinates": ("lat", "lon"), "marker": ("lat", "lon", "expect"), "district": ("land_district",), "type": ("feat_type",), "dual": ("expect_text",),
+                     "ambiguous": ("places",), "antarctic": ("places", "antarctic_places"), "invented": ()}[q["kind"]]
+            for key in needs:
+                self.assertIn(key, q, q["id"])
+            self.assertTrue(q["q"].strip())
+        for q in questions:
+            if q["kind"] == "district":
+                self.assertIn(q["land_district"], prompt_eval.LAND_DISTRICTS, q["id"])
+            if q["kind"] in ("ambiguous", "antarctic"):
+                self.assertTrue(all(p["lat"] > -60 for p in q["places"]), q["id"])
+        self.assertTrue(all(p["lat"] < -60 for q in questions if q["kind"] == "antarctic" for p in q["antarctic_places"]))
 class ToolEvidenceTest(unittest.TestCase):
     def test_tool_results_are_read_from_the_message_history_in_call_order(self):
         messages = [
