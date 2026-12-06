@@ -77,7 +77,10 @@ jobs:
   # Deploy demo environment with production configuration for testing
   # Uses the built image and runs automated tests
   deploy-and-test:
-    runs-on: ubuntu-latest
+    # CDK builds the arm64 image of the agent (agent/) in the Bedrock stack deploy, and the Dockerfile runs pip.
+    # A native arm runner builds it without emulation, as in CloudTAK and utils-infra. CDK skips the build
+    # when the image of that content hash is already in the asset repository.
+    runs-on: ubuntu-24.04-arm
     # A healthy deploy takes a few minutes plus the testing period. Fail early on a stuck ECS deployment
     # instead of running until the AWS session token expires.
     timeout-minutes: 30
@@ -109,12 +112,6 @@ jobs:
           echo "bedrock-agents=$(jq -r '.context."dev-test".bedrock.agentIds | join(",")' cdk.json)" >> $GITHUB_OUTPUT
           echo "bedrock-runtimes=$(jq -r '(.context."dev-test".bedrock.agentRuntimeIds // []) | join(",")' cdk.json)" >> $GITHUB_OUTPUT
           echo "bedrock-kbs=$(jq -r '.context."dev-test".bedrock.knowledgeBaseIds | join(",")' cdk.json)" >> $GITHUB_OUTPUT
-      # CDK builds the arm64 image of the agent (agent/) during the deploy. The runner is amd64, and the
-      # Dockerfile runs pip, so it needs QEMU. CDK skips the build when the image of that content hash exists.
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
-        with:
-          platforms: arm64
       - name: Deploy Demo Bedrock stack
         run: npm run cdk deploy -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfraBedrock --context envType=dev-test --context stackName=${{ vars.DEMO_STACK_NAME }} $BEDROCK_CONTEXT --require-approval never
       - name: Deploy Demo with Prod Profile

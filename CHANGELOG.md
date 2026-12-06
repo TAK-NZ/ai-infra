@@ -13,7 +13,7 @@
 ### Pending Release
 #### Demo deploys the AgentCore Runtime
 - :rocket: `demo-deploy.yml` adds the AgentCore Runtime of the RELAY agent to the Demo Bedrock stack (`agentRuntimeEnabled=true` in `BEDROCK_CONTEXT`). The bot keeps using Classic until the Demo `bots.yaml` has `agentType: agentcore`, so nothing changes for users at the first deploy
-- :bug: The deploy job runs `docker/setup-qemu-action` before the Bedrock deploy. CDK builds the arm64 image of `agent/` on the amd64 runner, and the Dockerfile runs `pip`
+- :bug: The `deploy-and-test` job runs on `ubuntu-24.04-arm`, as the build jobs of CloudTAK and utils-infra do. CDK builds the arm64 image of `agent/` in the Bedrock deploy, and the Dockerfile runs `pip`, so a native arm runner builds it without emulation
 - :rocket: `bedrock.agentRuntimeIds` in the `dev-test` block of `cdk.json` is `relay_Demo-*`. The Demo workflow passes it to the bot stack, and the revert step keeps it, so the bot role does not lose the runtime permission during the test window
 - :pencil2: The roadmap replaces step 3 (image from CI) with the deploy-time build. A prebuilt image in the BaseInfra repository is in the TAK region, and the runtime is in the Bedrock region, which differs for Test and production
 #### Results of the AgentCore comparison on Test
