@@ -11,6 +11,11 @@
 ## Version History
 
 ### Pending Release
+#### Demo deploys the AgentCore Runtime
+- :rocket: `demo-deploy.yml` adds the AgentCore Runtime of the RELAY agent to the Demo Bedrock stack (`agentRuntimeEnabled=true` in `BEDROCK_CONTEXT`). The bot keeps using Classic until the Demo `bots.yaml` has `agentType: agentcore`, so nothing changes for users at the first deploy
+- :bug: The `deploy-and-test` job runs on `ubuntu-24.04-arm`, as the build jobs of CloudTAK and utils-infra do. CDK builds the arm64 image of `agent/` in the Bedrock deploy, and the Dockerfile runs `pip`, so a native arm runner builds it without emulation
+- :rocket: `bedrock.agentRuntimeIds` in the `dev-test` block of `cdk.json` is `relay_Demo-*`. The Demo workflow passes it to the bot stack, and the revert step keeps it, so the bot role does not lose the runtime permission during the test window
+- :pencil2: The roadmap replaces step 3 (image from CI) with the deploy-time build. A prebuilt image in the BaseInfra repository is in the TAK region, and the runtime is in the Bedrock region, which differs for Test and production
 #### Results of the AgentCore comparison on Test
 - :pencil2: `docs/roadmap/AGENTCORE-MIGRATION.md` records the first comparison of the AgentCore Runtime with Classic on Test (2026-12-06). All eight criteria pass: quality ratio 1.00, tool choice 36 of 36, markers 9 of 9, median latency x1.21 and p95 x1.04, cold start at most 2.0 s more than warm, 50 calls without an error, cost x1.22, memory 5 of 5. The page also lists what the run showed beyond the criteria (marker requests use many tool calls on both agents, answer quality is the same and has room to improve)
 - :pencil2: The criteria text says that they do not decide whether to migrate, because Classic is closed to new customers. The criteria themselves are unchanged

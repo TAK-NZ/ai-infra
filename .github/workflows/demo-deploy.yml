@@ -22,7 +22,9 @@ env:
   # profiles differ in removal policy and bucket settings. The knowledge base suffix and the secret name
   # avoid a clash with the knowledge base and the secret that tak-infra still creates in Demo. Both are
   # literals on purpose: an unset variable would change the name and replace the resource.
-  BEDROCK_CONTEXT: --context bedrockStackEnabled=true --context bedrockStackAllowSameRegion=true --context bedrockKnowledgeBaseNameSuffix=demo --context bedrockArcgisSecretName=tak-arcgis-credentials-ai
+  # agentRuntimeEnabled adds the AgentCore Runtime of the RELAY agent to the stack. The bot reaches it only
+  # when its bots.yaml has agentType: agentcore, so Classic keeps answering until that file is changed.
+  BEDROCK_CONTEXT: --context bedrockStackEnabled=true --context bedrockStackAllowSameRegion=true --context bedrockKnowledgeBaseNameSuffix=demo --context bedrockArcgisSecretName=tak-arcgis-credentials-ai --context agentRuntimeEnabled=true
 
 jobs:
   # Run CDK unit tests and linting
@@ -75,7 +77,10 @@ jobs:
   # Deploy demo environment with production configuration for testing
   # Uses the built image and runs automated tests
   deploy-and-test:
-    runs-on: ubuntu-latest
+    # CDK builds the arm64 image of the agent (agent/) in the Bedrock stack deploy, and the Dockerfile runs pip.
+    # A native arm runner builds it without emulation, as in CloudTAK and utils-infra. CDK skips the build
+    # when the image of that content hash is already in the asset repository.
+    runs-on: ubuntu-24.04-arm
     # A healthy deploy takes a few minutes plus the testing period. Fail early on a stuck ECS deployment
     # instead of running until the AWS session token expires.
     timeout-minutes: 30
@@ -102,14 +107,15 @@ jobs:
           BOT_TAG="bot-${VERSION}-r${REVISION}"
           echo "bot-tag=$BOT_TAG" >> $GITHUB_OUTPUT
           # The prod profile has empty Bedrock allow-lists. Keep the dev-test lists, or the bot role
-          # would lose its agent and knowledge base permissions for the length of the window.
+          # would lose its agent, runtime and knowledge base permissions for the length of the window.
           echo "bedrock-region=$(jq -r '.context."dev-test".bedrock.region' cdk.json)" >> $GITHUB_OUTPUT
           echo "bedrock-agents=$(jq -r '.context."dev-test".bedrock.agentIds | join(",")' cdk.json)" >> $GITHUB_OUTPUT
+          echo "bedrock-runtimes=$(jq -r '(.context."dev-test".bedrock.agentRuntimeIds // []) | join(",")' cdk.json)" >> $GITHUB_OUTPUT
           echo "bedrock-kbs=$(jq -r '.context."dev-test".bedrock.knowledgeBaseIds | join(",")' cdk.json)" >> $GITHUB_OUTPUT
       - name: Deploy Demo Bedrock stack
         run: npm run cdk deploy -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfraBedrock --context envType=dev-test --context stackName=${{ vars.DEMO_STACK_NAME }} $BEDROCK_CONTEXT --require-approval never
       - name: Deploy Demo with Prod Profile
-        run: npm run cdk deploy -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra --context bedrockStackEnabled=false --context envType=prod --context stackName=${{ vars.DEMO_STACK_NAME }} --context alarmEmail="${{ vars.DEMO_ALARM_EMAIL }}" --context takServerTlsServerName="${{ vars.DEMO_TAK_TLS_SERVER_NAME }}" --context bedrockRegion=${{ steps.images.outputs.bedrock-region }} --context bedrockAgentIds=${{ steps.images.outputs.bedrock-agents }} --context bedrockKnowledgeBaseIds=${{ steps.images.outputs.bedrock-kbs }} --context usePreBuiltImages=true --context botImageTag=${{ steps.images.outputs.bot-tag }} --context provisionerRevision=${{ github.run_id }} --require-approval never
+        run: npm run cdk deploy -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra --context bedrockStackEnabled=false --context envType=prod --context stackName=${{ vars.DEMO_STACK_NAME }} --context alarmEmail="${{ vars.DEMO_ALARM_EMAIL }}" --context takServerTlsServerName="${{ vars.DEMO_TAK_TLS_SERVER_NAME }}" --context bedrockRegion=${{ steps.images.outputs.bedrock-region }} --context bedrockAgentIds=${{ steps.images.outputs.bedrock-agents }} --context "bedrockAgentRuntimeIds=${{ steps.images.outputs.bedrock-runtimes }}" --context bedrockKnowledgeBaseIds=${{ steps.images.outputs.bedrock-kbs }} --context usePreBuiltImages=true --context botImageTag=${{ steps.images.outputs.bot-tag }} --context provisionerRevision=${{ github.run_id }} --require-approval never
       - name: Wait for Testing Period
         run: sleep ${{ vars.DEMO_TEST_DURATION || '300' }}
 

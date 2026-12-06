@@ -28,7 +28,7 @@ describe('bot role and AgentCore runtimes', () => {
   });
 
   it('has no runtime statement when none is listed', () => {
-    const { template } = synth(demoConfig(), 'ap-southeast-2');
+    const { template } = synth(demoConfig({ bedrock: { region: 'ap-southeast-2', agentIds: [], agentRuntimeIds: [], knowledgeBaseIds: [] } }), 'ap-southeast-2');
     const actions = roleStatements(template, 'BotServiceBotTaskRole').flatMap((s) => asList(s.Action));
     expect(actions.filter((a) => a.startsWith('bedrock-agentcore:'))).toEqual([]);
   });

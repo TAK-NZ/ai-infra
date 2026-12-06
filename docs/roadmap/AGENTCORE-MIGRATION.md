@@ -59,9 +59,18 @@ the model can still correct itself. It cannot know whether the bot's send succee
    `agentRuntimeArn` in `bots.yaml`, the allow-list `bedrock.agentRuntimeIds` in `cdk.json` (checked by the validator) and the
    IAM permission `bedrock-agentcore:InvokeAgentRuntime` on the runtime and its endpoints. Built.
    An entry `<name>-*` allows every runtime of that name, because recreating a runtime gives it a new id.
-3. **Image from CI**: build and push the agent image in the build workflows, as for the bot; `usePreBuiltImages` for the runtime.
+3. **Image at deploy time** (replaces "image from CI"): the image stays a CDK `DockerImageAsset`, built during the Bedrock stack deploy
+   and skipped when the image of that content hash is already in the CDK asset repository. A prebuilt image in the BaseInfra
+   repository does not fit: that repository is in the TAK region, the runtime is in `bedrock.region` (Sydney), and the two
+   regions differ for Test and for production (AgentCore docs replicate images per region; cross-region pulls are not confirmed).
+   The deploy job builds the arm64 image natively on `ubuntu-24.04-arm` (as CloudTAK and utils-infra do), because `pip` runs in the
+   Dockerfile. Done in `demo-deploy.yml`. Production gets the same runner in `production-deploy.yml` when
+   `bedrockStack.agentRuntime.enabled` is set for it.
 4. **Comparison on Test**: deploy with `scripts/deploy-test.sh`, run `scripts/bedrock/benchmark/runtime_compare.py` (commands in its README) against the criteria below, then switch the Test bot. Done on 2026-12-06, see "Results".
-5. **Demo**: the same through the Demo workflow, switch the bot, watch it for a few days.
+5. **Demo**: `demo-deploy.yml` deploys the runtime (`agentRuntimeEnabled=true` in `BEDROCK_CONTEXT`) and the bot role gets
+   `relay_Demo-*` from `bedrock.agentRuntimeIds` in the `dev-test` block of `cdk.json`, which the revert step keeps. Then switch the
+   Demo bot in `bots.yaml` (`agentType: agentcore` and the `BedrockAgentRuntimeArn` output), restart it, and watch it for a few days.
+   Built, not yet run.
 6. **Retire Classic** (#5): delete the Classic agents, the aliases and `setup-bedrock-agent.py`.
 
 ## Acceptance criteria

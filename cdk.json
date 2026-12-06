@@ -36,6 +36,9 @@
         "agentIds": [
           "DVZVXNLGEU"
         ],
+        "agentRuntimeIds": [
+          "relay_Demo-*"
+        ],
         "knowledgeBaseIds": [
           "TCWQ8PTML3"
         ]
