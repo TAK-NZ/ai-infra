@@ -162,6 +162,13 @@ class StationAnswerTest(unittest.TestCase):
         self.assertFalse(prompt_eval.station_correct(station("area", "Albany and Takapuna", **check), everyone), "fewer than three of the area")
         self.assertFalse(prompt_eval.station_correct(station("area", "Albany, Browns Bay, Takapuna, Queenstown", **check), everyone), "a station of another area")
 
+    def test_an_area_answer_may_name_its_own_district_and_streets_without_that_counting_as_another_station(self):
+        # The labels of the area (its district, region) and the text of its records are not stations of another area
+        check = {"area": "Rangitikei District", "names": ["Taihape", "Mangaweka", "Marton", "Bulls"], "labels": ["Manawatu-Whanganui", "Rangitikei District"]}
+        answer = "Taihape, Mangaweka, Marton and Bulls, all in the Manawatu-Whanganui district."
+        self.assertTrue(prompt_eval.station_correct(station("area", answer, **check), ["Whanganui", "Taihape"]))
+        self.assertFalse(prompt_eval.station_correct(station("area", answer + " Also Queenstown.", **check), ["Queenstown", "Taihape"]))
+
     def test_nearest_names_the_station_as_a_whole_word(self):
         self.assertTrue(prompt_eval.station_correct(station("nearest", "The Queenstown station is at 3 Isle Street", station="Queenstown")))
         self.assertFalse(prompt_eval.station_correct(station("nearest", "Queenstownish", station="Queenstown")))

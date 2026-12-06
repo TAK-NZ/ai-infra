@@ -227,6 +227,17 @@ def mentions(text, name):
     return re.search(r"(?<![A-Za-z])" + re.escape(name) + r"(?![A-Za-z])", text or "", re.IGNORECASE) is not None
 
 
+def area_text(area):
+    """The text of the directory records of one territorial authority, in lower case: what a correct list of that area may contain besides the station names."""
+    if area not in _AREA_TEXT:
+        blocks = re.split(r"(?m)^(?=Fire Station: )", directory_path().read_text(encoding="utf-8"))
+        _AREA_TEXT[area] = "\n".join(b for b in blocks if f"Territorial Authority: {area}\n" in b + "\n").lower()
+    return _AREA_TEXT[area]
+
+
+_AREA_TEXT = {}
+
+
 def station_correct(record, directory_names=()):
     """Is the answer to a station question right, by the directory file? Returns True or False; None for a kind that is not checked."""
     if record.get("error"):
@@ -250,7 +261,11 @@ def station_correct(record, directory_names=()):
     if kind == "area":
         names = check["names"]
         listed = [n for n in names if mentions(answer, n)]
-        wrong = [n for n in directory_names if n not in names and len(n) >= 5 and mentions(answer, n)]
+        # A station that is not in the area counts as wrong when the answer names it, unless its name is part of a label of the area itself
+        # (the district Manawatu-Whanganui contains the station name Whanganui): an answer that names the district is not naming that station.
+        # Likewise a name that is a street or locality inside a record of the area ("Thames Street") is not a station of another area.
+        labels = " ".join(check.get("labels", [])) + "\n" + (area_text(check["area"]) if check.get("area") else "")
+        wrong = [n for n in directory_names if n not in names and len(n) >= 5 and mentions(answer, n) and not mentions(labels, n)]
         return len(listed) >= min(3, len(names)) and not wrong
     if kind == "nearest":
         return mentions(answer, check["station"])

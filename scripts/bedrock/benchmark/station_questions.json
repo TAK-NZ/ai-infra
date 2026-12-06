@@ -365,6 +365,11 @@
     "Omokoroa",
     "Pukehina",
     "Te Puke"
+   ],
+   "labels": [
+    "Bay of Plenty",
+    "Nga Tai ki te Puku",
+    "Western Bay of Plenty District"
    ]
   },
   {
@@ -385,6 +390,11 @@
     "Ranfurly",
     "Naseby",
     "Tarras"
+   ],
+   "labels": [
+    "Central Otago District",
+    "Otago",
+    "Te Kei"
    ]
   },
   {
@@ -404,6 +414,11 @@
     "Geraldine",
     "Pleasant Point",
     "Temuka"
+   ],
+   "labels": [
+    "Mid-South Canterbury",
+    "Te Ihu",
+    "Timaru District"
    ]
   },
   {
@@ -420,6 +435,11 @@
     "Marton",
     "Bulls",
     "Rangitikei"
+   ],
+   "labels": [
+    "Manawatu-Whanganui",
+    "Rangitikei District",
+    "Te Upoko"
    ]
   },
   {
@@ -432,6 +452,11 @@
     "Mount Maunganui",
     "Papamoa",
     "Greerton"
+   ],
+   "labels": [
+    "Bay of Plenty",
+    "Nga Tai ki te Puku",
+    "Tauranga City"
    ]
   },
   {
@@ -451,6 +476,11 @@
     "Rangiwahia",
     "RNZAF Base Ohakea F6056",
     "Manawatu"
+   ],
+   "labels": [
+    "Manawatu District",
+    "Manawatu-Whanganui",
+    "Te Upoko"
    ]
   },
   {

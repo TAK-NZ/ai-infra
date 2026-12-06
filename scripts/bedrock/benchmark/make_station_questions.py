@@ -65,7 +65,9 @@ def build(stations):
         authorities.setdefault(s["authority"], []).append(s["name"])
     candidates = sorted(a for a, names in authorities.items() if 4 <= len(names) <= 12)
     for authority in rng.sample(candidates, 6):
-        questions.append({"id": f"st-area-{re.sub('[^a-z]+', '-', authority.lower()).strip('-')}", "kind": "area", "q": f"Which fire stations are in the {authority} area?", "area": authority, "names": authorities[authority]})
+        in_area = [s for s in stations if s["authority"] == authority]
+        labels = sorted({value for s in in_area for value in (s["authority"], s["district"], s["region"])})
+        questions.append({"id": f"st-area-{re.sub('[^a-z]+', '-', authority.lower()).strip('-')}", "kind": "area", "q": f"Which fire stations are in the {authority} area?", "area": authority, "names": authorities[authority], "labels": labels})
     for town in NEAREST:
         s = by_name[town]
         questions.append({"id": f"st-near-{s['id']}", "kind": "nearest", "q": f"Where is the nearest fire station to {town}?", "station": town})
