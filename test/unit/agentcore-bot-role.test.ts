@@ -33,9 +33,18 @@ describe('bot role and AgentCore runtimes', () => {
     expect(actions.filter((a) => a.startsWith('bedrock-agentcore:'))).toEqual([]);
   });
 
+  it('allows every runtime of a name with `-*`, on the runtime and its endpoints', () => {
+    const { template } = synth(testStyleConfig({ bedrock: { region: 'ap-southeast-2', agentRuntimeIds: ['relay_Demo-*'], knowledgeBaseIds: [] } }), 'us-west-2');
+    const statement = roleStatements(template, 'BotServiceBotTaskRole').find((s) => (s as { Sid?: string }).Sid === 'InvokeConfiguredAgentRuntimes')!;
+    const resources = JSON.stringify(statement.Resource);
+    expect(resources).toContain(':runtime/relay_Demo-*"');
+    expect(resources).toContain(':runtime/relay_Demo-*/runtime-endpoint/*');
+    expect(() => validateBotConfig(testStyleConfig({ bedrock: { agentRuntimeIds: ['relay_Demo-*'] } }))).not.toThrow();
+  });
+
   it('validates the runtime ids', () => {
     expect(() => validateBotConfig(demoConfig({ bedrock: { agentRuntimeIds: [RUNTIME_ID] } }))).not.toThrow();
-    for (const bad of ['relay_Demo', 'relay Demo-MqF77XD05K', 'relay_Demo-short', '1relay-MqF77XD05K']) {
+    for (const bad of ['*', 'relay_Demo*', '-*', 'relay_Demo-**', 'relay_Demo', 'relay Demo-MqF77XD05K', 'relay_Demo-short', '1relay-MqF77XD05K']) {
       expect(() => validateBotConfig(demoConfig({ bedrock: { agentRuntimeIds: [bad] } }))).toThrow(/agent runtime id/);
     }
   });

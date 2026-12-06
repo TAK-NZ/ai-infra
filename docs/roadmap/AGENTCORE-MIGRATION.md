@@ -57,6 +57,7 @@ the model can still correct itself. It cannot know whether the bot's send succee
 2. **Bot client**: `AgentCoreAgentClient` over `InvokeAgentRuntime` (`@aws-sdk/client-bedrock-agentcore`), `agentType` and
    `agentRuntimeArn` in `bots.yaml`, the allow-list `bedrock.agentRuntimeIds` in `cdk.json` (checked by the validator) and the
    IAM permission `bedrock-agentcore:InvokeAgentRuntime` on the runtime and its endpoints. Built.
+   An entry `<name>-*` allows every runtime of that name, because recreating a runtime gives it a new id.
 3. **Image from CI**: build and push the agent image in the build workflows, as for the bot; `usePreBuiltImages` for the runtime.
 4. **Comparison on Test**: deploy with `scripts/deploy-test.sh`, run `scripts/bedrock/benchmark/runtime_compare.py` (commands in its README) against the criteria below, then switch the Test bot. The runner and its questions are built; the first full run needs the runtime and the bot with the call logging deployed.
 5. **Demo**: the same through the Demo workflow, switch the bot, watch it for a few days.
