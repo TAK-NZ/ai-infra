@@ -11,6 +11,12 @@
 ## Version History
 
 ### Pending Release
+
+#### Fail the build when the bot image revision was not raised
+- :rocket: `scripts/github/check-image-revision.sh` runs in `demo-build.yml` and `production-build.yml` before the build. When the image tag `bot-<version>-r<imageRevision>` exists in ECR and `service/` or `docker/ai-infra/` changed after the image was pushed, the build fails and names `context.<profile>.bot.imageRevision` in `cdk.json`. Before, the build skipped the existing tag and the old image was deployed: Demo ran an image from before the AgentCore client and rejected the new `bots.yaml` in a loop. A missing tag passes, and any other AWS error stops the check
+- :rocket: The build jobs check out with `fetch-depth: 0`, because the check reads the history of `service/`
+- :white_check_mark: 9 Python tests for the script (a temporary git repository with fixed commit dates and a fake `aws`): newer and older images, the Dockerfile, changes outside the image, a missing image, an AWS error, a shallow clone, the profile in the message and the arguments
+- :pencil2: `docs/DOCKER_IMAGE_STRATEGY.md` states the rule: raise `bot.imageRevision` in every change to the bot that Demo or production should run
 #### Retire Bedrock Agents Classic
 - :tada: The bot calls only the AgentCore Runtime. `BedrockClassicAgentClient` (`InvokeAgent`, the `RETURN_CONTROL` loop) and the `@aws-sdk/client-bedrock-agent-runtime` dependency are removed. `bots.yaml` needs `agentRuntimeArn`. `agentId`, `agentAliasId`, `knowledgeBaseId`, `knowledgeBaseIds` and `knowledgeBaseResults` are no longer keys: a file that has one is rejected with `Unexpected property` and the bot does not start. `agentType` is still accepted (only `agentcore`) and has no effect, so files written before this change stay valid. **Remove the retired keys from the `bots.yaml` of each environment before you deploy this bot image.** The seeds in `config/examples/` are updated
 - :rocket: `bedrock.agentIds`, `bedrock.knowledgeBaseIds` and their contexts `bedrockAgentIds` and `bedrockKnowledgeBaseIds` are removed. The bot role has `bedrock-agentcore:InvokeAgentRuntime` only, with no `bedrock:InvokeAgent` and no `bedrock:Retrieve`. `bedrock.agentRuntimeIds` is the one allow-list (a warning when it is empty). `scripts/deploy-test.sh` and `demo-deploy.yml` no longer pass the removed contexts, and `deploy-test.sh` needs `bedrock.agentRuntimeIds` in `test.cdk-context.json`

@@ -70,6 +70,8 @@ The stack uses ECR repositories from BaseInfra:
 
 To publish a new image without a package version change, raise `bot.imageRevision`. The build workflows skip a build when the tag already exists.
 
+Raise `bot.imageRevision` (or the version in `service/package.json`) in every change that touches `service/` or `docker/ai-infra/`, when Demo or production should run it. The build workflows enforce this with `scripts/github/check-image-revision.sh`: when the tag exists, the script compares the push time of the image in ECR with the last commit that touched `service/` or `docker/ai-infra/`. If the commit is newer, the build fails and names the `cdk.json` key to raise. Without the check, the old image is deployed and the new code never runs. A missing tag passes, because it is built. The script needs the full git history, so the build jobs check out with `fetch-depth: 0`. Test builds the bot from source and is not affected.
+
 ## Dockerfile
 
 `docker/ai-infra/Dockerfile` has two stages:
