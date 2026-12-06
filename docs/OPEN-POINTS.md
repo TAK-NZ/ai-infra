@@ -26,7 +26,7 @@
 | Script region default | `ap-southeast-2`, not the profile region | The profile region is the TAK region in the split layout |
 | Explicit stack names | `cdk deploy` and `cdk diff` name the stack | An app with two stacks needs it |
 | Test environment | Manual runbook, no workflow | See [RUNBOOK-TEST-BEDROCK.md](RUNBOOK-TEST-BEDROCK.md) |
-| Demo | Not moved | See the Demo section of the runbook |
+| Demo | Moved on 2026-12-05 | The Demo workflow deploys the stack in the TAK region (`bedrockStack.allowSameRegion`, knowledge base suffix `demo`, secret `tak-arcgis-credentials-ai`). The agent script swapped the knowledge base and Lambdas of the existing agent, and `tak-infra` no longer creates the resources ([plan and log](roadmap/DEMO-BEDROCK-MIGRATION.md)) |
 ### Chat and provisioning (found on Test)
 | Point | Decision | Reason |
 |---|---|---|

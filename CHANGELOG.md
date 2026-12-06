@@ -11,6 +11,8 @@
 ## Version History
 
 ### Pending Release
+#### Docs: Demo's Bedrock resources moved
+- :pencil2: README, the deployment guide, open points, architecture, design, the AWS setup guide, the Test runbook and docs/roadmap/DEMO-BEDROCK-MIGRATION.md say that Demo's Bedrock resources moved to `TAK-Demo-AiInfraBedrock` on 2026-12-05 and that `tak-infra` removed its copies (TAK-NZ/tak-infra#251). The note in `setup-bedrock-agent.py` about the `tak-infra` knowledge base name is in the past tense
 #### Move Demo to the knowledge base of the Bedrock stack
 - :rocket: Demo's agent `DVZVXNLGEU` now uses knowledge base `TCWQ8PTML3` of `TAK-Demo-AiInfraBedrock` and its Lambdas (alias `live` version 12). `cdk.json` `dev-test.bedrock.knowledgeBaseIds`, the Demo seed and the tests that pin the id follow. Retrieval on the old and the new knowledge base gave the same results for three queries. Rollback: alias `live` back to version 11 and the old id in `bots.yaml`
 #### Deploy the Bedrock stack from the Demo workflow

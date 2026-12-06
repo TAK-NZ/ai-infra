@@ -256,7 +256,7 @@ def ensure_knowledge_base_synced(bedrock_agent_client, kb_id, ds_id, timeout_s=2
 def swap_knowledge_bases(bedrock_agent_client, agent_id, kb_ids_by_name, description):
     """Attach the CDK knowledge bases and detach the old ones they replace, one name at a time.
     The old script created each knowledge base under its plain name (`nema-cdem`); the CDK ones are named
-    `<name>-s3v` (TakInfra's, which Demo still has, use the same name). An attached knowledge base is detached
+    `<name>-s3v` (TakInfra's, which Demo had until 2026-12-05, used the same name). An attached knowledge base is detached
     only if its name is `<name>` or `<name>-s3v` for one of `kb_ids_by_name` and its ID is not the new one. Knowledge
     bases with other names stay attached.
     The old one is detached right before its replacement is attached, because an agent can have at most 2
