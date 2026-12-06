@@ -11,6 +11,8 @@
 ## Version History
 
 ### Pending Release
+#### Classic retired on Test and Demo
+- :pencil2: `docs/roadmap/AGENTCORE-MIGRATION.md` records that the Classic agents, the `BedrockAgentRole-nema-cdem-ap-southeast-2` roles and the `/tak/demo/bedrock/*` SSM parameters of Test and Demo are deleted (2026-12-06), and what was checked afterwards
 
 #### Fail the build when the bot image revision was not raised
 - :rocket: `scripts/github/check-image-revision.sh` runs in `demo-build.yml` and `production-build.yml` before the build. When the image tag `bot-<version>-r<imageRevision>` exists in ECR and `service/` or `docker/ai-infra/` changed after the image was pushed, the build fails and names `context.<profile>.bot.imageRevision` in `cdk.json`. Before, the build skipped the existing tag and the old image was deployed: Demo ran an image from before the AgentCore client and rejected the new `bots.yaml` in a loop. A missing tag passes, and any other AWS error stops the check
