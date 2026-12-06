@@ -7,7 +7,7 @@ const RUNTIME_ID = 'relay_Demo-MqF77XD05K';
 
 describe('bot role and AgentCore runtimes', () => {
   it('allows InvokeAgentRuntime on the listed runtimes and their endpoints only', () => {
-    const { template } = synth(testStyleConfig({ bedrock: { region: 'ap-southeast-2', agentRuntimeIds: [RUNTIME_ID], knowledgeBaseIds: [] } }), 'us-west-2');
+    const { template } = synth(testStyleConfig({ bedrock: { region: 'ap-southeast-2', agentRuntimeIds: [RUNTIME_ID] } }), 'us-west-2');
     const statement = roleStatements(template, 'BotServiceBotTaskRole').find((s) => (s as { Sid?: string }).Sid === 'InvokeConfiguredAgentRuntimes')!;
     expect(asList(statement.Action)).toEqual(['bedrock-agentcore:InvokeAgentRuntime']);
     const resources = JSON.stringify(statement.Resource);
@@ -18,23 +18,23 @@ describe('bot role and AgentCore runtimes', () => {
     expect(resources).not.toContain('runtime/*');
   });
 
-  it('adds nothing and does not warn about the agent when only runtimes are listed', () => {
-    const { app, template } = synth(demoConfig({ bedrock: { region: 'ap-southeast-2', agentIds: [], agentRuntimeIds: [RUNTIME_ID], knowledgeBaseIds: [] } }), 'ap-southeast-2');
+  it('does not warn and grants no Classic agent permission when a runtime is listed', () => {
+    const { app, template } = synth(demoConfig({ bedrock: { region: 'ap-southeast-2', agentRuntimeIds: [RUNTIME_ID] } }), 'ap-southeast-2');
     const actions = roleStatements(template, 'BotServiceBotTaskRole').flatMap((s) => asList(s.Action));
     expect(actions).toContain('bedrock-agentcore:InvokeAgentRuntime');
     expect(actions).not.toContain('bedrock:InvokeAgent');
     const messages = app.synth().stacks.flatMap((s) => s.messages).map((m) => m.entry.data as string);
-    expect(messages.some((m) => /cannot invoke any agent/.test(m))).toBe(false);
+    expect(messages.some((m) => /bedrock\.agentRuntimeIds is empty/.test(m))).toBe(false);
   });
 
   it('has no runtime statement when none is listed', () => {
-    const { template } = synth(demoConfig({ bedrock: { region: 'ap-southeast-2', agentIds: [], agentRuntimeIds: [], knowledgeBaseIds: [] } }), 'ap-southeast-2');
+    const { template } = synth(demoConfig({ bedrock: { region: 'ap-southeast-2', agentRuntimeIds: [] } }), 'ap-southeast-2');
     const actions = roleStatements(template, 'BotServiceBotTaskRole').flatMap((s) => asList(s.Action));
     expect(actions.filter((a) => a.startsWith('bedrock-agentcore:'))).toEqual([]);
   });
 
   it('allows every runtime of a name with `-*`, on the runtime and its endpoints', () => {
-    const { template } = synth(testStyleConfig({ bedrock: { region: 'ap-southeast-2', agentRuntimeIds: ['relay_Demo-*'], knowledgeBaseIds: [] } }), 'us-west-2');
+    const { template } = synth(testStyleConfig({ bedrock: { region: 'ap-southeast-2', agentRuntimeIds: ['relay_Demo-*'] } }), 'us-west-2');
     const statement = roleStatements(template, 'BotServiceBotTaskRole').find((s) => (s as { Sid?: string }).Sid === 'InvokeConfiguredAgentRuntimes')!;
     const resources = JSON.stringify(statement.Resource);
     expect(resources).toContain(':runtime/relay_Demo-*"');
@@ -53,6 +53,6 @@ describe('bot role and AgentCore runtimes', () => {
     const appWith = (values: Record<string, unknown>) => ({ node: { tryGetContext: (key: string) => values[key] } }) as never;
     expect(applyContextOverrides(appWith({ bedrockAgentRuntimeIds: `${RUNTIME_ID}, other_one-AbCdEfGhIj` }), mockDemoConfig).bedrock?.agentRuntimeIds).toEqual([RUNTIME_ID, 'other_one-AbCdEfGhIj']);
     expect(applyContextOverrides(appWith({ bedrockAgentRuntimeIds: '' }), mockDemoConfig).bedrock?.agentRuntimeIds).toEqual([]);
-    expect(applyContextOverrides(appWith({}), mockDemoConfig).bedrock?.agentRuntimeIds).toBeUndefined();
+    expect(applyContextOverrides(appWith({}), mockDemoConfig).bedrock?.agentRuntimeIds).toEqual(mockDemoConfig.bedrock?.agentRuntimeIds);
   });
 });

@@ -1,4 +1,7 @@
 # Moving Demo's Bedrock resources from tak-infra to this repository
+> **Historical record.** The migration was done on 2026-12-05. It names `setup-bedrock-agent.py` and `check-agent.py`, which were removed with Bedrock
+> Agents Classic on 2026-12-06 (see [AGENTCORE-MIGRATION.md](AGENTCORE-MIGRATION.md)); they are in git history up to commit `3371cca`.
+
 
 > **Status: done on 2026-12-05.** The `tak-infra` constructs are removed (TAK-NZ/tak-infra#251), the SENTINEL agent `1I0ZNUIYMJ`, its role `BedrockAgentRole-nzdf` and the plugin config in `takserver-plugins/` are deleted, and TAK-NZ/ai-infra#2 is closed. Left: the unused role `BedrockAgentRole-nema-cdem` (agent versions up to 11 used it). The text below is the plan as written, with the cutover state of the same day:
 >

@@ -31,13 +31,8 @@ The bots are not configured here. They are listed in `ai-infra/bots.yaml` in the
     },
     "bedrock": {
       "region": "ap-southeast-2",
-      "agentIds": [
-        "DVZVXNLGEU",
-        "1I0ZNUIYMJ"
-      ],
-      "knowledgeBaseIds": [
-        "TCWQ8PTML3",
-        "CQMFKJIFTY"
+      "agentRuntimeIds": [
+        "relay_Demo-*"
       ]
     },
     "bedrockStack": {
@@ -82,8 +77,7 @@ The bots are not configured here. They are listed in `ai-infra/bots.yaml` in the
     },
     "bedrock": {
       "region": "ap-southeast-2",
-      "agentIds": [],
-      "knowledgeBaseIds": []
+      "agentRuntimeIds": []
     },
     "bedrockStack": {
       "enabled": true,
@@ -128,11 +122,9 @@ The block `bedrockStack` (Bedrock stack settings) is not set in either profile a
 | `ecs.enableDetailedLogging` | `true` / `false` | Log level `debug` when true, `info` otherwise |
 | `ecs.enableEcsExec` | `true` / `false` | ECS Exec on the task |
 | `bot.imageTag` | `latest` | Tag pulled when `usePreBuiltImages` is true |
-| `bot.imageRevision` | 1 | Part of the image tag `bot-<version>-r<imageRevision>` the build workflows push. Raise it to publish a new image without a package version change |
+| `bot.imageRevision` | `dev-test` 3, `prod` 1 | Part of the image tag `bot-<version>-r<imageRevision>` the build workflows push. Raise it to publish a new image without a package version change |
 | `bedrock.region` | `ap-southeast-2` | Region in the IAM ARNs. Must match the `region` of each bot in the config |
-| `bedrock.agentIds` | Demo ids / empty | Agents the task role may invoke. Empty means no Bedrock permission and a synth warning |
-| `bedrock.agentRuntimeIds` | empty / empty | AgentCore Runtime ids (the part of the ARN after `runtime/`, for example `relay_Demo-MqF77XD05K`) the task role may invoke with `bedrock-agentcore:InvokeAgentRuntime`, on the runtime and its endpoints. The validator checks the `agentRuntimeArn` of an `agentcore` bot against it. An entry ending in `-*` (for example `relay_Demo-*`) allows every runtime of that name. Use it where the runtime is recreated, because each new runtime gets a new random suffix |
-| `bedrock.knowledgeBaseIds` | Demo ids / empty | Knowledge bases the role may retrieve from |
+| `bedrock.agentRuntimeIds` | `relay_Demo-*` / empty | AgentCore Runtime ids (the part of the ARN after `runtime/`, for example `relay_Demo-MqF77XD05K`) the task role may invoke with `bedrock-agentcore:InvokeAgentRuntime`, on the runtime and its endpoints. The validator checks the `agentRuntimeArn` of each bot against it. Empty means no Bedrock permission and a synth warning. An entry ending in `-*` (for example `relay_Demo-*`) allows every runtime of that name. Use it where the runtime is recreated, because each new runtime gets a new random suffix |
 | `bedrockStack.enabled` | `true` / `true` | The `AiInfraBedrock` stack is created when this is true and `bedrock.region` differs from the TAK region. Unset means off |
 | `bedrockStack.allowSameRegion` | unset (off) | Creates the stack although `bedrock.region` is the TAK region. For Demo, once its Bedrock resources moved out of `tak-infra` ([roadmap/DEMO-BEDROCK-MIGRATION.md](roadmap/DEMO-BEDROCK-MIGRATION.md)) |
 | `bedrockStack.knowledgeBaseNameSuffix` | unset (no suffix) | Knowledge base name `<name>-s3v-<suffix>` instead of `<name>-s3v`. Lower-case letters, digits and single hyphens, at most 20 characters. For an account and region where `tak-infra` still has a knowledge base named `<name>-s3v`. Changing it replaces the knowledge base. An empty context value counts as unset |
@@ -169,7 +161,7 @@ The block `bedrockStack` (Bedrock stack settings) is not set in either profile a
 | `desiredCount` | `ecs.desiredCount` |
 | `botImageTag` | `bot.imageTag` |
 | `bedrockRegion` | `bedrock.region` |
-| `bedrockAgentIds`, `bedrockAgentRuntimeIds`, `bedrockKnowledgeBaseIds` | The lists. Comma-separated string or JSON array |
+| `bedrockAgentRuntimeIds` | The list. Comma-separated string or JSON array |
 | `bedrockStackEnabled` | `bedrockStack.enabled` |
 | `bedrockStackAllowSameRegion` | `bedrockStack.allowSameRegion` |
 | `bedrockKnowledgeBaseNameSuffix` | `bedrockStack.knowledgeBaseNameSuffix` |

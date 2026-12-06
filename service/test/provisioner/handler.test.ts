@@ -17,8 +17,7 @@ bots:
     role: HQ
     cotType: a-f-G-U-C-I
     region: ap-southeast-2
-    agentId: DVZVXNLGEU
-    agentAliasId: TSTALIASID
+    agentRuntimeArn: arn:aws:bedrock-agentcore:ap-southeast-2:123456789012:runtime/relay_Test-AbCdEfGhIj
     serviceAccount: svc-test
 `;
 

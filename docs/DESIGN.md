@@ -9,6 +9,13 @@
 > until cutover. Decisions, what was verified on Test and what is still open
 > are in [OPEN-POINTS.md](OPEN-POINTS.md).
 >
+> **Update 2026-12-06:** the agent runs in an AgentCore Runtime and Bedrock Agents
+> Classic is retired on Test and Demo ([roadmap/AGENTCORE-MIGRATION.md](roadmap/AGENTCORE-MIGRATION.md)).
+> The text below is the design as it was made. Where it names the Classic agent,
+> `agentId`, `agentAliasId`, `RETURN_CONTROL` or `setup-bedrock-agent.py`, read
+> the AgentCore Runtime instead: the bot calls `InvokeAgentRuntime`, the runtime
+> runs the tool loop and queues map markers, and CDK creates the runtime.
+>
 > SENTINEL (the NZDF bot) was dropped later and has no replacement; mentions of it below are the original design.
 >
 > Written 2026-11-24 after a spike on the Dev (Auckland) deployment. The
@@ -87,12 +94,11 @@ gone, that coupling disappears and the agent, tools and bot belong together.
   layer, so a Sydney bot would need its own VPC, NAT, ECS cluster and ECR, and
   would reach TAK Server over the internet instead of the VPC. Only the parts
   that are region-constrained move.
-- The agent is not created by CDK. `scripts/bedrock/setup-bedrock-agent.py`
-  creates and updates the Bedrock agent, its action groups and its alias, and
-  carries the tuned prompts. The reason is that AgentCore replaces Classic
-  agents, so a CDK agent resource would be thrown away. The stack creates the
-  documents bucket, the knowledge bases and the action Lambdas the script uses
-  (see [ARCHITECTURE.md](ARCHITECTURE.md)).
+- The Classic agent was not created by CDK: `scripts/bedrock/setup-bedrock-agent.py`
+  created it, because AgentCore replaces Classic agents and a CDK agent resource
+  would be thrown away. That script is gone. The AgentCore Runtime is a CDK resource
+  of the stack, next to the documents bucket, the knowledge bases and the action
+  Lambdas (see [ARCHITECTURE.md](ARCHITECTURE.md)).
 - Residency: chat text reaches Sydney through the agent call. This was accepted
   in #6 (RAG documents, vectors and agent sessions may be
   stored in Sydney).

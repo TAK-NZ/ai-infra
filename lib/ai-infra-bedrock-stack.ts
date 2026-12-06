@@ -22,8 +22,8 @@ export interface AiInfraBedrockStackProps extends StackProps {
  * the ArcGIS credentials secret. The stack lives in bedrock.region, which can differ from the TAK
  * region. It imports nothing from BaseInfra or any other stack.
  *
- * The Bedrock agent is not part of the stack. scripts/bedrock/setup-bedrock-agent.py creates it
- * from the outputs of this stack.
+ * The RELAY agent is an AgentCore Runtime (`bedrockStack.agentRuntime`), created by this stack when it is enabled.
+ * Bedrock Agents Classic is retired, so no agent is created by a script any more.
  */
 export class AiInfraBedrockStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: AiInfraBedrockStackProps) {

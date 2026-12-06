@@ -18,13 +18,12 @@ describe('cdk.json context profiles', () => {
     });
   });
 
-  it('has prod with empty bedrock lists and retained resources', () => {
+  it('has prod with an empty runtime list and retained resources', () => {
     const prod = cdkJson.context.prod as ContextEnvironmentConfig;
     expect(prod.stackName).toBe('Prod');
     expect(prod.general.removalPolicy).toBe('retain');
     expect(prod.ecs.enableEcsExec).toBe(false);
-    expect(prod.bedrock?.agentIds).toEqual([]);
-    expect(prod.bedrock?.knowledgeBaseIds).toEqual([]);
+    expect(prod.bedrock?.agentRuntimeIds).toEqual([]);
   });
 
   it('passes validation for both profiles', () => {

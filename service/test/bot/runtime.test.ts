@@ -206,7 +206,7 @@ describe('chat handling', () => {
     await h.tak.waitFor((xml) => xml.includes('boom'));
     const failures = lines.map((line) => JSON.parse(line) as Record<string, unknown>).filter((entry) => entry.message === 'Agent call failed');
     assert.equal(failures.length, 2);
-    assert.equal(failures[0]!.agentType, 'classic');
+    assert.equal(failures[0]!.agentType, 'agentcore');
     assert.equal(typeof failures[0]!.durationMs, 'number');
   });
   it('retries a failed agent call once', async () => {

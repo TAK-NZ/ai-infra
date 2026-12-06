@@ -45,8 +45,8 @@ export const DEFAULT_ARCGIS_SECRET_NAME = 'tak-arcgis-credentials';
 /** Inference profile of the RELAY agent (Claude Sonnet 5.5, Australia geography) */
 export const DEFAULT_AGENT_MODEL_ID = 'au.anthropic.claude-sonnet-5-5';
 
-/** Passages the knowledge base search of the agent returns, the value the Classic agent is configured with */
+/** Passages the knowledge base search of the agent returns */
 export const DEFAULT_KNOWLEDGE_BASE_RESULTS = 8;
 
-/** Idle time after which an AgentCore Runtime session is dropped: the Classic agent forgets after 30 minutes */
+/** Idle time after which an AgentCore Runtime session is dropped */
 export const AGENT_RUNTIME_IDLE_SECONDS = 1800;

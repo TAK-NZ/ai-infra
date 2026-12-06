@@ -3,11 +3,10 @@
 Benchmark candidate Bedrock models for the TAK-GPT / RELAY agent path.
 
 Nothing deployed is modified. The harness only calls:
-  - bedrock-agent:GetAgentVersion        (read the live agent's instruction)
   - bedrock-agent-runtime:Retrieve       (read-only KB search)
   - bedrock-runtime:Converse             (candidate models + judge)
 
-It mimics the Bedrock Agent orchestration used by the live agent: the agent
+It mimics the orchestration of the agent: the agent
 instruction + orchestration guidelines as the system prompt, the knowledge base
 exposed as a search tool (5 results per search), temperature 1.0, and a stop
 sequence of </answer>.
@@ -42,11 +41,10 @@ RESULTS = HERE / "results"
 RESULTS.mkdir(exist_ok=True)
 
 # Environment-specific settings come from environment variables so no account or resource IDs live in the repo.
-#   BENCH_AWS_PROFILE      AWS CLI profile for the account that owns the agent (optional, default credentials otherwise)
-#   BENCH_REGION           region of the agent and knowledge base (default ap-southeast-2)
+#   BENCH_AWS_PROFILE      AWS CLI profile for the account that owns the knowledge base (optional, default credentials otherwise)
+#   BENCH_REGION           region of the knowledge base (default ap-southeast-2)
 #   BENCH_KB_ID            knowledge base ID the agent uses
-#   BENCH_AGENT_ID         agent ID (only used to read the live instruction)
-#   BENCH_AGENT_VERSION    agent version to copy the instruction from (the version behind the alias in use)
+# The instruction is agent/system_prompt.txt, or results/agent_instruction.txt when that file exists.
 PROFILE = os.environ.get("BENCH_AWS_PROFILE") or None
 REGION = os.environ.get("BENCH_REGION", "ap-southeast-2")
 
@@ -59,8 +57,6 @@ def _required(name):
 
 
 KB_ID = _required("BENCH_KB_ID")
-AGENT_ID = os.environ.get("BENCH_AGENT_ID", "")
-AGENT_VERSION = os.environ.get("BENCH_AGENT_VERSION", "")
 KB_RESULTS = 5       # Bedrock Agents default for an attached KB
 MAX_TOKENS = 2048    # matches BedrockChatManager.java
 TEMPERATURE = 1.0    # matches the agent's ORCHESTRATION inferenceConfiguration
@@ -89,7 +85,6 @@ _session = boto3.Session(profile_name=PROFILE, region_name=REGION)
 _cfg = Config(read_timeout=180, connect_timeout=10, retries={"max_attempts": 1})
 _br = _session.client("bedrock-runtime", config=_cfg)
 _ag = _session.client("bedrock-agent-runtime", config=_cfg)
-_ba = _session.client("bedrock-agent", config=_cfg)
 
 _lock = threading.Lock()
 RETRYABLE = ("ThrottlingException", "ServiceUnavailableException", "ModelTimeoutException",
@@ -173,15 +168,11 @@ KB_TOOL = {
 
 
 def get_instruction():
+    # results/agent_instruction.txt keeps the instruction of an earlier run (it was read from the Classic agent)
     p = RESULTS / "agent_instruction.txt"
     if p.exists():
         return p.read_text(encoding="utf-8")
-    if not (AGENT_ID and AGENT_VERSION):
-        sys.exit("Set BENCH_AGENT_ID and BENCH_AGENT_VERSION, or place the instruction text in results/agent_instruction.txt")
-    r = _ba.get_agent_version(agentId=AGENT_ID, agentVersion=AGENT_VERSION)
-    ins = r["agentVersion"]["instruction"]
-    p.write_text(ins, encoding="utf-8")
-    return ins
+    return (HERE.parent.parent.parent / "agent" / "system_prompt.txt").read_text(encoding="utf-8")
 
 
 def build_system_prompt():

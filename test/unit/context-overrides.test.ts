@@ -35,11 +35,11 @@ describe('applyContextOverrides', () => {
 
   it('applies comma separated lists and lets an empty string clear a list', () => {
     const result = applyContextOverrides(
-      appWith({ bedrockAgentIds: 'AAAAAAAAAA, BBBBBBBBBB', bedrockKnowledgeBaseIds: '' }),
+      appWith({ bedrockAgentRuntimeIds: 'relay_A-AbCdEfGhIj, relay_B-*' }),
       mockDemoConfig
     );
-    expect(result.bedrock?.agentIds).toEqual(['AAAAAAAAAA', 'BBBBBBBBBB']);
-    expect(result.bedrock?.knowledgeBaseIds).toEqual([]);
+    expect(result.bedrock?.agentRuntimeIds).toEqual(['relay_A-AbCdEfGhIj', 'relay_B-*']);
+    expect(applyContextOverrides(appWith({ bedrockAgentRuntimeIds: '' }), mockDemoConfig).bedrock?.agentRuntimeIds).toEqual([]);
   });
 
   it('leaves the optional blocks off when no override is set', () => {
