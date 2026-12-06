@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import Config
+from .gazetteer import load_gazetteer
 from .sessions import SessionStore
 from .stations import load_directory
 from .tools import Invocation, build_tools
@@ -106,6 +107,9 @@ def make_session_factory(config: Config, system_prompt: str, *, strands: Any = N
     directory = load_directory()
     if directory is None:
         logger.warning(json.dumps({"event": "fire_station_directory_missing"}))
+    gazetteer = load_gazetteer()
+    if gazetteer is None:
+        logger.warning(json.dumps({"event": "gazetteer_missing"}))
     lambda_client = boto3_module.client("lambda", region_name=config.region)
     kb_client = boto3_module.client("bedrock-agent-runtime", region_name=config.region)
 
@@ -121,6 +125,7 @@ def make_session_factory(config: Config, system_prompt: str, *, strands: Any = N
             current=lambda: box["current"],
             tool=strands.tool,
             stations=directory,
+            gazetteer=gazetteer,
         )
         model = BedrockModel(model_id=config.model_id, region_name=config.region, temperature=1.0)
         agent = strands.Agent(model=model, system_prompt=system_prompt, tools=tools, callback_handler=None)
