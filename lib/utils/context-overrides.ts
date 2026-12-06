@@ -66,6 +66,13 @@ export function applyContextOverrides(
       knowledgeBaseNameSuffix:
         nonEmptyString(app.node.tryGetContext('bedrockKnowledgeBaseNameSuffix')) ?? base?.knowledgeBaseNameSuffix,
       removalPolicy: stringOrUndefined(app.node.tryGetContext('bedrockStackRemovalPolicy')) ?? base?.removalPolicy,
+      agentRuntime: {
+        ...base?.agentRuntime,
+        enabled: parseContextBoolean(app.node.tryGetContext('agentRuntimeEnabled')) ?? base?.agentRuntime?.enabled,
+        modelId: nonEmptyString(app.node.tryGetContext('agentRuntimeModelId')) ?? base?.agentRuntime?.modelId,
+        knowledgeBaseResults:
+          parseContextNumber(app.node.tryGetContext('agentRuntimeKnowledgeBaseResults')) ?? base?.agentRuntime?.knowledgeBaseResults,
+      },
       documentsBucket: {
         ...base?.documentsBucket,
         versioned: parseContextBoolean(app.node.tryGetContext('bedrockDocumentsVersioned')) ?? base?.documentsBucket?.versioned,

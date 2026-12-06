@@ -41,3 +41,12 @@ export const KB_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/;
 
 /** Name of the ArcGIS credentials secret when bedrockStack.arcgis.secretName is unset (the tak-infra name) */
 export const DEFAULT_ARCGIS_SECRET_NAME = 'tak-arcgis-credentials';
+
+/** Inference profile of the RELAY agent (Claude Sonnet 5.5, Australia geography) */
+export const DEFAULT_AGENT_MODEL_ID = 'au.anthropic.claude-sonnet-5-5';
+
+/** Passages the knowledge base search of the agent returns, the value the Classic agent is configured with */
+export const DEFAULT_KNOWLEDGE_BASE_RESULTS = 8;
+
+/** Idle time after which an AgentCore Runtime session is dropped: the Classic agent forgets after 30 minutes */
+export const AGENT_RUNTIME_IDLE_SECONDS = 1800;

@@ -43,7 +43,7 @@ OLD = ("- For any question about **travel time, drive time, route, or ETA** betw
        "if needed \u2014 one anchored near the origin, one near the midpoint, and one near the destination \u2014 with a radius_km of 100 each. "
        "Combine all results and provide a practical answer including normal drive time and any current delays. Never refuse travel time "
        "questions \u2014 they are operationally relevant for resource deployment and response planning.")
-NEW = next(l for l in (ROOT / "scripts/bedrock/nz_rag_responder.txt").read_text(encoding="utf-8").split("\n")
+NEW = next(l for l in (ROOT / "agent/system_prompt.txt").read_text(encoding="utf-8").split("\n")
            if l.startswith("- For any question about **travel time"))
 if not any(l.startswith("- For any question about **travel time") for l in instr.split("\n")):
     sys.exit("The instruction in results/agent_instruction.txt has no travel-time rule to replace")

@@ -27,7 +27,7 @@ The knowledge base is created by the stack (`lib/constructs/bedrock-knowledge-ba
 ```bash
 python3 scripts/bedrock/setup-bedrock-agent.py --environment Prod --profile my-aws-profile \
   --kb-name nema-cdem --extra-kb-name other-kb \
-  --agent-name "Example Bot" --system-prompt-file scripts/bedrock/nz_rag_responder.txt
+  --agent-name "Example Bot" --system-prompt-file agent/system_prompt.txt
 ```
 
 Every name given must be in `bedrockStack.knowledgeBases`.
@@ -37,7 +37,7 @@ python3 scripts/bedrock/setup-bedrock-agent.py \
   --environment Test \
   --kb-name nema-cdem \
   --agent-name "NEMA CDEM Bot" \
-  --system-prompt-file scripts/bedrock/nz_rag_responder.txt \
+  --system-prompt-file agent/system_prompt.txt \
   [--profile my-aws-profile] \
   [--region ap-southeast-2]
 ```

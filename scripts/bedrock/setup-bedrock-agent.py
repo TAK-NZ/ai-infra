@@ -565,7 +565,7 @@ def main():
     parser.add_argument("--extra-kb-name", action="append", default=[], help="Another knowledge base to attach to the same agent (repeatable), e.g. a shared knowledge base. Must also be in bedrockStack.knowledgeBases.")
     parser.add_argument("--agent-name", required=True, help="Bedrock Agent display name")
     parser.add_argument("--system-prompt", default=None, help="Agent instruction text")
-    parser.add_argument("--system-prompt-file", default=None, help="Path to file containing agent instruction (e.g. nz_rag_responder.txt)")
+    parser.add_argument("--system-prompt-file", default=None, help="Path to file containing agent instruction (e.g. agent/system_prompt.txt)")
     parser.add_argument("--ssm-prefix", default=None, help="SSM parameter prefix (default: /tak/<environment-lowercase>)")
     parser.add_argument("--profile", default=None, help="AWS profile name")
     parser.add_argument("--region", default=None, help=f"Region of the AiInfraBedrock stack and the agent (default: {DEFAULT_REGION}). Must equal bedrock.region in cdk.json")

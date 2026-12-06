@@ -84,6 +84,7 @@ Exported as `TAK-<stackName>-AiInfraBedrock-<Name>`.
 | Agent id and alias id (printed by the agent script, kept in SSM, not an output) | `cdk.json` `bedrock.agentIds`, and `agentId` and `agentAliasId` in `bots.yaml` |
 | `BedrockDocumentsBucketName`, `BedrockKmsKeyArn`, `BedrockGeoJsonLambdaArn`, `BedrockArcGisLambdaArn`, `BedrockKb<Name>DataSourceId` | Read by the scripts. Not copied anywhere |
 | `BedrockArcGisSecretArn` | Information for the operator who sets the secret value |
+| `BedrockAgentRuntimeArn`, `BedrockAgentRuntimeId` | Only with `bedrockStack.agentRuntime.enabled`: the AgentCore Runtime of the RELAY agent. `agentRuntimeArn` in `bots.yaml` follows with the bot client ([roadmap/AGENTCORE-MIGRATION.md](roadmap/AGENTCORE-MIGRATION.md)) |
 ### Layout per environment
 | Environment | Bot stack | Bedrock stack |
 |---|---|---|

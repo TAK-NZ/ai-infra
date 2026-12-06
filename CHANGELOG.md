@@ -11,6 +11,12 @@
 ## Version History
 
 ### Pending Release
+#### AgentCore Runtime agent (step 1 of #3)
+- :tada: `agent/`: the RELAY agent as a Strands agent for AgentCore Runtime (Python, `BedrockAgentCoreApp`, arm64 image). It has the same tools as the Classic agent (knowledge base search, GeoJSON, place, route, address, map marker) with the Lambdas and the knowledge base of the Bedrock stack, per-session history with a 30 minute idle limit, and a limit of 8 tool calls per request
+- :tada: `bedrockStack.agentRuntime` (`enabled`, `modelId`, `knowledgeBaseResults`; contexts `agentRuntimeEnabled`, `agentRuntimeModelId`, `agentRuntimeKnowledgeBaseResults`) adds the runtime, its execution role and the outputs `BedrockAgentRuntimeArn` and `BedrockAgentRuntimeId` to the Bedrock stack. Off when unset, so no deploy changes. The image is built from `agent/` by CDK
+- :rocket: The system prompt moved from `scripts/bedrock/nz_rag_responder.txt` to `agent/system_prompt.txt`, the one file both the Classic script and the agent read
+- :white_check_mark: 24 Python tests for the agent (tools, Lambda event format, knowledge base search, marker checks, sessions, wiring) and CDK tests for the runtime, its role, validation and overrides
+- :pencil2: docs/roadmap/AGENTCORE-MIGRATION.md is rewritten: decisions, contract, steps and the acceptance criteria that are fixed before the first comparison
 #### Docs: group activation, single instance and reachability results
 - :pencil2: docs/DESIGN.md open items 1, 2, 4 and 6 and docs/OPEN-POINTS.md record what the Test logs of 2026-12-04 and a read-only look at Demo's Authentik showed: groups added after the first login arrive active, the recheck sees a removal, the bot always enrolls with `version=3`, deploys do not overlap two sessions, and everyone on Demo shares a group with the bot
 #### Docs: Demo's Bedrock resources moved

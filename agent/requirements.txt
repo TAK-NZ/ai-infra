@@ -1,0 +1,4 @@
+# Pinned: the image must build the same way every time.
+strands-agents==1.69.0
+bedrock-agentcore==1.30.0
+boto3==1.44.19

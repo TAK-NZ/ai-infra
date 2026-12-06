@@ -42,7 +42,7 @@ python3 scripts/bedrock/setup-bedrock-agent.py \
   --environment Demo \
   --kb-name nema-cdem \
   --agent-name "NEMA CDEM Bot" \
-  --system-prompt-file scripts/bedrock/nz_rag_responder.txt \
+  --system-prompt-file agent/system_prompt.txt \
   --region ap-southeast-2
 ```
 Add `--profile <profile>` when needed. The script prints the agent id and the alias id and writes them to SSM. The service role is `BedrockAgentRole-nema-cdem-ap-southeast-2`, so the legacy role of the `us-west-2` agent is not reused.
