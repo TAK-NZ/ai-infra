@@ -159,5 +159,3 @@ dist
 service/node_modules
 service/dist
 
-# Written by scripts/github/check-breaking-changes.sh
-stack-diff.txt

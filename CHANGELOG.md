@@ -18,6 +18,13 @@
 - :pencil2: `docs/roadmap/AGENT-PROMPT-TUNING.md` records the criteria (fixed before the first measurement), four rounds with a three-run baseline and the decision. **The earlier figure that 55 % of the answers contain unsupported claims was wrong**: that judging saw ten shared passages, not the passages the agent retrieved. With the evidence the agent saw the unchanged prompt is flagged on 4 to 7 % of the answers and the new prompt on 5 to 6 %, so the flag rate did not improve (criterion 3 failed twice and is recorded as failed). The flags that remain are on a few questions in every variant (for example the Invercargill station entry that is not among the 8 passages retrieved)
 - :white_check_mark: 14 Python tests for the pure functions of `prompt_eval.py`: valid markers, the numbers of a label, the questions the knowledge base does not hold and every criterion passing and failing
 - :rocket: `package.json` and `service/package.json` are 1.0.1, so the bot image tag is `bot-1.0.1-r3` and the Demo bot restarts once. The bot code is unchanged
+- :rocket: Replace the Demo Testing Pipeline with a plain Demo Deployment. Demo stays on the `dev-test` profile and is no longer switched to the prod profile and back on every push to main. Removes the revert step, the `DEMO_TEST_DURATION` wait, the Bedrock allow-list overrides of the prod window and the placeholder test. One `BEDROCK_CONTEXT` and one `BOT_CONTEXT` feed every synth and deploy
+- :bug: Fix the change-set validation, which never ran: creating the change set failed with a template format error and the script still printed "No resource replacements detected". `validate-changeset.sh` now takes the template that `cdk synth` wrote, blocks any resource delete (change action `Remove`), and ignores removals of `AWS::Lambda::Version`. It checks the Bedrock stack and the bot stack in both Demo and Production Deployment
+- :tada: Add `.github/accepted-deletes.txt`. A delete passes only when its logical ID is listed there, through a reviewed pull request
+- :rocket: Remove the `[force-deploy]` commit message override and the unused `force_deploy` dispatch input. No commit message is interpolated into a shell command any more
+- :rocket: Remove `scripts/github/check-breaking-changes.sh`, its step in `cdk-test.yml` and its `stack-diff.txt` entry in `.gitignore`. In CI it compared against no deployed stack
+- :rocket: Stop running the CDK tests and the Demo and Production image builds on every push or tag as their own workflows. They still run on pull requests and inside the deployment workflows
+- :pencil2: Update `docs/AWS_GITHUB_SETUP.md` sections 5, 6, 7.3, 9 and 10, and the AgentCore migration note
 
 ### v1.0.0 - 2026-12-06
 #### Version 1.0.0
