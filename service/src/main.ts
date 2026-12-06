@@ -41,7 +41,7 @@ async function main(): Promise<void> {
     config = await loadConfigFromS3(new S3ConfigSource(), env.configBucket, env.configKey, { secretPrefix: env.secretPrefix });
   } catch (error) {
     if (error instanceof ConfigError) log.error('Bot config is not valid', { violations: error.violations });
-    else log.error('Bot config could not be loaded', { message: (error as Error).message, bucket: env.configBucket, key: env.configKey });
+    else log.error('Bot config could not be loaded', { error: (error as Error).message, bucket: env.configBucket, key: env.configKey });
     process.exit(1);
   }
 
@@ -76,7 +76,7 @@ async function main(): Promise<void> {
     try {
       utimesSync(env.heartbeatFile, now, now);
     } catch (error) {
-      log.warn('Heartbeat write failed', { message: (error as Error).message });
+      log.warn('Heartbeat write failed', { error: (error as Error).message });
     }
   }, HEARTBEAT_INTERVAL_MS);
 

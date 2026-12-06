@@ -42,7 +42,7 @@ def parse_response(raw: bytes) -> dict:
         return {"text": raw.decode("utf-8", errors="replace"), "markers": [], "tools": [], "malformed": True}
     if not isinstance(body, dict) or "text" not in body:
         return {"text": json.dumps(body), "markers": [], "tools": [], "malformed": True}
-    return {"text": str(body["text"]), "markers": body.get("markers") or [], "tools": body.get("tools") or [], "malformed": False}
+    return {"text": str(body["text"]), "markers": body.get("markers") or [], "tools": body.get("tools") or [], "usage": body.get("usage") or {}, "runtimeMs": body.get("durationMs"), "malformed": False}
 
 
 def ask(client, runtime_arn: str, runtime_session: str, question: str) -> dict:
@@ -95,7 +95,10 @@ def main(argv=None) -> int:
                 continue
             times.append(result["seconds"])
             flag = "  [unexpected response shape]" if result["malformed"] else ""
-            print(f"({result['seconds']:.1f}s) tools={result['tools']} markers={len(result['markers'])}{flag}")
+            usage = result.get("usage") or {}
+            tokens = f" tokens={usage.get('inputTokens', 0)}/{usage.get('outputTokens', 0)}" if usage else ""
+            inside = f" runtime={result['runtimeMs'] / 1000:.1f}s" if result.get("runtimeMs") else ""
+            print(f"({result['seconds']:.1f}s{inside}) tools={result['tools']} markers={len(result['markers'])}{tokens}{flag}")
             text = result["text"]
             print(text if len(text) <= MAX_ANSWER_CHARS else text[:MAX_ANSWER_CHARS] + "...")
             for marker in result["markers"]:

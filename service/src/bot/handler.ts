@@ -26,6 +26,8 @@ export interface ChatHandlerDeps {
   /** Returns false when nothing was sent (not connected or not ready) */
   send: (xml: string) => boolean;
   isReady: () => boolean;
+  /** `classic` or `agentcore`, for the log line of each agent call */
+  agentType?: string;
   limits: Limits;
   log: Logger;
   now?: () => Date;
@@ -55,7 +57,7 @@ export class ChatHandler {
       event = parseEvent(xml);
     } catch (error) {
       if (error instanceof CotParseError) this.deps.log.debug('Ignored unparseable event', { reason: error.message });
-      else this.deps.log.warn('Failed to parse event', { message: (error as Error).message });
+      else this.deps.log.warn('Failed to parse event', { error: (error as Error).message });
       return;
     }
     this.handleEvent(event);
@@ -107,7 +109,9 @@ export class ChatHandler {
     const { agent, bot, log } = this.deps;
     let reply: string | undefined;
     let failure: unknown;
+    const agentType = this.deps.agentType ?? 'unknown';
     for (let attempt = 1; attempt <= AGENT_ATTEMPTS && reply === undefined; attempt++) {
+      const started = Date.now();
       try {
         reply = await agent.invoke({
           sessionId: sessionIdFor(this.deps.botName, chat.senderUid),
@@ -117,16 +121,17 @@ export class ChatHandler {
               ? createMarker(call.params, { destUid: chat.senderUid, send: this.deps.send, ...(this.deps.now ? { now: this.deps.now } : {}) })
               : JSON.stringify({ status: 'error', report: `Unknown function: ${call.name}` }),
         });
+        log.info('Agent replied', { agentType, attempt, durationMs: Date.now() - started, replyChars: reply.length });
       } catch (error) {
         failure = error;
-        log.error('Agent call failed', { attempt, attempts: AGENT_ATTEMPTS, message: (error as Error).message });
+        log.error('Agent call failed', { agentType, attempt, attempts: AGENT_ATTEMPTS, durationMs: Date.now() - started, error: (error as Error).message });
       }
     }
     reply ??= describeFailure(failure);
     try {
       if (!this.deps.send(buildChat(chat, reply, bot, this.deps.now?.()))) log.warn('Reply not sent: not connected');
     } catch (error) {
-      log.error('Failed to send the reply', { message: (error as Error).message });
+      log.error('Failed to send the reply', { error: (error as Error).message });
     }
   }
 }

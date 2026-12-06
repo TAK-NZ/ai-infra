@@ -37,7 +37,10 @@ bot (ECS)  --InvokeAgentRuntime {prompt}-->  AgentCore Runtime  (relay_<name>, c
 
 Contract between the bot and the runtime: the request is `{"prompt": "<text with the location prefix>"}` with the
 runtime session id of the sender. The response is `{"text": "...", "markers": [{type, callsign, lat, lon, iconsetpath?}],
-"tools": ["route_between", ...]}`. A tool call limit of 8 per request stops a loop.
+"tools": ["route_between", ...], "usage": {"inputTokens", "outputTokens"}, "durationMs"}`. The bot reads `text` and `markers`; the rest is
+for measuring. A tool call limit of 8 per request stops a loop. Each request also writes one JSON line to the runtime log:
+`{"event": "agent_request", "outcome": "ok", "session", "durationMs", "tools", "markers", "inputTokens", "outputTokens", "replyChars"}`,
+never the question or the answer.
 
 ### Marker tool
 

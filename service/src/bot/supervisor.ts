@@ -106,6 +106,7 @@ export class BotSupervisor {
       botName: bot.botName,
       bot: this.identity,
       agent: deps.agent,
+      agentType: bot.agentType,
       send: (xml) => this.send(xml),
       isReady: () => this.isReady,
       limits: new Limits(deps.limits, this.now),
@@ -213,14 +214,14 @@ export class BotSupervisor {
       try {
         const result = await this.ensureCertificate();
         if (this.stopped) return;
-        if (result.error) log.warn('Certificate renewal failed, keeping the stored certificate', { message: result.error.message });
+        if (result.error) log.warn('Certificate renewal failed, keeping the stored certificate', { error: result.error.message });
         this.credentials = result.credentials;
         this.certTimer = setInterval(() => void this.checkCertificate(), this.timing.certCheckMs);
         this.connect();
         return;
       } catch (error) {
         const delay = backoffDelay(attempt, this.timing.enrollRetryMinMs, this.timing.enrollRetryMaxMs);
-        log.error('Certificate enrollment failed', { message: (error as Error).message, retryInMs: delay });
+        log.error('Certificate enrollment failed', { error: (error as Error).message, retryInMs: delay });
         await this.sleep(delay);
       }
     }
@@ -230,14 +231,14 @@ export class BotSupervisor {
     if (this.stopped) return;
     try {
       const result = await this.ensureCertificate();
-      if (result.error) this.deps.log.warn('Certificate renewal failed, keeping the stored certificate', { message: result.error.message });
+      if (result.error) this.deps.log.warn('Certificate renewal failed, keeping the stored certificate', { error: result.error.message });
       if (result.enrolled) {
         this.credentials = result.credentials;
         this.deps.log.info('Certificate renewed, reconnecting');
         this.connect();
       }
     } catch (error) {
-      this.deps.log.error('Certificate check failed', { message: (error as Error).message });
+      this.deps.log.error('Certificate check failed', { error: (error as Error).message });
     }
   }
 
@@ -263,7 +264,7 @@ export class BotSupervisor {
       try {
         this.handler.handle(xml);
       } catch (error) {
-        log.error('Failed to handle an event', { message: (error as Error).message });
+        log.error('Failed to handle an event', { error: (error as Error).message });
       }
     });
     connection.on('close', () => {
@@ -297,7 +298,7 @@ export class BotSupervisor {
       missing = await this.missingGroups();
     } catch (error) {
       if (connection !== this.connection) return;
-      log.error('Group check failed, the bot stays not ready', { message: (error as Error).message });
+      log.error('Group check failed, the bot stays not ready', { error: (error as Error).message });
       connection.reconnect();
       return;
     }
@@ -335,7 +336,7 @@ export class BotSupervisor {
       }
     } catch (error) {
       // A failed lookup says nothing about membership, so the state stays as it is.
-      this.deps.log.warn('Group re-check failed', { message: (error as Error).message });
+      this.deps.log.warn('Group re-check failed', { error: (error as Error).message });
     }
     if (connection === this.connection && connection.connected) this.scheduleRecheck(connection);
   }

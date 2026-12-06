@@ -4,7 +4,7 @@ import { AgentTimeoutError, MSG_UNAVAILABLE } from '../../src/agent/agent-client
 import { BotSupervisor, type SupervisorTiming } from '../../src/bot/supervisor.js';
 import type { ResolvedBot } from '../../src/config/load.js';
 import type { LimitsConfig } from '../../src/config/schema.js';
-import { silentLogger } from '../../src/log.js';
+import { createLogger, silentLogger, type Logger } from '../../src/log.js';
 import type { CertStore, StoredCredentials } from '../../src/tak/cert-store.js';
 import { parseEvent } from '../../src/tak/cot.js';
 import { enroll as realEnroll, type EnrollOptions, type EnrollResult } from '../../src/tak/enroll.js';
@@ -46,7 +46,7 @@ interface Harness {
 
 const running: Harness[] = [];
 
-async function start(options: { groups?: GroupEntry[]; bot?: Partial<ResolvedBot>; limits?: LimitsConfig; agent?: AgentScript; rejectEnrollments?: number; store?: CertStore; enroll?: (options: EnrollOptions) => Promise<EnrollResult> } = {}): Promise<Harness> {
+async function start(options: { log?: Logger; groups?: GroupEntry[]; bot?: Partial<ResolvedBot>; limits?: LimitsConfig; agent?: AgentScript; rejectEnrollments?: number; store?: CertStore; enroll?: (options: EnrollOptions) => Promise<EnrollResult> } = {}): Promise<Harness> {
   const tak = await FakeTakServer.start({ groups: options.groups ?? TEAM_1 });
   tak.rejectEnrollments = options.rejectEnrollments ?? 0;
   const agent = new FakeAgent(options.agent);
@@ -59,7 +59,7 @@ async function start(options: { groups?: GroupEntry[]; bot?: Partial<ResolvedBot
     enroll: options.enroll,
     passwords: { get: async () => 'secret' },
     agent,
-    log: silentLogger,
+    log: options.log ?? silentLogger,
     timing: FAST,
     onReadyChange: (ready) => readyChanges.push(ready),
   });
@@ -185,6 +185,30 @@ describe('chat handling', () => {
     assert.deepEqual(h.agent.requests.map((r) => r.text), ['[User: Alice, Location: -41.28, 174.77] hello', '[User: Alice] hello', '[User: Alice] hello']);
   });
 
+  it('logs each agent call with the agent type and the time, and not the question or the answer', async () => {
+    const lines: string[] = [];
+    const h = await start({ log: createLogger('info', {}, (line) => lines.push(line)), bot: { agentType: 'agentcore' }, agent: () => 'a secret answer' });
+    await ready(h);
+    h.tak.push(chatEvent({ remarks: 'a secret question', uid0: 'ANDROID-1234', sourceId: 'SOURCE-9' }));
+    await h.tak.waitFor((xml) => xml.includes('a secret answer'));
+    const call = lines.map((line) => JSON.parse(line) as Record<string, unknown>).find((entry) => entry.message === 'Agent replied')!;
+    assert.equal(call.agentType, 'agentcore');
+    assert.equal(call.attempt, 1);
+    assert.equal(call.replyChars, 'a secret answer'.length);
+    assert.equal(typeof call.durationMs, 'number');
+    assert.ok(!lines.some((line) => line.includes('a secret question') || line.includes('a secret answer')));
+  });
+  it('logs a failed agent call with the agent type and the time', async () => {
+    const lines: string[] = [];
+    const h = await start({ log: createLogger('info', {}, (line) => lines.push(line)), agent: () => { throw new Error('boom'); } });
+    await ready(h);
+    h.tak.push(chatEvent({ remarks: 'ping', uid0: 'ANDROID-1234', sourceId: 'SOURCE-9' }));
+    await h.tak.waitFor((xml) => xml.includes('boom'));
+    const failures = lines.map((line) => JSON.parse(line) as Record<string, unknown>).filter((entry) => entry.message === 'Agent call failed');
+    assert.equal(failures.length, 2);
+    assert.equal(failures[0]!.agentType, 'classic');
+    assert.equal(typeof failures[0]!.durationMs, 'number');
+  });
   it('retries a failed agent call once', async () => {
     const h = await start({
       agent: (_request, attempt) => {
