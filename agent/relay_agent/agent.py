@@ -1,5 +1,8 @@
 """Builds the Strands agent and turns one request into the response the bot reads."""
+import json
+import logging
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +25,46 @@ You will ALWAYS follow the below guidelines when you are answering a question:
 
 MAX_PROMPT_CHARS = 8000
 
+logger = logging.getLogger("relay_agent")
+
+
+def configure_logging() -> None:
+    """One JSON line per request on stdout, next to the lines of the AgentCore SDK. Without a handler the lines would be lost."""
+    if not logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(message)s"))
+        logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+
+
+def log_request(session_id: str, outcome: str, started: float, answer: dict[str, Any] | None = None, error: Exception | None = None) -> None:
+    """What happened, never the question or the answer: the tools, the counts, the time and the tokens."""
+    line: dict[str, Any] = {
+        "event": "agent_request",
+        "outcome": outcome,
+        "session": session_id,
+        "durationMs": round((time.monotonic() - started) * 1000),
+    }
+    if answer is not None:
+        usage = answer.get("usage") or {}
+        line.update(
+            tools=answer["tools"],
+            markers=len(answer["markers"]),
+            inputTokens=usage.get("inputTokens", 0),
+            outputTokens=usage.get("outputTokens", 0),
+            replyChars=len(answer["text"]),
+        )
+    if error is not None:
+        line["error"] = type(error).__name__
+    logger.info(json.dumps(line))
+
+
+def _usage(agent: Any) -> dict[str, int]:
+    """Tokens used so far by this agent. The metrics add up over the life of the agent, not per request."""
+    usage = getattr(getattr(agent, "event_loop_metrics", None), "accumulated_usage", None) or {}
+    return {"inputTokens": int(usage.get("inputTokens", 0)), "outputTokens": int(usage.get("outputTokens", 0))}
+
 
 def load_system_prompt(path: str) -> str:
     return Path(path).read_text(encoding="utf-8").rstrip() + GUIDELINES
@@ -39,8 +82,15 @@ class RelayAgent:
         invocation = Invocation()
         self._box["current"] = invocation
         with self.lock:
+            before = _usage(self.agent)
             result = self.agent(prompt)
-        return {"text": str(result).strip(), "markers": invocation.markers, "tools": invocation.tools_used}
+            after = _usage(self.agent)
+        return {
+            "text": str(result).strip(),
+            "markers": invocation.markers,
+            "tools": invocation.tools_used,
+            "usage": {key: after[key] - before[key] for key in before},
+        }
 
 
 def make_session_factory(config: Config, system_prompt: str, *, strands: Any = None, boto3_module: Any = None):
@@ -76,9 +126,19 @@ def make_session_factory(config: Config, system_prompt: str, *, strands: Any = N
 
 def handle(store: SessionStore, payload: dict[str, Any], session_id: str) -> dict[str, Any]:
     """One request of the bot: `{"prompt": text}` in, `{"text", "markers", "tools"}` out."""
+    started = time.monotonic()
     prompt = str(payload.get("prompt") or "").strip()
     if prompt == "":
+        log_request(session_id, "rejected_empty", started)
         return {"text": "Error: the request has no prompt", "markers": [], "tools": []}
     if len(prompt) > MAX_PROMPT_CHARS:
+        log_request(session_id, "rejected_too_long", started)
         return {"text": "Error: the request is too long", "markers": [], "tools": []}
-    return store.get(session_id).ask(prompt)
+    try:
+        answer = store.get(session_id).ask(prompt)
+    except Exception as error:
+        log_request(session_id, "error", started, error=error)
+        raise
+    answer["durationMs"] = round((time.monotonic() - started) * 1000)
+    log_request(session_id, "ok", started, answer)
+    return answer

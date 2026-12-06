@@ -11,6 +11,10 @@
 ## Version History
 
 ### Pending Release
+#### Log every agent call
+- :rocket: The bot logs `Agent replied` for every successful agent call (`agentType`, `attempt`, `durationMs`, `replyChars`) and adds `agentType` and `durationMs` to `Agent call failed`. The runtime writes one `agent_request` JSON line per request: session, outcome, duration, tools, marker count, tokens and reply length, without the question or the answer. The runtime response gains `usage` and `durationMs`, which the bot ignores
+- :bug: 13 log calls passed their error text in a field called `message`, which replaced the log message (the line read `read ECONNRESET` instead of `TAK connection error`). The field is now `error`, and the logger puts `time`, `level` and `message` last so a field cannot replace them again
+- :white_check_mark: Tests for the bot's call log, the logger, the token difference per request and the runtime's log line
 #### AgentCore Runtime bot client (step 2 of #3)
 - :tada: `AgentCoreAgentClient` calls the runtime with `InvokeAgentRuntime` and sends the markers the runtime queued, to the requester only. A marker the bot cannot send adds a line to the reply. Same 60 second call limit as the Classic client
 - :tada: `bots.yaml`: `agentType` (`classic` or `agentcore`, default `classic`) and `agentRuntimeArn`. `agentId` and `agentAliasId` are now needed only for `classic`; existing files stay valid. The validator rejects a missing key for the chosen type and a runtime in another region than the bot

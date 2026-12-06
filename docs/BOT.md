@@ -50,6 +50,8 @@ Classic `InvokeAgent` returns no token counts, so the cap is a call budget.
 
 A bot is ready when it is connected and every configured group is present and active in `GET /Marti/api/groups/all`. Group membership is fixed at login, so a bot that is not ready drops its connection and retries with backoff: 5 s doubling to 5 min, up to 20 % jitter, reset only once the bot is ready. While ready the check runs every 5 minutes. A failed lookup keeps the current state. A group removed later makes the bot not ready the same way. A not-ready bot raises `BotsNotReady`.
 
+Every agent call leaves one log line: `Agent replied` with `agentType` (`classic` or `agentcore`), `attempt`, `durationMs` and `replyChars`, or `Agent call failed` with the same fields and the `error` text. Neither carries the question or the answer. With AgentCore, the runtime writes a matching `agent_request` line to `/aws/bedrock-agentcore/runtimes/<runtime id>-DEFAULT` with the session id, the outcome, the tools, the marker count and the tokens (see [roadmap/AGENTCORE-MIGRATION.md](roadmap/AGENTCORE-MIGRATION.md)).
+
 Group changes in Authentik can take about 4 minutes to reach TAK Server, and the LDAP outpost caches accepted passwords for up to 5 minutes. Enrollment failures retry from 30 s doubling to 5 min and add no certificate record.
 
 ## Certificate

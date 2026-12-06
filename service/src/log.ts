@@ -23,7 +23,8 @@ export function createLogger(
 ): Logger {
   const emit = (at: LogLevel, message: string, fields?: Record<string, unknown>): void => {
     if (ORDER[at] < ORDER[level]) return;
-    write(JSON.stringify({ time: new Date().toISOString(), level: at, message, ...base, ...fields }));
+    // The reserved keys go last: a field that happens to be called `message` must not replace the message
+    write(JSON.stringify({ ...base, ...fields, time: new Date().toISOString(), level: at, message }));
   };
   return {
     debug: (m, f) => emit('debug', m, f),

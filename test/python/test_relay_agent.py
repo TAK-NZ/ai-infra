@@ -264,6 +264,85 @@ class HandleTest(unittest.TestCase):
         self.assertIn("linux/arm64", dockerfile)
 
 
+class LoggingTest(unittest.TestCase):
+    class Metrics:
+        def __init__(self):
+            self.accumulated_usage = {"inputTokens": 0, "outputTokens": 0, "totalTokens": 0}
+
+    class MeteredAgent:
+        """Adds its tokens to the totals like Strands does: the metrics add up over all requests."""
+
+        def __init__(self, tokens):
+            self.event_loop_metrics = LoggingTest.Metrics()
+            self.tokens = list(tokens)
+
+        def __call__(self, prompt):
+            used_in, used_out = self.tokens.pop(0)
+            self.event_loop_metrics.accumulated_usage["inputTokens"] += used_in
+            self.event_loop_metrics.accumulated_usage["outputTokens"] += used_out
+            return "the secret answer"
+
+    def relay(self, tokens=((100, 10), (50, 5))):
+        return agent_module.RelayAgent(self.MeteredAgent(tokens), {"current": Invocation()})
+
+    def test_the_tokens_of_a_request_are_the_difference_of_the_running_totals(self):
+        relay = self.relay()
+        self.assertEqual(relay.ask("one")["usage"], {"inputTokens": 100, "outputTokens": 10})
+        self.assertEqual(relay.ask("two")["usage"], {"inputTokens": 50, "outputTokens": 5})
+
+    def test_an_agent_without_metrics_reports_zero_tokens(self):
+        class Plain:
+            def __call__(self, prompt):
+                return "x"
+        relay = agent_module.RelayAgent(Plain(), {"current": Invocation()})
+        self.assertEqual(relay.ask("q")["usage"], {"inputTokens": 0, "outputTokens": 0})
+
+    def test_logs_one_json_line_per_request_without_the_question_or_the_answer(self):
+        class Store:
+            def __init__(self, relay):
+                self.relay = relay
+
+            def get(self, session_id):
+                return self.relay
+
+        relay = self.relay()
+        relay._box["current"].tools_used.append("find_place")
+        store = Store(relay)
+        with self.assertLogs("relay_agent", level="INFO") as captured:
+            result = agent_module.handle(store, {"prompt": "a secret question"}, "s-abc")
+        self.assertEqual(len(captured.records), 1)
+        line = json.loads(captured.records[0].getMessage())
+        self.assertEqual(line["event"], "agent_request")
+        self.assertEqual((line["outcome"], line["session"], line["inputTokens"], line["outputTokens"]), ("ok", "s-abc", 100, 10))
+        self.assertEqual(line["markers"], 0)
+        self.assertEqual(line["replyChars"], len("the secret answer"))
+        self.assertIn("durationMs", line)
+        self.assertIn("durationMs", result)
+        self.assertNotIn("secret", captured.records[0].getMessage())
+
+    def test_logs_a_rejected_request_and_a_failure(self):
+        class Failing:
+            def get(self, session_id):
+                raise RuntimeError("model down")
+
+        with self.assertLogs("relay_agent", level="INFO") as captured:
+            agent_module.handle(Failing(), {}, "s-1")
+            with self.assertRaises(RuntimeError):
+                agent_module.handle(Failing(), {"prompt": "hello"}, "s-2")
+        lines = [json.loads(record.getMessage()) for record in captured.records]
+        self.assertEqual([line["outcome"] for line in lines], ["rejected_empty", "error"])
+        self.assertEqual(lines[1]["error"], "RuntimeError")
+
+    def test_configure_logging_attaches_a_handler_once(self):
+        agent_module.logger.handlers.clear()
+        agent_module.configure_logging()
+        agent_module.configure_logging()
+        self.assertEqual(len(agent_module.logger.handlers), 1)
+        self.assertFalse(agent_module.logger.propagate)
+        agent_module.logger.handlers.clear()
+        agent_module.logger.propagate = True
+
+
 class SessionFactoryTest(unittest.TestCase):
     """The wiring with Strands and boto3, with both replaced."""
 

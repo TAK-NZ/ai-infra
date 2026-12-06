@@ -130,7 +130,7 @@ export class TakConnection extends EventEmitter {
       }
     });
     socket.on('error', (error) => {
-      this.log.warn('TAK connection error', { message: error.message });
+      this.log.warn('TAK connection error', { error: error.message });
       if (this.listenerCount('error') > 0) this.emit('error', error);
     });
     socket.on('close', () => {
