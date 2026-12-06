@@ -11,6 +11,8 @@
 ## Version History
 
 ### Pending Release
+#### Docs: group activation, single instance and reachability results
+- :pencil2: docs/DESIGN.md open items 1, 2, 4 and 6 and docs/OPEN-POINTS.md record what the Test logs of 2026-12-04 and a read-only look at Demo's Authentik showed: groups added after the first login arrive active, the recheck sees a removal, the bot always enrolls with `version=3`, deploys do not overlap two sessions, and everyone on Demo shares a group with the bot
 #### Docs: Demo's Bedrock resources moved
 - :pencil2: README, the deployment guide, open points, architecture, design, the AWS setup guide, the Test runbook and docs/roadmap/DEMO-BEDROCK-MIGRATION.md say that Demo's Bedrock resources moved to `TAK-Demo-AiInfraBedrock` on 2026-12-05 and that `tak-infra` removed its copies (TAK-NZ/tak-infra#251). The note in `setup-bedrock-agent.py` about the `tak-infra` knowledge base name is in the past tense
 #### Move Demo to the knowledge base of the Bedrock stack
