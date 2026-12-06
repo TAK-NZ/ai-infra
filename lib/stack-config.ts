@@ -68,6 +68,17 @@ export interface ContextEnvironmentConfig {
       /** Name of the Secrets Manager secret holding the ArcGIS credentials. Defaults to 'tak-arcgis-credentials'. */
       secretName?: string;
     };
+    /**
+     * The RELAY agent as an AgentCore Runtime, the replacement of the Classic agent that
+     * scripts/bedrock/setup-bedrock-agent.py creates. Off when unset. Needs at least one knowledge base.
+     */
+    agentRuntime?: {
+      enabled?: boolean;
+      /** Inference profile or model id. Defaults to au.anthropic.claude-sonnet-5-5. */
+      modelId?: string;
+      /** Passages returned by the knowledge base search, 1 to 100. Defaults to 8. */
+      knowledgeBaseResults?: number;
+    };
   };
   /**
    * Deploy-time Authentik account provisioning (custom resource and Lambda).

@@ -140,6 +140,9 @@ The block `bedrockStack` (Bedrock stack settings) is not set in either profile a
 | `bedrockStack.documentsBucket.versioned` | `false` | Versioning of the documents bucket |
 | `bedrockStack.documentsBucket.autoDeleteObjects` | `true` / `false` | Empties the bucket on delete. Needs removal policy `destroy` |
 | `bedrockStack.arcgis.secretName` | unset (`tak-arcgis-credentials`) | Name of the ArcGIS secret |
+| `bedrockStack.agentRuntime.enabled` | unset (off) | Creates the RELAY agent as an AgentCore Runtime (`relay_<stackName>`), built from `agent/`. Needs at least one knowledge base. See [roadmap/AGENTCORE-MIGRATION.md](roadmap/AGENTCORE-MIGRATION.md) |
+| `bedrockStack.agentRuntime.modelId` | unset (`au.anthropic.claude-sonnet-5-5`) | Inference profile or model id of the agent. An empty context value counts as unset |
+| `bedrockStack.agentRuntime.knowledgeBaseResults` | unset (8) | Passages the knowledge base search returns, 1 to 100 |
 | `provisioner.enabled` | unset (off) | Creates the provisioner Lambda and custom resource |
 | `provisioner.authentikTokenSecretArn` | unset | Secret with the Authentik token. Unset means the AuthInfra export `AuthentikAiInfraTokenArn` |
 | `provisioner.groupPrefix` | `tak_` | Prefix of the Authentik group names. TAK Server strips it. Applies to the provisioner only |
@@ -173,6 +176,7 @@ The block `bedrockStack` (Bedrock stack settings) is not set in either profile a
 | `bedrockStackRemovalPolicy` | `bedrockStack.removalPolicy` |
 | `bedrockDocumentsVersioned`, `bedrockDocumentsAutoDelete` | `bedrockStack.documentsBucket.*` |
 | `bedrockArcgisSecretName` | `bedrockStack.arcgis.secretName` |
+| `agentRuntimeEnabled`, `agentRuntimeModelId`, `agentRuntimeKnowledgeBaseResults` | `bedrockStack.agentRuntime.*` |
 | `provisionerEnabled` | `provisioner.enabled` |
 | `provisionerAuthentikTokenSecretArn` | `provisioner.authentikTokenSecretArn` |
 | `provisionerGroupPrefix` | `provisioner.groupPrefix` |

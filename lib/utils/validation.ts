@@ -157,6 +157,17 @@ export function validateBedrockStackConfig(config: ContextEnvironmentConfig): vo
   if (nameSuffix !== undefined && nameSuffix.length > 20) {
     throw new Error(`bedrockStack.knowledgeBaseNameSuffix '${nameSuffix}' is longer than 20 characters`);
   }
+  const runtime = block.agentRuntime;
+  if (runtime?.modelId !== undefined && !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,199}$/.test(runtime.modelId)) {
+    throw new Error(`Invalid bedrockStack.agentRuntime.modelId: ${runtime.modelId}`);
+  }
+  const results = runtime?.knowledgeBaseResults;
+  if (results !== undefined && (!Number.isInteger(results) || results < 1 || results > 100)) {
+    throw new Error(`Invalid bedrockStack.agentRuntime.knowledgeBaseResults: ${results}. Must be a whole number from 1 to 100`);
+  }
+  if (runtime?.enabled === true && names.length === 0) {
+    throw new Error('bedrockStack.agentRuntime.enabled needs at least one entry in bedrockStack.knowledgeBases');
+  }
   const secretName = block.arcgis?.secretName;
   if (secretName !== undefined && !SECRET_NAME_PATTERN.test(secretName)) {
     throw new Error(`Invalid bedrockStack.arcgis.secretName: ${secretName}`);

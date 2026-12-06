@@ -88,6 +88,8 @@ export interface BedrockOutputsConfig {
   arcGisLambdaArn: string;
   arcGisSecretArn: string;
   knowledgeBases: BedrockKnowledgeBaseOutput[];
+  /** Set when bedrockStack.agentRuntime is enabled */
+  agentRuntime?: { arn: string; id: string };
 }
 
 export function registerBedrockOutputs(config: BedrockOutputsConfig): void {
@@ -114,6 +116,15 @@ export function registerBedrockOutputs(config: BedrockOutputsConfig): void {
     config.arcGisSecretArn,
     'ArcGIS credentials secret ARN (created with placeholder values: set the real clientId and clientSecret after the first deploy)'
   );
+
+  if (config.agentRuntime) {
+    output(
+      'BedrockAgentRuntimeArn',
+      config.agentRuntime.arn,
+      'AgentCore Runtime of the RELAY agent: set agentRuntimeArn in bots.yaml and add it to the allow-list'
+    );
+    output('BedrockAgentRuntimeId', config.agentRuntime.id, 'AgentCore Runtime id of the RELAY agent');
+  }
 
   for (const kb of config.knowledgeBases) {
     output(

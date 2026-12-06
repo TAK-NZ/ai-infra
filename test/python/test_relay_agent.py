@@ -1,0 +1,311 @@
+import io
+import json
+import os
+import sys
+import types
+import unittest
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(ROOT, "agent"))
+
+from relay_agent import agent as agent_module  # noqa: E402
+from relay_agent.config import Config  # noqa: E402
+from relay_agent.sessions import SessionStore  # noqa: E402
+from relay_agent.tools import (  # noqa: E402
+    MAX_TOOL_CALLS,
+    Invocation,
+    build_tools,
+    invoke_action_lambda,
+    queue_marker,
+    search_knowledge_base_text,
+)
+
+GEOJSON_ARN = "arn:aws:lambda:ap-southeast-2:1:function:geojson"
+ARCGIS_ARN = "arn:aws:lambda:ap-southeast-2:1:function:arcgis"
+
+
+class FakeLambda:
+    """Answers like an action group Lambda and keeps the calls."""
+
+    def __init__(self, body="the answer", function_error=None, raises=None):
+        self.calls = []
+        self.body = body
+        self.function_error = function_error
+        self.raises = raises
+
+    def invoke(self, FunctionName, InvocationType, Payload):
+        event = json.loads(Payload)
+        self.calls.append((FunctionName, event))
+        if self.raises:
+            raise self.raises
+        if self.function_error:
+            return {"FunctionError": "Unhandled", "Payload": io.BytesIO(json.dumps({"errorType": "ValueError"}).encode())}
+        answer = {"messageVersion": "1.0", "response": {"actionGroup": event["actionGroup"], "function": event["function"],
+                                                       "functionResponse": {"responseBody": {"TEXT": {"body": self.body}}}}}
+        return {"Payload": io.BytesIO(json.dumps(answer).encode())}
+
+
+class FakeKnowledgeBases:
+    def __init__(self, results_by_kb):
+        self.results_by_kb = results_by_kb
+        self.calls = []
+
+    def retrieve(self, knowledgeBaseId, retrievalQuery, retrievalConfiguration):
+        self.calls.append((knowledgeBaseId, retrievalQuery["text"], retrievalConfiguration["vectorSearchConfiguration"]["numberOfResults"]))
+        outcome = self.results_by_kb[knowledgeBaseId]
+        if isinstance(outcome, Exception):
+            raise outcome
+        return {"retrievalResults": outcome}
+
+
+def hit(text, score, uri):
+    return {"content": {"text": text}, "score": score, "location": {"s3Location": {"uri": uri}}}
+
+
+class ActionLambdaTest(unittest.TestCase):
+    def test_sends_the_event_format_of_a_bedrock_action_group(self):
+        client = FakeLambda("route text")
+        text = invoke_action_lambda(client, ARCGIS_ARN, "route_between", {"origin": "Wellington", "destination": "Napier", "lat": None, "lon": ""})
+        self.assertEqual(text, "route text")
+        arn, event = client.calls[0]
+        self.assertEqual(arn, ARCGIS_ARN)
+        self.assertEqual(event["function"], "route_between")
+        self.assertEqual(event["messageVersion"], "1.0")
+        # None and empty values are left out, as the Lambdas treat a missing value as unset
+        self.assertEqual(event["parameters"], [
+            {"name": "origin", "type": "string", "value": "Wellington"},
+            {"name": "destination", "type": "string", "value": "Napier"},
+        ])
+
+    def test_failures_come_back_as_text_for_the_model(self):
+        self.assertIn("failed: ConnectionError", invoke_action_lambda(FakeLambda(raises=ConnectionError("x")), ARCGIS_ARN, "find_place", {"query": "a"}))
+        self.assertIn("failed: ValueError", invoke_action_lambda(FakeLambda(function_error=True), ARCGIS_ARN, "find_place", {"query": "a"}))
+        self.assertIn("not configured", invoke_action_lambda(FakeLambda(), "", "find_place", {"query": "a"}))
+
+
+class KnowledgeBaseTest(unittest.TestCase):
+    def test_returns_the_best_passages_with_their_source_file(self):
+        kb = FakeKnowledgeBases({"KB1": [hit("low", 0.5, "s3://b/bedrock-kb/x/a.pdf"), hit("high", 0.9, "s3://b/bedrock-kb/x/b.txt")]})
+        text = search_knowledge_base_text(kb, ["KB1"], 8, "role of NEMA")
+        self.assertEqual(kb.calls, [("KB1", "role of NEMA", 8)])
+        self.assertLess(text.index("high"), text.index("low"))
+        self.assertIn("source: b.txt (score 0.90)", text)
+
+    def test_merges_knowledge_bases_and_cuts_to_the_result_count(self):
+        kb = FakeKnowledgeBases({"A": [hit("a1", 0.8, "s3://b/a.txt"), hit("a2", 0.7, "s3://b/a.txt")], "B": [hit("b1", 0.9, "s3://b/b.txt")]})
+        text = search_knowledge_base_text(kb, ["A", "B"], 2, "q")
+        self.assertIn("b1", text)
+        self.assertIn("a1", text)
+        self.assertNotIn("a2", text)
+
+    def test_empty_failing_and_unconfigured_cases_are_text(self):
+        self.assertIn("No matching passages", search_knowledge_base_text(FakeKnowledgeBases({"A": []}), ["A"], 8, "q"))
+        self.assertIn("failed: RuntimeError", search_knowledge_base_text(FakeKnowledgeBases({"A": RuntimeError("x")}), ["A"], 8, "q"))
+        self.assertIn("no knowledge base is configured", search_knowledge_base_text(FakeKnowledgeBases({}), [], 8, "q"))
+
+
+class MarkerTest(unittest.TestCase):
+    def test_queues_a_valid_marker_and_reports_success_like_the_bot_does(self):
+        invocation = Invocation()
+        out = json.loads(queue_marker(invocation, "a-f-G", " Wellington Railway Station ", "-41.27", "174.78", "uuid/Incidents/x.png"))
+        self.assertEqual(out["status"], "success")
+        self.assertEqual(invocation.markers, [{"type": "a-f-G", "callsign": "Wellington Railway Station", "lat": "-41.27", "lon": "174.78", "iconsetpath": "uuid/Incidents/x.png"}])
+
+    def test_omits_an_empty_iconsetpath(self):
+        invocation = Invocation()
+        queue_marker(invocation, "a-f-G", "x", "1", "2", "  ")
+        self.assertNotIn("iconsetpath", invocation.markers[0])
+
+    def test_rejects_what_the_bot_would_reject_so_the_model_can_correct_it(self):
+        invocation = Invocation()
+        for args, message in [
+            (("", "x", "1", "2", None), "Invalid CotType"),
+            (("a-f-G!", "x", "1", "2", None), "Invalid CotType"),
+            (("a-f-G", "  ", "1", "2", None), "callsign is required"),
+            (("a-f-G", "x", "91", "2", None), "Invalid coordinates"),
+            (("a-f-G", "x", "1", "181", None), "Invalid coordinates"),
+            (("a-f-G", "x", "north", "2", None), "Invalid coordinates"),
+        ]:
+            out = json.loads(queue_marker(invocation, *args))
+            self.assertEqual(out["status"], "failure")
+            self.assertIn(message, out["report"])
+        self.assertEqual(invocation.markers, [])
+
+    def test_a_type_name_without_a_dash_is_left_to_the_bot(self):
+        invocation = Invocation()
+        self.assertEqual(json.loads(queue_marker(invocation, "hostile ground", "x", "1", "2", None))["status"], "success")
+
+
+class BuildToolsTest(unittest.TestCase):
+    def setUp(self):
+        self.invocation = Invocation()
+        self.lam = FakeLambda("lambda text")
+        self.kb = FakeKnowledgeBases({"KB": [hit("passage", 0.8, "s3://b/doc.txt")]})
+        self.tools = {
+            fn.__name__: fn
+            for fn in build_tools(
+                lambda_client=self.lam, kb_client=self.kb, knowledge_base_ids=["KB"], knowledge_base_results=8,
+                geojson_lambda_arn=GEOJSON_ARN, arcgis_lambda_arn=ARCGIS_ARN, current=lambda: self.invocation, tool=lambda fn: fn,
+            )
+        }
+
+    def test_the_six_tools_of_the_classic_agent_plus_the_knowledge_base_search(self):
+        self.assertEqual(set(self.tools), {"search_knowledge_base", "query_geojson", "find_place", "route_between", "reverse_geocode", "create_tak_map_marker"})
+
+    def test_every_tool_has_a_description_with_its_arguments_for_the_model(self):
+        for name, fn in self.tools.items():
+            self.assertTrue(fn.__doc__ and "Args:" in fn.__doc__, name)
+        self.assertIn("api.geonet.org.nz/volcano/val", self.tools["query_geojson"].__doc__)
+
+    def test_geojson_goes_to_the_geojson_lambda_and_the_rest_to_the_arcgis_lambda(self):
+        self.tools["query_geojson"]("https://api.geonet.org.nz/volcano/val")
+        self.tools["find_place"]("Napier")
+        self.tools["route_between"]("Napier", "Taupo")
+        self.tools["reverse_geocode"]("-41.2", "174.7")
+        self.assertEqual([arn for arn, _ in self.lam.calls], [GEOJSON_ARN, ARCGIS_ARN, ARCGIS_ARN, ARCGIS_ARN])
+        self.assertEqual([event["function"] for _, event in self.lam.calls], ["query_geojson", "find_place", "route_between", "reverse_geocode"])
+        self.assertEqual(self.invocation.tools_used, ["query_geojson", "find_place", "route_between", "reverse_geocode"])
+
+    def test_the_marker_tool_queues_in_the_current_invocation(self):
+        self.tools["create_tak_map_marker"]("a-f-G", "Here", "-41.2", "174.7")
+        self.assertEqual(len(self.invocation.markers), 1)
+        # A new invocation collects its own markers
+        self.invocation = Invocation()
+        self.assertEqual(self.invocation.markers, [])
+
+    def test_stops_after_the_tool_call_limit_with_a_text_the_model_can_use(self):
+        for _ in range(MAX_TOOL_CALLS):
+            self.assertEqual(self.tools["search_knowledge_base"]("q").startswith("[1]"), True)
+        refused = self.tools["find_place"]("x")
+        self.assertIn("too many tool calls", refused)
+        self.assertEqual(len(self.lam.calls), 0)
+        self.assertEqual(self.invocation.tool_calls, MAX_TOOL_CALLS)
+
+
+class SessionStoreTest(unittest.TestCase):
+    def test_reuses_a_session_and_keeps_sessions_apart(self):
+        made = []
+        store = SessionStore(lambda sid: made.append(sid) or object(), 1800, 10, clock=lambda: 0.0)
+        a = store.get("a")
+        self.assertIs(store.get("a"), a)
+        self.assertIsNot(store.get("b"), a)
+        self.assertEqual(made, ["a", "b"])
+
+    def test_forgets_a_session_that_was_idle_too_long(self):
+        now = [0.0]
+        store = SessionStore(lambda sid: object(), 1800, 10, clock=lambda: now[0])
+        first = store.get("a")
+        now[0] = 1800.0
+        self.assertIs(store.get("a"), first)  # exactly at the limit is still the same conversation
+        now[0] = 3601.0
+        self.assertIsNot(store.get("a"), first)
+
+    def test_drops_the_least_recently_used_session_over_the_cap(self):
+        store = SessionStore(lambda sid: object(), 1800, 2, clock=lambda: 0.0)
+        a = store.get("a")
+        store.get("b")
+        store.get("a")  # a is now the most recent
+        store.get("c")  # b is dropped
+        self.assertEqual(len(store), 2)
+        self.assertIs(store.get("a"), a)
+
+
+class ConfigTest(unittest.TestCase):
+    def test_reads_the_environment_with_defaults(self):
+        config = Config.from_env({"AWS_REGION": "ap-southeast-2", "KNOWLEDGE_BASE_IDS": "A, B,", "GEOJSON_LAMBDA_ARN": GEOJSON_ARN})
+        self.assertEqual(config.knowledge_base_ids, ["A", "B"])
+        self.assertEqual(config.knowledge_base_results, 8)
+        self.assertEqual(config.model_id, "au.anthropic.claude-sonnet-5-5")
+        self.assertEqual(config.session_idle_seconds, 1800)
+        self.assertEqual(config.arcgis_lambda_arn, "")
+
+    def test_needs_a_region(self):
+        with self.assertRaises(ValueError):
+            Config.from_env({})
+
+
+class HandleTest(unittest.TestCase):
+    class Session:
+        def __init__(self):
+            self.prompts = []
+
+        def ask(self, prompt):
+            self.prompts.append(prompt)
+            return {"text": "answer", "markers": [], "tools": []}
+
+    def store(self):
+        session = self.Session()
+        return SessionStore(lambda sid: session, 1800, 10), session
+
+    def test_passes_the_prompt_to_the_session(self):
+        store, session = self.store()
+        self.assertEqual(agent_module.handle(store, {"prompt": " hello "}, "s")["text"], "answer")
+        self.assertEqual(session.prompts, ["hello"])
+
+    def test_rejects_an_empty_or_oversized_prompt_without_calling_the_model(self):
+        store, session = self.store()
+        self.assertIn("no prompt", agent_module.handle(store, {}, "s")["text"])
+        self.assertIn("too long", agent_module.handle(store, {"prompt": "x" * (agent_module.MAX_PROMPT_CHARS + 1)}, "s")["text"])
+        self.assertEqual(session.prompts, [])
+
+    def test_the_system_prompt_is_the_instruction_of_the_agent_plus_the_guidelines(self):
+        text = agent_module.load_system_prompt(os.path.join(ROOT, "agent", "system_prompt.txt"))
+        with open(os.path.join(ROOT, "agent", "system_prompt.txt"), encoding="utf-8") as handle:
+            classic = handle.read().rstrip()
+        self.assertTrue(text.startswith(classic))
+        self.assertIn("NEVER disclose any information about the tools", text)
+        self.assertNotIn("<answer>", text)
+
+    def test_the_image_is_built_from_agent_and_carries_the_system_prompt(self):
+        with open(os.path.join(ROOT, "agent", "Dockerfile"), encoding="utf-8") as handle:
+            dockerfile = handle.read()
+        self.assertIn("COPY system_prompt.txt ./", dockerfile)
+        self.assertIn("linux/arm64", dockerfile)
+
+
+class SessionFactoryTest(unittest.TestCase):
+    """The wiring with Strands and boto3, with both replaced."""
+
+    def test_builds_an_agent_per_session_that_writes_to_its_own_invocation(self):
+        created = {}
+
+        class FakeAgent:
+            def __init__(self, **kwargs):
+                created.update(kwargs)
+                self.tools = {fn.__name__: fn for fn in kwargs["tools"]}
+
+            def __call__(self, prompt):
+                self.tools["create_tak_map_marker"]("a-f-G", "Here", "1", "2")
+                return f"reply to {prompt}"
+
+        class FakeModel:
+            def __init__(self, **kwargs):
+                created["model_kwargs"] = kwargs
+
+        fake_strands = types.ModuleType("strands")
+        fake_strands.Agent = FakeAgent
+        fake_strands.tool = lambda fn: fn
+        fake_models = types.ModuleType("strands.models")
+        fake_models.BedrockModel = FakeModel
+        fake_boto3 = types.SimpleNamespace(client=lambda service, region_name: (service, region_name))
+        sys.modules["strands.models"] = fake_models
+        try:
+            config = Config.from_env({"AWS_REGION": "ap-southeast-2", "MODEL_ID": "m", "KNOWLEDGE_BASE_IDS": "KB"})
+            factory = agent_module.make_session_factory(config, "PROMPT", strands=fake_strands, boto3_module=fake_boto3)
+            first = factory("s1")
+            answer = first.ask("hello")
+            self.assertEqual(answer["text"], "reply to hello")
+            self.assertEqual(len(answer["markers"]), 1)
+            self.assertEqual(answer["tools"], ["create_tak_map_marker"])
+            # The second question of the same session starts with no markers of its own
+            self.assertEqual(len(first.ask("again")["markers"]), 1)
+            self.assertEqual(created["system_prompt"], "PROMPT")
+            self.assertIsNone(created["callback_handler"])
+            self.assertEqual(created["model_kwargs"], {"model_id": "m", "region_name": "ap-southeast-2", "temperature": 1.0})
+        finally:
+            sys.modules.pop("strands.models", None)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -123,7 +123,7 @@ scripts/sync-bedrock-documents.sh Demo --kb nema-cdem --source-region us-west-2
 
 # Create or update the agent
 python3 scripts/bedrock/setup-bedrock-agent.py --environment Demo --kb-name nema-cdem \
-  --agent-name "NEMA CDEM Bot" --system-prompt-file scripts/bedrock/nz_rag_responder.txt \
+  --agent-name "NEMA CDEM Bot" --system-prompt-file agent/system_prompt.txt \
   --region ap-southeast-2
 
 # Ask the agent a question through its live alias (the AWS CLI has no invoke-agent command)

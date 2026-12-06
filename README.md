@@ -67,7 +67,7 @@ For Test, with the TAK stack in one region and the Bedrock stack in Sydney, foll
 - **Knowledge Bases** - One per configured name, S3 Vectors storage with Titan embeddings
 - **Documents Bucket and KMS Key** - The knowledge base documents, in the same region as the knowledge base
 - **Action Lambdas** - GeoJSON query and ArcGIS geocode and routing, with the ArcGIS credentials secret
-- **Agent** - Created by [`scripts/bedrock/setup-bedrock-agent.py`](scripts/bedrock/README.md), not by CDK
+- **Agent** - The Classic agent is created by [`scripts/bedrock/setup-bedrock-agent.py`](scripts/bedrock/README.md), not by CDK. The AgentCore Runtime agent (`agent/`, [plan](docs/roadmap/AGENTCORE-MIGRATION.md)) is created by CDK when `bedrockStack.agentRuntime.enabled` is true
 
 The Bedrock stack exists when `bedrock.region` differs from the TAK region, or is the same and `bedrockStack.allowSameRegion` is true. Demo's resources moved here from [tak-infra](https://github.com/TAK-NZ/tak-infra) on 2026-12-05 ([plan and log](docs/roadmap/DEMO-BEDROCK-MIGRATION.md)).
 
