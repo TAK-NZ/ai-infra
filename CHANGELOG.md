@@ -11,6 +11,10 @@
 ## Version History
 
 ### Pending Release
+#### Comparison runner for the AgentCore migration
+- :tada: `scripts/bedrock/benchmark/runtime_compare.py` runs the Classic agent and the AgentCore Runtime agent through their real interfaces and evaluates the eight acceptance criteria of the roadmap doc: blind quality scores on the 37 knowledge base questions, tool choice and markers on 12 tool questions, latency, cold start, a 50-call soak, cost from token counts and 5 follow-up pairs. `runtime_questions.json` holds the questions, written before the first run. Raw results stay out of git
+- :bug: `scripts/deploy-test.sh bedrock` now passes `agentRuntimeEnabled=true` for Test (from `bedrockStack.agentRuntime.enabled` in `config/examples/test.cdk-context.json`). Without it a Bedrock stack deploy would have removed the runtime
+- :white_check_mark: 16 Python tests for the runner: Classic event parsing, the marker call loop, the two attempts, the marker checks and every criterion passing and failing
 #### Log every agent call
 - :rocket: The bot logs `Agent replied` for every successful agent call (`agentType`, `attempt`, `durationMs`, `replyChars`) and adds `agentType` and `durationMs` to `Agent call failed`. The runtime writes one `agent_request` JSON line per request: session, outcome, duration, tools, marker count, tokens and reply length, without the question or the answer. The runtime response gains `usage` and `durationMs`, which the bot ignores
 - :bug: 13 log calls passed their error text in a field called `message`, which replaced the log message (the line read `read ECONNRESET` instead of `TAK connection error`). The field is now `error`, and the logger puts `time`, `level` and `message` last so a field cannot replace them again

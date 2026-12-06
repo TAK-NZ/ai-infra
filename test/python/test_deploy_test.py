@@ -62,6 +62,8 @@ class DeployTestScriptTest(unittest.TestCase):
         self.assertEqual(command[5], "TAK-Demo-AiInfraBedrock")
         values = contexts(command)
         self.assertEqual(values["bedrockStackEnabled"], "true")
+        # Test runs the runtime, and a deploy without the switch would remove it
+        self.assertEqual(values["agentRuntimeEnabled"], "true")
         for name in ("bedrockAgentIds", "bedrockKnowledgeBaseIds", "bedrockAgentRuntimeIds", "alarmEmail", "provisionerEnabled"):
             self.assertNotIn(name, values)
 

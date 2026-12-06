@@ -58,7 +58,7 @@ the model can still correct itself. It cannot know whether the bot's send succee
    `agentRuntimeArn` in `bots.yaml`, the allow-list `bedrock.agentRuntimeIds` in `cdk.json` (checked by the validator) and the
    IAM permission `bedrock-agentcore:InvokeAgentRuntime` on the runtime and its endpoints. Built.
 3. **Image from CI**: build and push the agent image in the build workflows, as for the bot; `usePreBuiltImages` for the runtime.
-4. **Comparison on Test**: deploy with `scripts/deploy-test.sh`, run the comparison below, then switch the Test bot.
+4. **Comparison on Test**: deploy with `scripts/deploy-test.sh`, run `scripts/bedrock/benchmark/runtime_compare.py` (commands in its README) against the criteria below, then switch the Test bot. The runner and its questions are built; the first full run needs the runtime and the bot with the call logging deployed.
 5. **Demo**: the same through the Demo workflow, switch the bot, watch it for a few days.
 6. **Retire Classic** (#5): delete the Classic agents, the aliases and `setup-bedrock-agent.py`.
 
@@ -76,7 +76,7 @@ three runs each, in the same account, with the same knowledge base content.
 | 2 | Tool choice on 12 tool questions (4 route, 3 live data, 2 place or address, 3 marker): the expected tool is called | At least 90% of the runs, and no run without a tool where one is required |
 | 3 | Marker requests | Every valid marker request returns one marker with a valid type, a callsign and in-range coordinates |
 | 4 | Latency over all runs, from request to the last byte | Median at most 1.3 times Classic's, 95th percentile at most 1.5 times |
-| 5 | First call after the runtime session was idle (cold start included) | At most 10 seconds more than a warm call |
+| 5 | First call of a new runtime session (cold start included) against a warm call in the same session | At most 10 seconds more, in every trial (5 trials) |
 | 6 | Reliability: 50 calls in a row | No error that reaches the user |
 | 7 | Cost per call, from the token counts of the model calls | At most 1.5 times Classic's estimate |
 | 8 | Session memory: a follow-up that depends on the previous answer | Answered correctly in 4 of 5 pairs |

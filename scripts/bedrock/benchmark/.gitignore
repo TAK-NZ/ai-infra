@@ -4,6 +4,8 @@ results/smoke_runs.jsonl
 results/judgements.jsonl
 results/references.json
 results/*.log
+results/runtime_*.jsonl
+results/runtime_summary.md
 results/agent_instruction.txt
 # Agent configuration backups: contain account-specific IDs and ARNs
 results/rollback/

@@ -39,3 +39,22 @@ locally (`COMPARE_REPS` sets the repeat count, `COMPARE_MODEL` the model).
 
 `results/` raw output (`runs.jsonl`, `judgements.jsonl`, `references.json`, smoke runs, logs) is large, and
 `results/rollback/` holds agent configuration backups with account-specific IDs. Both are in `.gitignore`.
+
+## Comparing the Classic agent with the AgentCore Runtime agent
+`runtime_compare.py` runs both agents through their real interfaces (`InvokeAgent` on the alias, `InvokeAgentRuntime`) against the
+eight criteria of [docs/roadmap/AGENTCORE-MIGRATION.md](../../../docs/roadmap/AGENTCORE-MIGRATION.md). It only invokes agents and the
+judge model. The questions of `runtime_questions.json` (12 tool questions, 5 follow-up pairs) were fixed before the first run.
+```bash
+export BENCH_AWS_PROFILE=... BENCH_KB_ID=... BENCH_AGENT_ID=... BENCH_AGENT_ALIAS_ID=... BENCH_RUNTIME_ARN=...
+cd scripts/bedrock/benchmark
+python3 runtime_compare.py run --runs 3      # 37 + 12 questions, both agents (about 25 minutes)
+python3 runtime_compare.py memory            # 5 follow-up pairs
+python3 runtime_compare.py cold --trials 5   # first call of a session against a warm call
+python3 runtime_compare.py soak --calls 50   # 50 calls in a row
+python3 runtime_compare.py judge             # answer keys, blind scores, follow-ups
+python3 runtime_compare.py report            # results/runtime_summary.md
+```
+Each stage resumes. A call is tried twice, like the bot does, and only a failure of both attempts counts as an error. Criterion 5 is read
+strictly: every cold-start trial has to stay within the limit. Cost is compared in input-token units (one output token counts as five),
+because the two agents use one model. Raw results (`results/runtime_*.jsonl`) stay out of git.
+
