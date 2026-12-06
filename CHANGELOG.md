@@ -10,6 +10,9 @@
 
 ## Version History
 
+### Pending Release
+- :pencil2: Remove `DEMO_TEST_DURATION`, which no longer exists, from `docs/AWS_GITHUB_SETUP.md`, and reword the notes on the change-set check, the override and the emergency path in section 5 and the changelog entries for the Demo Deployment change
+
 ### v1.0.1 - 2026-12-06
 #### Cheaper marker requests, measured prompt changes
 - :rocket: `agent/system_prompt.txt`: a marker request now needs 1.3 to 1.4 knowledge base searches instead of 3.7 to 4.0, and 26,800 to 27,600 input tokens instead of about 64,500 (-57 % to -58 %). The model asks `find_place` and the icon search in one step. The icon query is "`<thing>` icon": the old examples ("NZEM airport iconsetpath") put the right icon in the top 8 results for 5 of 10 icons, the new pattern for 8 of 10, which is why the old flow searched again and again. `find_place` gets ", New Zealand" (the first result for "Wellington Railway Station" was in Shropshire). Icons are as specific as before
@@ -19,10 +22,10 @@
 - :white_check_mark: 14 Python tests for the pure functions of `prompt_eval.py`: valid markers, the numbers of a label, the questions the knowledge base does not hold and every criterion passing and failing
 - :rocket: `package.json` and `service/package.json` are 1.0.1, so the bot image tag is `bot-1.0.1-r3` and the Demo bot restarts once. The bot code is unchanged
 - :rocket: Replace the Demo Testing Pipeline with a plain Demo Deployment. Demo stays on the `dev-test` profile and is no longer switched to the prod profile and back on every push to main. Removes the revert step, the `DEMO_TEST_DURATION` wait, the Bedrock allow-list overrides of the prod window and the placeholder test. One `BEDROCK_CONTEXT` and one `BOT_CONTEXT` feed every synth and deploy
-- :bug: Fix the change-set validation, which never ran: creating the change set failed with a template format error and the script still printed "No resource replacements detected". `validate-changeset.sh` now takes the template that `cdk synth` wrote, blocks any resource delete (change action `Remove`), and ignores removals of `AWS::Lambda::Version`. It checks the Bedrock stack and the bot stack in both Demo and Production Deployment
+- :rocket: Rebuild the change-set validation. `validate-changeset.sh` now takes the template that `cdk synth` wrote, blocks any resource delete (change action `Remove`), and ignores removals of `AWS::Lambda::Version`. It checks the Bedrock stack and the bot stack in both Demo and Production Deployment
 - :tada: Add `.github/accepted-deletes.txt`. A delete passes only when its logical ID is listed there, through a reviewed pull request
-- :rocket: Remove the `[force-deploy]` commit message override and the unused `force_deploy` dispatch input. No commit message is interpolated into a shell command any more
-- :rocket: Remove `scripts/github/check-breaking-changes.sh`, its step in `cdk-test.yml` and its `stack-diff.txt` entry in `.gitignore`. In CI it compared against no deployed stack
+- :rocket: Remove the `[force-deploy]` commit message override and the `force_deploy` dispatch input. The deploy workflows no longer read the commit message
+- :rocket: Remove `scripts/github/check-breaking-changes.sh`, its step in `cdk-test.yml` and its `stack-diff.txt` entry in `.gitignore`. The change-set check replaces it
 - :rocket: Stop running the CDK tests and the Demo and Production image builds on every push or tag as their own workflows. They still run on pull requests and inside the deployment workflows
 - :pencil2: Update `docs/AWS_GITHUB_SETUP.md` sections 5, 6, 7.3, 9 and 10, and the AgentCore migration note
 
