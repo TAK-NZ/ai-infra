@@ -11,6 +11,8 @@
 ## Version History
 
 ### Pending Release
+#### Demo runs the current bot image
+- :bug: `bot.imageRevision` of the `dev-test` profile is 2, so the build workflow publishes `bot-0.1.0-r2` and Demo runs the current bot. Demo was still on `bot-0.1.0-r1`, from before the AgentCore client, because the build skips a tag that exists and the revision was not raised. That bot rejected a `bots.yaml` with `agentType` and `agentRuntimeArn` ("Unexpected property") and restarted in a loop. Raise `bot.imageRevision` when the bot service changes and Demo or production should run it. Test builds from source and was not affected
 #### Demo deploys the AgentCore Runtime
 - :rocket: `demo-deploy.yml` adds the AgentCore Runtime of the RELAY agent to the Demo Bedrock stack (`agentRuntimeEnabled=true` in `BEDROCK_CONTEXT`). The bot keeps using Classic until the Demo `bots.yaml` has `agentType: agentcore`, so nothing changes for users at the first deploy
 - :bug: The `deploy-and-test` job runs on `ubuntu-24.04-arm`, as the build jobs of CloudTAK and utils-infra do. CDK builds the arm64 image of `agent/` in the Bedrock deploy, and the Dockerfile runs `pip`, so a native arm runner builds it without emulation
