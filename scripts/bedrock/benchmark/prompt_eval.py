@@ -1,0 +1,394 @@
+#!/usr/bin/env python3
+"""Measure a system prompt of the RELAY agent without deploying it.
+
+The real agent code (agent/relay_agent, Strands) runs on this machine with the prompt file you give it. It uses the
+knowledge base and the two tool Lambdas of an existing Bedrock stack (default TAK-Demo-AiInfraBedrock) and the model of the
+runtime. Nothing is deployed and nothing is written to AWS: a run asks questions, the judge scores the answers.
+
+Settings come from the environment, so no account or resource ids live in the repository:
+  BENCH_AWS_PROFILE   AWS CLI profile of the account of the Bedrock stack (optional)
+  BENCH_REGION        region of the stack (default ap-southeast-2)
+  BENCH_STACK         the Bedrock stack (default TAK-Demo-AiInfraBedrock)
+Run it with a Python that has `strands-agents` and `boto3` (the dependencies of agent/requirements.txt).
+
+  python3 prompt_eval.py run --label base1 --prompt-file ../../../agent/system_prompt.txt
+  python3 prompt_eval.py judge --label base1
+  python3 prompt_eval.py report --labels base1,base2,C --baseline base1,base2
+
+`run` asks the 37 knowledge base questions (questions.json) and the 12 tool questions (runtime_questions.json), `--runs` times each, and records
+the answer, the tools, the tokens, the time and the passages the run retrieved. `judge` scores the knowledge base answers with the judge of
+benchmark.py (same rubric and answer keys) against those passages plus the shared evidence pack. `report` prints the numbers and, for the labels that are
+not baselines, the criteria of docs/roadmap/AGENT-PROMPT-TUNING.md. Every stage resumes: finished work is skipped.
+Results (results/prompt_eval_<label>*.jsonl) stay out of git.
+"""
+import argparse
+import json
+import os
+import re
+import statistics
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[2]
+RESULTS = HERE / "results"
+ICONSET_PREFIX = "bb4df0a6-ca8d-4ba8-bb9e-3deb97ff015e/"
+GENERIC_ICON = "INC.01.IndicentGeneric.Yellow.png"  # the default when no icon matches
+KB_SEARCH = "search_knowledge_base"
+ATTEMPTS = 2
+# What the judge sees of the passages a run retrieved. The agent searches several times (a run retrieves up to 40 passages of 1,500
+# characters), so a small window made the judge call claims unsupported that a retrieved passage states. Round 1 used 20 passages cut at 1,200 characters.
+EVIDENCE_PASSAGES = 60
+EVIDENCE_CHARS = 1600
+
+
+# --------------------------------------------------------------------------- files
+def read_jsonl(path):
+    path = Path(path)
+    if not path.exists():
+        return []
+    with open(path, encoding="utf-8") as handle:
+        return [json.loads(line) for line in handle if line.strip()]
+
+
+def append_jsonl(path, record):
+    RESULTS.mkdir(exist_ok=True)
+    with open(path, "a", encoding="utf-8") as handle:
+        handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
+def runs_path(label):
+    return RESULTS / f"prompt_eval_{label}.jsonl"
+
+
+def judge_path(label, version=""):
+    """Judgements of a label. A version (v2) keeps the judgements made with another evidence window apart."""
+    suffix = "." + version if version else ""
+    return RESULTS / f"prompt_eval_{label}.judge{suffix}.jsonl"
+
+
+def load_questions():
+    kb = json.loads((HERE / "questions.json").read_text(encoding="utf-8"))
+    tools = json.loads((HERE / "runtime_questions.json").read_text(encoding="utf-8"))["tools"]
+    return kb, tools
+
+
+# --------------------------------------------------------------------------- AWS and the agent
+def stack_settings(session, stack):
+    """The knowledge base ids and tool Lambda ARNs of the stack, from its outputs."""
+    outputs = {o["OutputKey"]: o["OutputValue"] for o in session.client("cloudformation").describe_stacks(StackName=stack)["Stacks"][0]["Outputs"]}
+    kb_ids = sorted(value for key, value in outputs.items() if key.startswith("BedrockKb") and key.endswith("Id") and not key.endswith("DataSourceId"))
+    for key in ("BedrockGeoJsonLambdaArn", "BedrockArcGisLambdaArn"):
+        if key not in outputs:
+            raise SystemExit(f"The stack {stack} has no output {key}")
+    if not kb_ids:
+        raise SystemExit(f"The stack {stack} has no knowledge base output")
+    return {"knowledge_base_ids": kb_ids, "geojson": outputs["BedrockGeoJsonLambdaArn"], "arcgis": outputs["BedrockArcGisLambdaArn"]}
+
+
+class RecordingKb:
+    """Wraps the knowledge base client of the agent and keeps every passage a run retrieved."""
+
+    def __init__(self, client):
+        self._client = client
+        self.passages = []
+
+    def retrieve(self, **kwargs):
+        response = self._client.retrieve(**kwargs)
+        for item in response.get("retrievalResults", []):
+            text = (item.get("content") or {}).get("text", "").strip()
+            if text:
+                uri = ((item.get("location") or {}).get("s3Location") or {}).get("uri", "")
+                self.passages.append({"uri": uri.rsplit("/", 1)[-1] or "unknown", "score": round(float(item.get("score") or 0.0), 4), "text": text})
+        return response
+
+
+class Boto3Shim:
+    """Stands in for the boto3 module of make_session_factory: the knowledge base client records, the others are real."""
+
+    def __init__(self, session, recorder):
+        self._session = session
+        self._recorder = recorder
+
+    def client(self, name, region_name=None, **kwargs):
+        if name == "bedrock-agent-runtime":
+            return self._recorder
+        return self._session.client(name, region_name=region_name, **kwargs)
+
+
+def ask_once(settings, prompt_text, question):
+    import boto3  # noqa: PLC0415 - not needed by the tests of the pure functions
+
+    sys.path.insert(0, str(REPO / "agent"))
+    from relay_agent.agent import make_session_factory  # noqa: PLC0415
+    from relay_agent.config import DEFAULT_MODEL_ID, Config  # noqa: PLC0415
+
+    session = boto3.Session(profile_name=settings["profile"], region_name=settings["region"])
+    recorder = RecordingKb(session.client("bedrock-agent-runtime"))
+    config = Config(
+        region=settings["region"], model_id=os.environ.get("MODEL_ID") or DEFAULT_MODEL_ID, knowledge_base_ids=settings["knowledge_base_ids"],
+        knowledge_base_results=int(os.environ.get("KNOWLEDGE_BASE_RESULTS") or 8), geojson_lambda_arn=settings["geojson"], arcgis_lambda_arn=settings["arcgis"],
+        session_idle_seconds=1800, max_sessions=200,
+    )
+    agent = make_session_factory(config, prompt_text, boto3_module=Boto3Shim(session, recorder))("prompt-eval")
+    started = time.monotonic()
+    answer = agent.ask(question)
+    return {
+        "answer": answer["text"], "tools": answer["tools"], "markers": answer["markers"],
+        "input_tokens": answer["usage"]["inputTokens"], "output_tokens": answer["usage"]["outputTokens"],
+        "seconds": time.monotonic() - started, "passages": recorder.passages,
+    }
+
+
+def ask_with_attempts(settings, prompt_text, question):
+    """Two attempts, like the bot. Only a failure of both counts as an error."""
+    failure = None
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            record = ask_once(settings, prompt_text, question)
+            record.update(error=None, attempts=attempt)
+            return record
+        except Exception as error:  # noqa: BLE001 - recorded, not hidden
+            failure = f"{type(error).__name__}: {error}"[:300]
+    return {"answer": "", "tools": [], "markers": [], "input_tokens": None, "output_tokens": None, "seconds": None, "passages": [], "error": failure, "attempts": ATTEMPTS}
+
+
+def settings_from_env():
+    import boto3  # noqa: PLC0415
+
+    profile = os.environ.get("BENCH_AWS_PROFILE") or None
+    region = os.environ.get("BENCH_REGION", "ap-southeast-2")
+    if profile:
+        os.environ["AWS_PROFILE"] = profile  # the Strands model creates its own boto3 session
+    os.environ["AWS_REGION"] = region
+    stack = os.environ.get("BENCH_STACK", "TAK-Demo-AiInfraBedrock")
+    found = stack_settings(boto3.Session(profile_name=profile, region_name=region), stack)
+    return {"profile": profile, "region": region, **found}
+
+
+# --------------------------------------------------------------------------- pure functions
+def marker_valid(marker):
+    """A well-formed marker of the NZEM iconset: a type, a callsign, coordinates in range."""
+    try:
+        lat, lon = float(marker.get("lat")), float(marker.get("lon"))
+    except (TypeError, ValueError):
+        return False
+    return (
+        bool(str(marker.get("type") or "").strip()) and bool(str(marker.get("callsign") or "").strip())
+        and abs(lat) <= 90 and abs(lon) <= 180 and str(marker.get("iconsetpath") or "").startswith(ICONSET_PREFIX)
+    )
+
+
+def mean(values):
+    values = [value for value in values if value is not None]
+    return statistics.mean(values) if values else float("nan")
+
+
+def median(values):
+    values = [value for value in values if value is not None]
+    return statistics.median(values) if values else float("nan")
+
+
+def searches(record):
+    return sum(1 for name in record["tools"] if name == KB_SEARCH)
+
+
+def uncovered_ids(judgements_by_label):
+    """Questions the judge calls an appropriate refusal in at least half of all judged runs of all labels: the knowledge base does not hold the topic."""
+    verdicts = {}
+    for judgements in judgements_by_label.values():
+        for judgement in judgements:
+            verdicts.setdefault(judgement["id"], []).append(judgement.get("refusal") == "appropriate")
+    return {qid for qid, values in verdicts.items() if sum(values) * 2 >= len(values)}
+
+
+def summarize(runs, judgements, uncovered=frozenset()):
+    """The numbers of one label. `runs` are the records of `run`, `judgements` those of `judge`."""
+    kb = [r for r in runs if r["set"] == "kb"]
+    tools = [r for r in runs if r["set"] == "tools"]
+    markers = [r for r in tools if r.get("marker")]
+    ok = [r for r in runs if not r["error"]]
+    judged = [j for j in judgements if not j.get("no_answer")]
+    flagged = [j for j in judged if j.get("hallucination")]
+    answers = [r for r in kb if not r["error"]]
+    return {
+        "runs": len(runs), "errors": len(runs) - len(ok),
+        "kb_answers": len(answers), "judged": len(judged),
+        "flagged": len(flagged), "flag_rate": len(flagged) / len(judged) if judged else float("nan"),
+        "flagged_uncovered": sum(1 for j in flagged if j["id"] in uncovered), "flagged_covered": sum(1 for j in flagged if j["id"] not in uncovered),
+        "correctness": mean(j["correctness"] for j in judged), "completeness": mean(j["completeness"] for j in judged), "groundedness": mean(j["groundedness"] for j in judged),
+        "unnecessary": sum(1 for j in judged if j.get("refusal") == "unnecessary"), "overconfident": sum(1 for j in judged if j.get("refusal") == "overconfident"),
+        "appropriate": sum(1 for j in judged if j.get("refusal") == "appropriate"),
+        "kb_chars": mean(len(r["answer"]) for r in answers), "kb_searches": mean(searches(r) for r in answers), "kb_input_tokens": mean(r["input_tokens"] for r in answers),
+        "tool_runs": len(tools), "tool_choice": sum(1 for r in tools if not r["error"] and set(r["expect"]) & set(r["tools"])),
+        "marker_runs": len(markers), "marker_valid": sum(1 for r in markers if not r["error"] and len(r["markers"]) == 1 and marker_valid(r["markers"][0])),
+        "marker_generic": sum(1 for r in markers if r["markers"] and str(r["markers"][0].get("iconsetpath") or "").endswith(GENERIC_ICON)),
+        "marker_input_tokens": mean(r["input_tokens"] for r in markers), "marker_searches": mean(searches(r) for r in markers),
+        "marker_tool_calls": mean(len(r["tools"]) for r in markers),
+        "median_seconds": median(r["seconds"] for r in ok),
+    }
+
+
+def criteria(candidate, baselines):
+    """The criteria of docs/roadmap/AGENT-PROMPT-TUNING.md for one candidate against one or more baseline summaries: (number, pass, text).
+    Criterion 10 was added after the first round, when the cheaper marker flow turned out to pick the generic icon."""
+    def base(key):
+        return mean(b[key] for b in baselines)
+
+    rows = []
+    cut = 1 - candidate["marker_input_tokens"] / base("marker_input_tokens")
+    rows.append((1, cut >= 0.30, f"marker input tokens {candidate['marker_input_tokens']:.0f} against {base('marker_input_tokens'):.0f}: {cut:+.0%} (needs -30%)"))
+    rows.append((2, candidate["marker_searches"] <= 1.5, f"knowledge base searches per marker request {candidate['marker_searches']:.2f} (needs <= 1.5)"))
+    limit = 0.75 * base("flag_rate")
+    each = ", ".join("{:.0%}".format(b["flag_rate"]) for b in baselines)
+    rows.append((3, candidate["flag_rate"] <= limit and all(candidate["flag_rate"] < b["flag_rate"] for b in baselines),
+                 f"flagged {candidate['flagged']}/{candidate['judged']} = {candidate['flag_rate']:.0%}, baselines {each} (needs <= {limit:.0%} and below each)"))
+    quality = (candidate["correctness"] >= base("correctness") - 0.10, candidate["completeness"] >= base("completeness") - 0.10, candidate["groundedness"] >= base("groundedness"))
+    rows.append((4, all(quality), f"correctness {candidate['correctness']:.2f} ({base('correctness'):.2f}), completeness {candidate['completeness']:.2f} ({base('completeness'):.2f}), "
+                                  f"groundedness {candidate['groundedness']:.2f} ({base('groundedness'):.2f})"))
+    rows.append((5, candidate["unnecessary"] <= base("unnecessary") + 2, f"unnecessary refusals {candidate['unnecessary']} (baseline {base('unnecessary'):.1f}, allows +2)"))
+    rows.append((6, candidate["tool_choice"] == candidate["tool_runs"], f"tool choice {candidate['tool_choice']}/{candidate['tool_runs']}"))
+    rows.append((7, candidate["marker_valid"] == candidate["marker_runs"], f"valid markers {candidate['marker_valid']}/{candidate['marker_runs']}"))
+    rows.append((8, candidate["median_seconds"] <= 1.10 * base("median_seconds"), f"median {candidate['median_seconds']:.1f}s (baseline {base('median_seconds'):.1f}s, allows +10%)"))
+    rows.append((9, candidate["kb_chars"] <= 1.10 * base("kb_chars"), f"knowledge base answer length {candidate['kb_chars']:.0f} characters (baseline {base('kb_chars'):.0f}, allows +10%)"))
+    generic_limit = base("marker_generic") + 1
+    rows.append((10, candidate["marker_generic"] <= generic_limit, f"markers with the generic icon {candidate['marker_generic']}/{candidate['marker_runs']} (baseline {base('marker_generic'):.1f}, allows +1) [added after round 1]"))
+    return rows
+
+
+# --------------------------------------------------------------------------- commands
+def cmd_run(args):
+    settings = settings_from_env()
+    sys.path.insert(0, str(REPO / "agent"))
+    from relay_agent.agent import load_system_prompt  # noqa: PLC0415
+
+    prompt_text = load_system_prompt(args.prompt_file)  # the file and the guidelines, as the runtime builds it
+    kb, tools = load_questions()
+    jobs = []
+    if args.set in ("kb", "all"):
+        jobs += [{"set": "kb", "id": q["id"], "cat": q["cat"], "question": q["q"], "expect": [], "marker": False} for q in kb]
+    if args.set in ("tools", "all"):
+        jobs += [{"set": "tools", "id": q["id"], "cat": q["cat"], "question": q["q"], "expect": q["expect"], "marker": bool(q.get("marker"))} for q in tools]
+    if args.limit:
+        jobs = jobs[: args.limit]
+    out = runs_path(args.label)
+    done = {(r["set"], r["id"], r["run"]) for r in read_jsonl(out)}
+    todo = [dict(job, run=run) for run in range(1, args.runs + 1) for job in jobs if (job["set"], job["id"], run) not in done]
+    print(f"{args.label}: {len(todo)} calls to make ({len(done)} done) with {args.prompt_file}", flush=True)
+
+    def work(job):
+        return {**job, **ask_with_attempts(settings, prompt_text, job["question"]), "label": args.label, "ts": int(time.time())}
+
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        futures = [pool.submit(work, job) for job in todo]
+        for number, future in enumerate(as_completed(futures), 1):
+            record = future.result()
+            append_jsonl(out, record)
+            state = ("ERR " + record["error"][:70]) if record["error"] else "%.1fs %6d in  %d tools" % (record["seconds"], record["input_tokens"], len(record["tools"]))
+            print(f"[{number}/{len(todo)}] {record['set']:5} {record['id']:9} run{record['run']} {state}", flush=True)
+
+
+def cmd_judge(args):
+    settings = settings_from_env()
+    os.environ.setdefault("BENCH_KB_ID", settings["knowledge_base_ids"][0])
+    sys.path.insert(0, str(HERE))
+    import benchmark as B  # noqa: PLC0415 - needs the BENCH_* settings and AWS access
+
+    refs_path = B.RESULTS / "references.json"
+    if not refs_path.exists():
+        print("Building the answer keys first (benchmark.py refs)")
+        B.cmd_refs(argparse.Namespace(workers=args.workers))
+    refs = json.loads(refs_path.read_text(encoding="utf-8"))
+    out = judge_path(args.label, args.version)
+    done = {(j["id"], j["run"]) for j in read_jsonl(out)}
+    todo = [r for r in read_jsonl(runs_path(args.label)) if r["set"] == "kb" and not r["error"] and (r["id"], r["run"]) not in done and r["id"] in refs]
+    print(f"{args.label}: judging {len(todo)} answers with {B.JUDGE_MODEL} ({len(done)} done)", flush=True)
+
+    def judge(record):
+        ref = refs[record["id"]]
+        evidence = B.dedupe_chunks(record["passages"] + ref["evidence"])[:EVIDENCE_PASSAGES]  # what the run saw first, then the shared pack
+        prompt = B.JUDGE_PROMPT.format(
+            question=record["question"], answerable=ref.get("answerable"), facts="\n".join(f"- {f}" for f in ref.get("key_facts", [])),
+            notes=ref.get("notes", ""), evidence=B.render_evidence(evidence, EVIDENCE_CHARS), answer=record["answer"],
+        )
+        result, _ = B.judge_call(prompt)
+        return result
+
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        futures = {pool.submit(judge, r): r for r in todo}
+        for number, future in enumerate(as_completed(futures), 1):
+            record = futures[future]
+            try:
+                append_jsonl(out, {**future.result(), "label": args.label, "id": record["id"], "run": record["run"]})
+            except Exception as error:  # noqa: BLE001
+                print(f"  judge failed {record['id']} run{record['run']}: {error}", flush=True)
+            if number % 20 == 0 or number == len(futures):
+                print(f"  {number}/{len(futures)} judged", flush=True)
+
+
+def load_label(label, version=""):
+    return read_jsonl(runs_path(label)), read_jsonl(judge_path(label, version))
+
+
+COLUMNS = [
+    ("flag rate", "flag_rate", "{:.0%}"), ("flagged", "flagged", "{}"), ("of which on uncovered", "flagged_uncovered", "{}"), ("correct", "correctness", "{:.2f}"),
+    ("complete", "completeness", "{:.2f}"), ("grounded", "groundedness", "{:.2f}"), ("unnecessary", "unnecessary", "{}"), ("KB chars", "kb_chars", "{:.0f}"),
+    ("KB searches", "kb_searches", "{:.2f}"), ("marker tokens", "marker_input_tokens", "{:.0f}"), ("marker searches", "marker_searches", "{:.2f}"),
+    ("marker tools", "marker_tool_calls", "{:.2f}"), ("generic icon", "marker_generic", "{}"), ("tool choice", "tool_choice", "{}"), ("markers ok", "marker_valid", "{}"), ("median s", "median_seconds", "{:.1f}"), ("errors", "errors", "{}"),
+]
+
+
+def cmd_report(args):
+    labels = args.labels.split(",")
+    baselines = args.baseline.split(",") if args.baseline else []
+    data = {label: load_label(label, args.version) for label in labels}
+    uncovered = uncovered_ids({label: judgements for label, (_, judgements) in data.items()})
+    summaries = {label: summarize(runs, judgements, uncovered) for label, (runs, judgements) in data.items()}
+    lines = [f"Questions the knowledge base does not hold (appropriate refusal in at least half of the judged runs): {len(uncovered)}", ""]
+    lines.append("| label | " + " | ".join(name for name, _, _ in COLUMNS) + " |")
+    lines.append("|---|" + "---|" * len(COLUMNS))
+    for label in labels:
+        s = summaries[label]
+        lines.append(f"| {label} | " + " | ".join(fmt.format(s[key]) for _, key, fmt in COLUMNS) + " |")
+    base = [summaries[label] for label in baselines if label in summaries]
+    for label in labels:
+        if label in baselines or not base:
+            continue
+        lines += ["", f"Criteria for {label} against {', '.join(baselines)}:"]
+        rows = criteria(summaries[label], base)
+        lines += [f"  {number}. {'pass' if ok else 'FAIL'}  {text}" for number, ok, text in rows]
+        lines.append(f"  -> {sum(ok for _, ok, _ in rows)} of {len(rows)} pass")
+    text = "\n".join(lines)
+    print(text)
+    (RESULTS / "prompt_eval_report.md").write_text(text + "\n", encoding="utf-8")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+    run = sub.add_parser("run")
+    run.add_argument("--label", required=True)
+    run.add_argument("--prompt-file", required=True)
+    run.add_argument("--set", choices=["kb", "tools", "all"], default="all")
+    run.add_argument("--runs", type=int, default=3)
+    run.add_argument("--workers", type=int, default=4)
+    run.add_argument("--limit", type=int, default=0, help="Only the first N questions (a smoke test)")
+    run.set_defaults(func=cmd_run)
+    judge = sub.add_parser("judge")
+    judge.add_argument("--label", required=True)
+    judge.add_argument("--workers", type=int, default=4)
+    judge.add_argument("--version", default="", help="keep these judgements apart from others, e.g. v2 for another evidence window")
+    judge.set_defaults(func=cmd_judge)
+    report = sub.add_parser("report")
+    report.add_argument("--labels", required=True, help="comma-separated labels, in the order of the table")
+    report.add_argument("--baseline", default="", help="comma-separated baseline labels; the other labels are checked against the criteria")
+    report.add_argument("--version", default="", help="use the judgements of this version (see judge --version)")
+    report.set_defaults(func=cmd_report)
+    args = parser.parse_args(argv)
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()
