@@ -1,9 +1,9 @@
 # Bedrock Agents Classic → AgentCore Runtime
 
-> **Status (2026-12-06): Classic is retired in code and configuration.** The agent runs in an AgentCore Runtime on Test and Demo, and the
-> comparison on Test passed all eight criteria ("Results"). The bot, the CDK settings, the scripts and the docs no longer know Bedrock
-> Agents Classic. The Classic agents, aliases and roles of Test and Demo are deleted by the operator: see "Retiring Classic" for the
-> list. Production gets the runtime when it is enabled there. Tracked in TAK-NZ/ai-infra#3 (this migration), #5 (retire Classic) and
+> **Status (2026-12-06): Classic is retired on Test and Demo.** The agent runs in an AgentCore Runtime on both, and the comparison on Test
+> passed all eight criteria ("Results"). The bot, the CDK settings, the scripts and the docs no longer know Bedrock Agents Classic, and the
+> Classic agents, roles and SSM parameters of Test and Demo are deleted ("Retiring Classic"). Production gets the runtime when it is
+> enabled there. Tracked in TAK-NZ/ai-infra#3 (this migration), #5 (retire Classic) and
 > #4 (CloudTAK tool), all part of #1.
 
 Amazon Bedrock Agents Classic is in maintenance mode and closed to new customers since 2026-07-30. The
@@ -137,12 +137,14 @@ What was removed from the repository:
 - CDK: `bedrock.agentIds` and `bedrock.knowledgeBaseIds` (and their contexts), the `bedrock:InvokeAgent` and `bedrock:Retrieve` statements of the bot role, and the `bedrock.amazonaws.com` resource policy of the two tool Lambdas. The runtime reaches the Lambdas with its own role.
 - Scripts: `setup-bedrock-agent.py` (with the orchestration prompt template), `check-agent.py`, `runtime_compare.py` and `agent_compare.py`, and their tests. The knowledge base documents stay in `scripts/bedrock/`. `sync-bedrock-documents.sh` still copies the documents and starts the ingestion.
 
-What the operator deletes in each account (Demo and Test), after the new bot is deployed and answers:
+What the operator deleted in each account (Demo and Test) on 2026-12-06, after the new bot was deployed and answering. A read-only check afterwards found no Classic agent, no `BedrockAgentRole-*` role and no `/tak/*/bedrock/*` SSM parameter in either account:
 1. The Classic agent `NEMA-CDEM-Bot` (its alias `live` first; the aliases and versions go with the agent).
 2. The IAM role `BedrockAgentRole-nema-cdem-ap-southeast-2` and its inline policy `BedrockAgentPolicy`.
 3. The SSM parameters `/tak/demo/bedrock/nema-cdem/{agent-id,agent-alias-id,kb-id}` in `ap-southeast-2`, which only the agent script read and wrote. Demo also has stale `/tak/demo/bedrock/nzdf/*` parameters from SENTINEL.
 
-Test also holds the legacy plugin agent in `us-west-2` (`VD0WWTPDKM`, role `BedrockAgentRole-nema-cdem`). It belongs to tak-infra, not to ai-infra, and is not part of this retirement.
+Test also held the legacy plugin agent in `us-west-2` (`VD0WWTPDKM`, role `BedrockAgentRole-nema-cdem`), which belonged to tak-infra and not to ai-infra. The operator deleted it the same day, after the plugin was gone from Test, and `us-west-2` has no agent left.
+
+Checked after the deploys: both bots answer direct messages through the runtime, both runtimes answer route, volcano, address and marker questions with the tool Lambdas (which no longer have a resource policy), and no live `bots.yaml` has a retired key.
 
 There is no way back to Classic. To undo a bad change, deploy the previous commit: the Bedrock stack with the previous `agent/` image, and the bot with the previous image tag. The runtime can be switched off with `bedrockStack.agentRuntime.enabled` unset, which leaves the bot without an agent.
 ## Reference

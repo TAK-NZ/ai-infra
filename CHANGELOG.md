@@ -15,7 +15,8 @@
 - :tada: The current state is version 1.0.0: the standalone TAK-GPT bot service and the Bedrock stack, with the RELAY agent as an AgentCore Runtime (Strands) and Bedrock Agents Classic retired. Running on Test and Demo. Production has no runtime yet
 - :rocket: `package.json` and `service/package.json` are 1.0.0, so the bot image tag is `bot-1.0.0-r<imageRevision>` (`dev-test` revision 3, `prod` revision 1). The next Demo build publishes `bot-1.0.0-r3` and the bot restarts once
 - :pencil2: The changelog has no `Pending Release` section. A change adds its entry under the next version heading
-
+#### Classic retired on Test and Demo
+- :pencil2: `docs/roadmap/AGENTCORE-MIGRATION.md` records that the Classic agents, the `BedrockAgentRole-nema-cdem-ap-southeast-2` roles and the `/tak/demo/bedrock/*` SSM parameters of Test and Demo are deleted (2026-12-06), and what was checked afterwards
 #### Fail the build when the bot image revision was not raised
 - :rocket: `scripts/github/check-image-revision.sh` runs in `demo-build.yml` and `production-build.yml` before the build. When the image tag `bot-<version>-r<imageRevision>` exists in ECR and `service/` or `docker/ai-infra/` changed after the image was pushed, the build fails and names `context.<profile>.bot.imageRevision` in `cdk.json`. Before, the build skipped the existing tag and the old image was deployed: Demo ran an image from before the AgentCore client and rejected the new `bots.yaml` in a loop. A missing tag passes, and any other AWS error stops the check
 - :rocket: The build jobs check out with `fetch-depth: 0`, because the check reads the history of `service/`
