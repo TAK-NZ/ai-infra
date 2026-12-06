@@ -9,6 +9,13 @@
 - :tada: when adding new features
 
 ## Version History
+### v1.0.4 - 2026-12-07
+#### Release notes from the changelog, image builds on an arm runner
+- :bug: `release.yml` put no changelog text into the release notes. The awk range `/### v1.0.3/,/### [v0-9]/` ends on the heading line itself, because that line matches both patterns, so nothing was printed and the notes held only the heading text. The section is read by `scripts/github/extract-changelog.sh` now: the lines under `### <tag>` up to the next `### ` heading, matched as a whole word (v1.0.3 does not find v1.0.30), and the notes fall back to the commit list only when the tag has no section or an empty one. The tag reaches the script through the environment, not through text pasted into the shell command.
+- :rocket: `demo-build.yml` and `production-build.yml` build the bot image on `ubuntu-24.04-arm` (free for a public repository), the runner that `deploy-demo` already uses for the agent image. The QEMU step is gone: the image is `linux/arm64`, and so is the runner.
+- :white_check_mark: 8 Python tests for the script (section body, last section, a longer tag that starts with the tag, missing and empty sections, regular expression characters in the tag, bad arguments, the real changelog) and for the two workflows.
+- :pencil2: Issue #1 (the epic) has the current status: the plugin is removed from `tak-infra`, Demo and Test run the bot against AgentCore, Classic is retired, the tuning and the two lookup tools are listed, and the order list is ticked off except #4. `docs/AWS_GITHUB_SETUP.md` describes the arm runner.
+- :rocket: `package.json` and `service/package.json` are 1.0.4, so the bot image tag is `bot-1.0.4-r3` and the Demo bot restarts once. The bot code is unchanged.
 ### v1.0.3 - 2026-12-06
 #### Place name questions answered from the NZ Gazetteer, not by search
 - :bug: Questions about a named natural feature or locality were answered from a search of the knowledge base or from `find_place`, an outside place search built for streets and businesses. Measured on 61 questions with answers checked against the gazetteer file (no judge), the shipped code twice, three runs each: coordinates right 72 %, markers at the right point 71 %, a name that several places share answered with at least two of them 10 %, a name that is in no row answered without coordinates 22 %, a New Zealand place with an Antarctic namesake answered with the New Zealand point 72 % (18 of 366 runs gave a point south of -60). `find_place` put a reserve 120 km from the gazetteer row and Waewaepā Range 11 km away, the knowledge base search read the land district of another feature, and "Grey Rock" got "no entry" and the Antarctic Gray Rock.
