@@ -51,25 +51,30 @@ In your AiInfra GitHub repository, go to **Settings → Environments** and creat
 
 ## 5. Breaking Change Detection for AiInfra
 
-### 5.1 AiInfra-Specific Breaking Changes
+### 5.1 What is blocked
 
-**Critical resources that trigger breaking change detection:**
-- ECS service replacement (the service has a fixed name, so CloudFormation cannot replace it in place)
-- Task definition replacement
-- Security group replacement
-- Secret replacement
+`scripts/github/validate-changeset.sh` creates a CloudFormation change set for a stack and stops the deploy if
+the change set **deletes any resource** (change action `Remove`). It runs for both stacks (`TAK-<name>-AiInfra` and
+`TAK-<name>-AiInfraBedrock`) in Demo Deployment and in Production Deployment, before `cdk deploy`. Resource
+replacements are not checked.
 
-### 5.2 Implementation
+The change set is made from the template that the deploy step uses, with the same profile, stack name, context and
+image tag. Removals of `AWS::Lambda::Version` are ignored: CDK names that resource after the function's properties,
+so a new function image or code removes one Version and adds another. A Version is an immutable snapshot and
+holds no data.
 
-AiInfra uses the same breaking change detection system as other TAK layers:
+If CloudFormation cannot create the change set at all (for example an early validation error), the script
+prints a warning and skips the check. CloudFormation then enforces its own constraints during the deploy.
 
-1. **Stage 1 (PR Level)**: `scripts/github/check-breaking-changes.sh` analyses the CDK diff for the bot stack
-2. **Stage 2 (Deploy Level)**: `scripts/github/validate-changeset.sh` validates the CloudFormation change set before deployment and lists resource replacements
+### 5.2 Accepting a deliberate delete
 
-### 5.3 Override Mechanism
+A delete passes only when its CloudFormation logical ID is listed in `.github/accepted-deletes.txt`. The
+failing step prints the logical IDs it blocked. Add them, with a comment, in the same pull request that
+removes the resource, so a reviewer sees both. Keep the entry until the change has reached Production (the
+next `v*` tag), because Demo and Production can see different deletes, then remove it in a later PR.
 
-See [BaseInfra's override mechanism](https://github.com/TAK-NZ/base-infra/blob/main/docs/AWS_GITHUB_SETUP.md#54-override-mechanism)
-(`[force-deploy]` in the commit message) - identical here.
+There is no override in the commit message or in a workflow input. For an emergency, deploy by hand with the
+break-glass procedure instead of the pipeline.
 
 ## 6. GitHub Actions Workflows
 
@@ -77,15 +82,15 @@ See [BaseInfra's override mechanism](https://github.com/TAK-NZ/base-infra/blob/m
 
 | Workflow | File | Purpose |
 |----------|------|---------|
-| Test CDK code | `cdk-test.yml` | Type check, CDK unit tests, bot service lint, tests and build, breaking change check, synth of the dev-test, Test and Prod layouts, Python tests and shellcheck; runs on pull requests and `main` |
+| Test CDK code | `cdk-test.yml` | Type check, CDK unit tests, bot service lint, tests and build, synth of the dev-test, Test and Prod layouts, Python tests and shellcheck; runs on pull requests, and is called by the deployment workflows |
 | Build and Push Docker Images - Demo | `demo-build.yml` | Build the bot image for the demo account |
 | Build and Push Docker Images - Production | `production-build.yml` | Build the bot image for the production account |
-| Demo Testing Pipeline | `demo-deploy.yml` | Deploy the bot stack with the prod profile, wait, revert to dev-test |
+| Demo Deployment | `demo-deploy.yml` | Validate the change sets and deploy the Bedrock stack and the bot stack on the dev-test profile |
 | Production Deployment | `production-deploy.yml` | Deploy the Bedrock stack, then the bot stack |
 | Release | `release.yml` | Create a GitHub release for a version tag |
 | Add issue to roadmap project | `add-to-project.yml` | Add new issues to the project board |
 
-### 6.2 Demo Testing Workflow (`demo-deploy.yml`)
+### 6.2 Demo Deployment Workflow (`demo-deploy.yml`)
 
 **Triggers:**
 - Push to `main` branch (documentation-only changes are ignored)
@@ -94,11 +99,11 @@ See [BaseInfra's override mechanism](https://github.com/TAK-NZ/base-infra/blob/m
 **Jobs:**
 1. **test**: Run the unit tests (`cdk-test.yml`)
 2. **build-images**: Build the bot image (`demo-build.yml`)
-3. **validate-prod**: Synthesize the prod profile and validate the change set
-4. **deploy-and-test**: Deploy the bot stack with the prod profile and the pre-built image, then wait for `DEMO_TEST_DURATION` seconds
-5. **revert-to-dev-test**: Always revert to the dev-test configuration
+3. **deploy-demo**: Synthesize both stacks, validate their change sets against the live Demo stacks, deploy the Bedrock stack, then the bot stack
 
-The workflow also deploys `TAK-<DEMO_STACK_NAME>-AiInfraBedrock` before the bot stack, on the `dev-test` profile in every phase (the profiles differ in removal policy and bucket settings, so the stack is not switched for the test window). The change set check covers it too. It lives in the Demo region (`bedrockStackAllowSameRegion=true`) and carries literals in `BEDROCK_CONTEXT`: the knowledge base suffix `demo` and the secret name `tak-arcgis-credentials-ai`, which were chosen to avoid a clash with the knowledge base and secret that tak-infra created in Demo until 2026-12-05. They stay literals on purpose, because an unset variable or a changed value would change the name and replace the resource. `BEDROCK_CONTEXT` also sets `agentRuntimeEnabled=true`, which adds the AgentCore Runtime of the RELAY agent. CDK builds its arm64 image during the deploy, so the `deploy-and-test` job runs on `ubuntu-24.04-arm` (a native arm64 build, no emulation). The bot stack steps pass `bedrockAgentRuntimeIds` from the `dev-test` block of `cdk.json` (`relay_Demo-*`), so the bot role may invoke the runtime in every phase. Every synth and deploy of the bot stack still names the stack and sets `bedrockStackEnabled=false`. The document sync stays manual: [roadmap/DEMO-BEDROCK-MIGRATION.md](roadmap/DEMO-BEDROCK-MIGRATION.md).
+Demo stays on the `dev-test` profile for the whole run. It is not switched to the prod profile and back. The prod profile is covered by the CDK unit tests, and by Production Deployment on a version tag. To try the prod profile on a live stack, deploy it by hand to Test.
+
+Every CDK command uses one of two flag sets, defined once at the top of the workflow: `BEDROCK_CONTEXT` for `TAK-<DEMO_STACK_NAME>-AiInfraBedrock` and `BOT_CONTEXT` for the bot stack (which names the stack and sets `bedrockStackEnabled=false`), plus the image flags for the bot stack. The Bedrock stack lives in the Demo region (`bedrockStackAllowSameRegion=true`) and carries literals in `BEDROCK_CONTEXT`: the knowledge base suffix `demo` and the secret name `tak-arcgis-credentials-ai`, which were chosen to avoid a clash with the knowledge base and secret that tak-infra created in Demo until 2026-12-05. They stay literals on purpose, because an unset variable or a changed value would change the name and replace the resource. `BEDROCK_CONTEXT` also sets `agentRuntimeEnabled=true`, which adds the AgentCore Runtime of the RELAY agent. CDK builds its arm64 image during the deploy, so the `deploy-demo` job runs on `ubuntu-24.04-arm` (a native arm64 build, no emulation). The bot role gets `bedrockAgentRuntimeIds` from the `dev-test` block of `cdk.json` (`relay_Demo-*`), so it may invoke the runtime. The document sync stays manual: [roadmap/DEMO-BEDROCK-MIGRATION.md](roadmap/DEMO-BEDROCK-MIGRATION.md).
 
 The demo account must already hold a valid `ai-infra/bots.yaml`. The first merge to `main` deploys at once, so upload the config first.
 
@@ -149,11 +154,11 @@ and used by every layer, including this one.
 
 | Variable | Description | Used by |
 |----------|-------------|---------|
-| `DEMO_ALARM_EMAIL` | Address subscribed to the SNS topic of the `BotsNotReady` alarm in the demo account | `demo-deploy.yml` (`--context alarmEmail`, also in the change set check) |
+| `DEMO_ALARM_EMAIL` | Address subscribed to the SNS topic of the `BotsNotReady` alarm in the demo account | `demo-deploy.yml` (`--context alarmEmail`, in `BOT_CONTEXT`) |
 | `PROD_ALARM_EMAIL` | The same for production. Not created yet | `production-deploy.yml` |
-| `DEMO_TAK_TLS_SERVER_NAME` | Name checked against the TAK Server certificate when it differs from the service name. Demo: `takserver` (the certificate is issued to `takserver`, not to `ops.demo.tak.nz`) | `demo-deploy.yml` (`--context takServerTlsServerName`, also in the change set check) |
+| `DEMO_TAK_TLS_SERVER_NAME` | Name checked against the TAK Server certificate when it differs from the service name. Demo: `takserver` (the certificate is issued to `takserver`, not to `ops.demo.tak.nz`) | `demo-deploy.yml` (`--context takServerTlsServerName`, in `BOT_CONTEXT`) |
 
-An unset variable expands to an empty string, and an empty `alarmEmail` means "no subscription". Every deploy of the stack must pass the same address, because the subscription is part of the stack: a deploy without it removes the subscription, and the next one that has it creates a new one that must be confirmed again. The demo workflow deploys twice (prod profile, then dev-test), and both pass it. After the first deploy, AWS sends a confirmation message to the address.
+An unset variable expands to an empty string, and an empty `alarmEmail` means "no subscription". Every deploy of the stack must pass the same address, because the subscription is part of the stack: a deploy without it removes the subscription, and the next one that has it creates a new one that must be confirmed again. The demo workflow passes it in the synth and in the deploy step. After the first deploy, AWS sends a confirmation message to the address.
 
 The ECR repository is read from the BaseInfra stack outputs, so there are no other repository variables.
 
@@ -167,16 +172,15 @@ consolidates checkout, Node.js setup, AWS credentials, and dependency installati
 
 Test the AiInfra setup:
 
-1. **Demo Testing:** Push to `main` branch → Should build the image → Deploy the demo bot stack → Wait → Revert
+1. **Demo Deployment:** Push to `main` branch → Should build the image → Validate the change sets → Deploy the Bedrock stack and the demo bot stack
 2. **Production Deployment:** Create a version tag (`v*`) → Should build the image → Deploy the Bedrock stack → Deploy the bot stack (after approval)
 
 ### 9.1 Deployment Flow
 
 ```
-Push to main → Unit tests → Build image → Validate prod synth and change set
-            → Deploy demo (prod profile) → Wait → Revert to dev-test
-
-Tag v* → Unit tests → Build image → Bootstrap regions → Validate change set
+Push to main → Unit tests → Build image → Validate change sets
+            → Deploy Bedrock stack → Deploy bot stack (dev-test profile)
+Tag v* → Unit tests → Build image → Bootstrap regions → Validate change sets
        → Deploy Bedrock stack → Deploy bot stack (approval)
 ```
 
@@ -188,7 +192,7 @@ Tag v* → Unit tests → Build image → Bootstrap regions → Validate change 
 |-------|-------|-----|
 | ECR repository ARN not found | BaseInfra stack name differs from `DEMO_STACK_NAME` or `PROD_STACK_NAME` | Check the variable against the BaseInfra stack name |
 | Image build fails on `--platform` | buildx not set up | The workflows set up QEMU and buildx; run the build locally with `docker buildx` to reproduce |
-| Change set shows a replacement | A change forces CloudFormation to replace the ECS service or a secret | Review it; use `[force-deploy]` only when intended |
+| "Breaking changes detected" in Validate Change Set | The deploy would delete a resource | Review it. If it is intended, add the logical ID to `.github/accepted-deletes.txt` in a pull request |
 | Stack in `ROLLBACK_COMPLETE` | A first deploy failed | Delete the stack, then deploy again |
 | Deploy of two stacks fails with "specify which stacks" | `cdk deploy` without a stack name | The workflows pass the stack names; do the same locally |
 

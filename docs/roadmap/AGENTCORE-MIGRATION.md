@@ -69,7 +69,7 @@ the model can still correct itself. It cannot know whether the bot's send succee
    `bedrockStack.agentRuntime.enabled` is set for it.
 4. **Comparison on Test**: deploy with `scripts/deploy-test.sh`, run `scripts/bedrock/benchmark/runtime_compare.py` (commands in its README) against the criteria below, then switch the Test bot. Done on 2026-12-06, see "Results".
 5. **Demo**: `demo-deploy.yml` deploys the runtime (`agentRuntimeEnabled=true` in `BEDROCK_CONTEXT`) and the bot role gets
-   `relay_Demo-*` from `bedrock.agentRuntimeIds` in the `dev-test` block of `cdk.json`, which the revert step keeps. Then switch the
+   `relay_Demo-*` from `bedrock.agentRuntimeIds` in the `dev-test` block of `cdk.json`, which the Demo deploy uses. Then switch the
    Demo bot in `bots.yaml` (`agentType: agentcore` and the `BedrockAgentRuntimeArn` output), restart it, and watch it for a few days.
    Built, not yet run.
 6. **Retire Classic** (#5): see "Retiring Classic".

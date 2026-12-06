@@ -10,6 +10,15 @@
 
 ## Version History
 
+### Pending Release
+- :rocket: Replace the Demo Testing Pipeline with a plain Demo Deployment. Demo stays on the `dev-test` profile and is no longer switched to the prod profile and back on every push to main. Removes the revert step, the `DEMO_TEST_DURATION` wait, the Bedrock allow-list overrides of the prod window and the placeholder test. One `BEDROCK_CONTEXT` and one `BOT_CONTEXT` feed every synth and deploy
+- :bug: Fix the change-set validation, which never ran: creating the change set failed with a template format error and the script still printed "No resource replacements detected". `validate-changeset.sh` now takes the template that `cdk synth` wrote, blocks any resource delete (change action `Remove`), and ignores removals of `AWS::Lambda::Version`. It checks the Bedrock stack and the bot stack in both Demo and Production Deployment
+- :tada: Add `.github/accepted-deletes.txt`. A delete passes only when its logical ID is listed there, through a reviewed pull request
+- :rocket: Remove the `[force-deploy]` commit message override and the unused `force_deploy` dispatch input. No commit message is interpolated into a shell command any more
+- :rocket: Remove `scripts/github/check-breaking-changes.sh`, its step in `cdk-test.yml` and its `stack-diff.txt` entry in `.gitignore`. In CI it compared against no deployed stack
+- :rocket: Stop running the CDK tests and the Demo and Production image builds on every push or tag as their own workflows. They still run on pull requests and inside the deployment workflows
+- :pencil2: Update `docs/AWS_GITHUB_SETUP.md` sections 5, 6, 7.3, 9 and 10, and the AgentCore migration note
+
 ### v1.0.0 - 2026-12-06
 #### Version 1.0.0
 - :tada: The current state is version 1.0.0: the standalone TAK-GPT bot service and the Bedrock stack, with the RELAY agent as an AgentCore Runtime (Strands) and Bedrock Agents Classic retired. Running on Test and Demo. Production has no runtime yet
