@@ -37,13 +37,8 @@ Unknown keys are rejected so a typo cannot silently disable a bot.
 | `role` | string | required | `role` |
 | `cotType` | string | required | `cotType` |
 | `region` | string | required | `region` (Bedrock Region) |
-| `agentType` | `classic` or `agentcore` | `classic` | new. Which agent answers. Both agents can be set in the file, so the way back is one key |
-| `agentId` | 10 characters, A-Z and 0-9 | required for `classic` | `agentId` |
-| `agentAliasId` | string | required for `classic` | `agentAliasId` |
-| `agentRuntimeArn` | `arn:aws:bedrock-agentcore:<region>:<account>:runtime/<id>` | required for `agentcore`, in the region of the bot | new. The `BedrockAgentRuntimeArn` output of the Bedrock stack |
-| `knowledgeBaseId` | 10 characters | unset | `knowledgeBaseId`. Not together with `knowledgeBaseIds` |
-| `knowledgeBaseIds` | list of ids | unset | `knowledgeBaseIds` |
-| `knowledgeBaseResults` | integer 1..100 | unset | `knowledgeBaseResults` |
+| `agentRuntimeArn` | `arn:aws:bedrock-agentcore:<region>:<account>:runtime/<id>` | required, in the region of the bot | new. The `BedrockAgentRuntimeArn` output of the Bedrock stack. A recreated runtime has a new id: change the ARN and restart the bot |
+| `agentType` | `agentcore` | optional | new. Accepted for files written while Bedrock Agents Classic existed. It has no effect |
 | `serviceAccount` | lower-case letters, digits and dashes, not starting with `etl-` | required | new. The Authentik account the bot signs in with |
 | `passwordSecretName` | string | `<prefix>/password/<serviceAccount>` | new |
 | `certSecretName` | string | `<prefix>/cert/<serviceAccount>` | new |
@@ -52,7 +47,9 @@ Secret names given explicitly must start with the environment's secret prefix (`
 
 ## Dropped from the legacy file
 
-`modelType` and `modelName`. The bot talks only to Bedrock agents.
+`modelType` and `modelName`. The bot talks only to the AgentCore Runtime.
+
+Retired with Bedrock Agents Classic: `agentId`, `agentAliasId`, `knowledgeBaseId`, `knowledgeBaseIds` and `knowledgeBaseResults`. The agent, its knowledge bases and the number of passages are set in the Bedrock stack (`bedrockStack.agentRuntime`). A file that still has one of these keys is rejected with `Unexpected property` and the bot does not start, so remove them before you deploy a bot image from this change.
 
 ## Validation
 

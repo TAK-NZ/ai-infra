@@ -2,7 +2,6 @@ import { utimesSync, writeFileSync } from 'node:fs';
 import { SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { AgentCoreAgentClient } from './agent/agentcore.js';
 import type { AgentClient } from './agent/agent-client.js';
-import { BedrockClassicAgentClient } from './agent/bedrock-classic.js';
 import { BotSupervisor } from './bot/supervisor.js';
 import { ConfigError, S3ConfigSource, loadConfigFromS3, type ResolvedBot } from './config/load.js';
 import { readEnvironment } from './env.js';
@@ -12,18 +11,8 @@ import { SecretsManagerCertStore, SecretsManagerPasswordSource } from './tak/cer
 
 const HEARTBEAT_INTERVAL_MS = 10_000;
 
-/** `parseConfig` has checked that the keys of the chosen agent type are set */
 function agentClientFor(bot: ResolvedBot): AgentClient {
-  if (bot.agentType === 'agentcore') {
-    return new AgentCoreAgentClient({ region: bot.region, agentRuntimeArn: bot.agentRuntimeArn! });
-  }
-  return new BedrockClassicAgentClient({
-    region: bot.region,
-    agentId: bot.agentId!,
-    ...(bot.agentAliasId !== undefined ? { agentAliasId: bot.agentAliasId } : {}),
-    knowledgeBaseIds: bot.allKnowledgeBaseIds,
-    knowledgeBaseResults: bot.knowledgeBaseResults,
-  });
+  return new AgentCoreAgentClient({ region: bot.region, agentRuntimeArn: bot.agentRuntimeArn });
 }
 
 async function main(): Promise<void> {

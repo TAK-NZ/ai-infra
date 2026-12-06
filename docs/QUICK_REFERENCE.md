@@ -43,9 +43,9 @@ npm run deploy:prod -- --context usePreBuiltImages=true
 # Stop the bots without removing the stack
 npm run deploy:dev -- --context desiredCount=0
 
-# Agent and knowledge base allow-lists, and their region
+# Runtime allow-list (`relay_<name>-*` allows every runtime of that name), and its region
 npm run deploy:dev -- --context bedrockRegion=ap-southeast-2 \
-  --context bedrockAgentIds=AGENTID --context bedrockKnowledgeBaseIds=KBID
+  --context bedrockAgentRuntimeIds='relay_Demo-*'
 
 # Alarm notifications: the stack creates a topic; subscribe an email address to it
 npm run deploy:dev -- --context alarmEmail=ops@example.org
@@ -92,9 +92,8 @@ aws ecs update-service --cluster TAK-Demo-BaseInfra --service TAK-Demo-AiInfra-B
 | File | Purpose |
 |------|---------|
 | `config/examples/demo.bots.yaml` | Demo seed (RELAY), enabled, with limits on |
-| `config/examples/test.bots.yaml` | Test seed (RELAY with the Sydney agent), disabled |
+| `config/examples/test.bots.yaml` | Test seed (RELAY with the Sydney runtime), disabled |
 | `config/examples/test.cdk-context.json` | Test allow-list for the validator (`--profile test`) and the values `scripts/deploy-test.sh` deploys with |
-| `scripts/bedrock/benchmark/runtime_compare.py` | Classic against AgentCore on the eight criteria: `run`, `memory`, `cold`, `soak`, `judge`, `report`. See its README |
 | `scripts/bedrock/check-runtime.py` | Ask the AgentCore runtime questions: `--runtime-arn <arn> [--repeat 3] [--session <id>] "question"`. Read-only |
 | `scripts/deploy-test.sh` | Deploy the Test stacks: `[--dry-run \| --diff] bot\|bedrock\|all`. Refuses another account |
 
@@ -123,13 +122,8 @@ aws ecs update-service --cluster TAK-Demo-BaseInfra --service TAK-Demo-AiInfra-B
 scripts/sync-bedrock-documents.sh --dry-run Demo --kb nema-cdem --source-region us-west-2
 scripts/sync-bedrock-documents.sh Demo --kb nema-cdem --source-region us-west-2
 
-# Create or update the agent
-python3 scripts/bedrock/setup-bedrock-agent.py --environment Demo --kb-name nema-cdem \
-  --agent-name "NEMA CDEM Bot" --system-prompt-file agent/system_prompt.txt \
-  --region ap-southeast-2
-
-# Ask the agent a question through its live alias (the AWS CLI has no invoke-agent command)
-python3 scripts/bedrock/check-agent.py --agent-id <agent id> --alias-id <alias id> \
+# Ask the AgentCore runtime a question (the BedrockAgentRuntimeArn output of the Bedrock stack)
+python3 scripts/bedrock/check-runtime.py --runtime-arn <runtime arn> \
   "What does the Group Controller do in CIMS?"
 ```
 
@@ -215,6 +209,6 @@ aws logs describe-log-groups --query "logGroups[?contains(logGroupName,'AiInfra-
 - ✅ BaseInfra, AuthInfra and TakInfra stacks of the same `stackName` deployed
 - ✅ `ai-infra/bots.yaml` uploaded to the BaseInfra config bucket
 - ✅ For a separate Bedrock region: the account is CDK-bootstrapped there
-- ✅ Agent, alias and knowledge base IDs in `bedrock.agentIds` and `bedrock.knowledgeBaseIds`
+- ✅ Runtime id (or `relay_<name>-*`) in `bedrock.agentRuntimeIds`, and its ARN in `agentRuntimeArn` of `bots.yaml`
 - ✅ Bot account created by the provisioner (or by hand with its `password/<account>` secret)
 - ✅ `svc-ai-` in TAKTeamManager's `AUTHENTIK_SYNC_IGNORED_USERNAME_PREFIXES`

@@ -1,6 +1,5 @@
 import * as cdk from 'aws-cdk-lib';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
-import * as iam from 'aws-cdk-lib/aws-iam';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as path from 'path';
@@ -45,7 +44,7 @@ export class BedrockArcGisLambda extends Construct {
       handler: 'index.handler',
       timeout: cdk.Duration.seconds(15),
       memorySize: 256,
-      description: 'Bedrock Agent action group: ArcGIS forward and reverse geocoding',
+      description: 'RELAY agent tool: ArcGIS forward and reverse geocoding',
       environment: {
         ARCGIS_SECRET_ARN: this.secret.secretArn,
       },
@@ -54,9 +53,5 @@ export class BedrockArcGisLambda extends Construct {
     this.secret.grantRead(this.fn);
     props.kmsKey.grantDecrypt(this.fn);
 
-    this.fn.addPermission('BedrockInvoke', {
-      principal: new iam.ServicePrincipal('bedrock.amazonaws.com'),
-      action: 'lambda:InvokeFunction',
-    });
   }
 }

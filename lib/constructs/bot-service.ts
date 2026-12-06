@@ -103,16 +103,7 @@ export class BotService extends Construct {
 
     const bedrock = envConfig.bedrock;
     const bedrockRegion = bedrock?.region ?? stack.region;
-    const agentIds = bedrock?.agentIds ?? [];
     const agentRuntimeIds = bedrock?.agentRuntimeIds ?? [];
-    const knowledgeBaseIds = bedrock?.knowledgeBaseIds ?? [];
-    if (agentIds.length > 0) {
-      this.taskRole.addToPolicy(new iam.PolicyStatement({
-        sid: 'InvokeConfiguredAgents',
-        actions: ['bedrock:InvokeAgent'],
-        resources: agentIds.map((agentId) => `arn:${stack.partition}:bedrock:${bedrockRegion}:${stack.account}:agent-alias/${agentId}/*`),
-      }));
-    }
     if (agentRuntimeIds.length > 0) {
       const runtimeArn = (id: string): string => `arn:${stack.partition}:bedrock-agentcore:${bedrockRegion}:${stack.account}:runtime/${id}`;
       this.taskRole.addToPolicy(new iam.PolicyStatement({
@@ -122,19 +113,8 @@ export class BotService extends Construct {
         resources: agentRuntimeIds.flatMap((id) => [runtimeArn(id), `${runtimeArn(id)}/runtime-endpoint/*`]),
       }));
     }
-    if (knowledgeBaseIds.length > 0) {
-      this.taskRole.addToPolicy(new iam.PolicyStatement({
-        sid: 'RetrieveConfiguredKnowledgeBases',
-        actions: ['bedrock:Retrieve'],
-        resources: knowledgeBaseIds.map((id) => `arn:${stack.partition}:bedrock:${bedrockRegion}:${stack.account}:knowledge-base/${id}`),
-      }));
-    }
-    if (agentIds.length === 0 && agentRuntimeIds.length === 0 && knowledgeBaseIds.length === 0) {
-      cdk.Annotations.of(this).addWarning(
-        'bedrock.agentIds, bedrock.agentRuntimeIds and bedrock.knowledgeBaseIds are empty: the bot role has no Bedrock permissions, so no bot can call an agent.',
-      );
-    } else if (agentIds.length === 0 && agentRuntimeIds.length === 0) {
-      cdk.Annotations.of(this).addWarning('bedrock.agentIds and bedrock.agentRuntimeIds are empty: the bot role cannot invoke any agent.');
+    if (agentRuntimeIds.length === 0) {
+      cdk.Annotations.of(this).addWarning('bedrock.agentRuntimeIds is empty: the bot role has no Bedrock permissions, so no bot can call an agent.');
     }
 
     const executionRole = new iam.Role(this, 'BotExecutionRole', {

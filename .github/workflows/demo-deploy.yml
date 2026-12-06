@@ -107,15 +107,13 @@ jobs:
           BOT_TAG="bot-${VERSION}-r${REVISION}"
           echo "bot-tag=$BOT_TAG" >> $GITHUB_OUTPUT
           # The prod profile has empty Bedrock allow-lists. Keep the dev-test lists, or the bot role
-          # would lose its agent, runtime and knowledge base permissions for the length of the window.
+          # would lose its runtime permission for the length of the window.
           echo "bedrock-region=$(jq -r '.context."dev-test".bedrock.region' cdk.json)" >> $GITHUB_OUTPUT
-          echo "bedrock-agents=$(jq -r '.context."dev-test".bedrock.agentIds | join(",")' cdk.json)" >> $GITHUB_OUTPUT
           echo "bedrock-runtimes=$(jq -r '(.context."dev-test".bedrock.agentRuntimeIds // []) | join(",")' cdk.json)" >> $GITHUB_OUTPUT
-          echo "bedrock-kbs=$(jq -r '.context."dev-test".bedrock.knowledgeBaseIds | join(",")' cdk.json)" >> $GITHUB_OUTPUT
       - name: Deploy Demo Bedrock stack
         run: npm run cdk deploy -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfraBedrock --context envType=dev-test --context stackName=${{ vars.DEMO_STACK_NAME }} $BEDROCK_CONTEXT --require-approval never
       - name: Deploy Demo with Prod Profile
-        run: npm run cdk deploy -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra --context bedrockStackEnabled=false --context envType=prod --context stackName=${{ vars.DEMO_STACK_NAME }} --context alarmEmail="${{ vars.DEMO_ALARM_EMAIL }}" --context takServerTlsServerName="${{ vars.DEMO_TAK_TLS_SERVER_NAME }}" --context bedrockRegion=${{ steps.images.outputs.bedrock-region }} --context bedrockAgentIds=${{ steps.images.outputs.bedrock-agents }} --context "bedrockAgentRuntimeIds=${{ steps.images.outputs.bedrock-runtimes }}" --context bedrockKnowledgeBaseIds=${{ steps.images.outputs.bedrock-kbs }} --context usePreBuiltImages=true --context botImageTag=${{ steps.images.outputs.bot-tag }} --context provisionerRevision=${{ github.run_id }} --require-approval never
+        run: npm run cdk deploy -- TAK-${{ vars.DEMO_STACK_NAME }}-AiInfra --context bedrockStackEnabled=false --context envType=prod --context stackName=${{ vars.DEMO_STACK_NAME }} --context alarmEmail="${{ vars.DEMO_ALARM_EMAIL }}" --context takServerTlsServerName="${{ vars.DEMO_TAK_TLS_SERVER_NAME }}" --context bedrockRegion=${{ steps.images.outputs.bedrock-region }} --context "bedrockAgentRuntimeIds=${{ steps.images.outputs.bedrock-runtimes }}" --context usePreBuiltImages=true --context botImageTag=${{ steps.images.outputs.bot-tag }} --context provisionerRevision=${{ github.run_id }} --require-approval never
       - name: Wait for Testing Period
         run: sleep ${{ vars.DEMO_TEST_DURATION || '300' }}
 

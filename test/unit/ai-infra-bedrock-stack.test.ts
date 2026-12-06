@@ -136,8 +136,7 @@ describe.each(profiles)('AiInfraBedrock stack, $name profile', ({ environment, c
     expect(outputs.BedrockRegion?.Description).toMatch(/cdk\.json bedrock\.region/);
     expect(outputs.BedrockRegion?.Description).toMatch(/bots\.yaml/);
     for (const s of suffixes) {
-      expect(outputs[`BedrockKb${s}Id`]?.Description).toMatch(/cdk\.json bedrock\.knowledgeBaseIds/);
-      expect(outputs[`BedrockKb${s}Id`]?.Description).toMatch(/bots\.yaml/);
+      expect(outputs[`BedrockKb${s}Id`]?.Description).toMatch(/knowledge base ID/);
     }
   });
 

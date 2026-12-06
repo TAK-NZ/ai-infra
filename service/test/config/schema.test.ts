@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { ConfigError, parseConfig, loadConfigFromS3, type ConfigSource, type ResolvedConfig } from '../../src/config/load.js';
 
 const env = { secretPrefix: 'TAK-Demo-AiInfra/bots' };
+const arn = 'arn:aws:bedrock-agentcore:ap-southeast-2:453572736517:runtime/relay_Demo-MqF77XD05K';
 
 function botYaml(extra = '', overrides: Record<string, string> = {}): string {
   const base: Record<string, string> = {
@@ -14,8 +15,7 @@ function botYaml(extra = '', overrides: Record<string, string> = {}): string {
     role: 'HQ',
     cotType: 'a-f-G-I-G',
     region: 'ap-southeast-2',
-    agentId: 'DVZVXNLGEU',
-    agentAliasId: 'TSTALIASID',
+    agentRuntimeArn: arn,
     serviceAccount: 'svc-ai-one',
     ...overrides,
   };
@@ -41,7 +41,8 @@ describe('config schema', () => {
     assert.equal(bot?.enabled, false);
     assert.equal(bot?.passwordSecretName, 'TAK-Demo-AiInfra/bots/password/svc-ai-one');
     assert.equal(bot?.certSecretName, 'TAK-Demo-AiInfra/bots/cert/svc-ai-one');
-    assert.deepEqual(bot?.allKnowledgeBaseIds, []);
+    assert.equal(bot?.agentType, 'agentcore');
+    assert.equal(bot?.agentRuntimeArn, arn);
   });
 
   it('leaves limits undefined when unset and keeps them when set', () => {
@@ -56,8 +57,8 @@ describe('config schema', () => {
   });
 
   it('rejects a typo\'d key and names its path', () => {
-    const violations = violationsOf(botYaml('', { agentIdd: 'DVZVXNLGEU' }));
-    assert.ok(violations.some((v) => v.startsWith('bots[0].agentIdd')), violations.join('\n'));
+    const violations = violationsOf(botYaml('', { agentRuntimeArnn: arn }));
+    assert.ok(violations.some((v) => v.startsWith('bots[0].agentRuntimeArnn')), violations.join('\n'));
   });
 
   it('rejects an unknown top-level key', () => {
@@ -114,21 +115,8 @@ describe('config schema', () => {
     assert.equal(config.bots[0]?.passwordSecretName, 'TAK-Demo-AiInfra/bots/password/custom');
   });
 
-  it('rejects both knowledgeBaseId and knowledgeBaseIds', () => {
-    const violations = violationsOf(
-      botYaml('', { knowledgeBaseId: 'AAAAAAAAAA', knowledgeBaseIds: '[BBBBBBBBBB]' }),
-    );
-    assert.ok(violations.some((v) => v.startsWith('bots[0]') && v.includes('at most one')));
-  });
-
-  it('rejects a bad agent id and out-of-range knowledgeBaseResults', () => {
-    const violations = violationsOf(botYaml('', { agentId: 'nope', knowledgeBaseResults: '101' }));
-    assert.ok(violations.some((v) => v.startsWith('bots[0].agentId')));
-    assert.ok(violations.some((v) => v.startsWith('bots[0].knowledgeBaseResults')));
-  });
-
   it('lists every violation, not only the first', () => {
-    const violations = violationsOf(botYaml('', { groups: '[]', agentId: 'nope', serviceAccount: 'etl-x' }));
+    const violations = violationsOf(botYaml('', { groups: '[]', agentRuntimeArn: 'nope', serviceAccount: 'etl-x' }));
     assert.ok(violations.length >= 3);
   });
 
@@ -149,41 +137,31 @@ describe('config schema', () => {
     assert.deepEqual(calls, ['my-bucket/ai-infra/bots.yaml']);
   });
 
-  describe('agent type', () => {
-    const arn = 'arn:aws:bedrock-agentcore:ap-southeast-2:453572736517:runtime/relay_Demo-MqF77XD05K';
-
-    it('defaults to classic and keeps existing files valid', () => {
-      assert.equal(parseConfig(botYaml(), env).bots[0]?.agentType, 'classic');
+  describe('agent runtime', () => {
+    it('agentType is optional, and agentcore is accepted for files written before Classic was retired', () => {
+      assert.equal(parseConfig(botYaml(), env).bots[0]?.agentType, 'agentcore');
+      assert.equal(parseConfig(botYaml('', { agentType: 'agentcore' }), env).bots[0]?.agentType, 'agentcore');
     });
-
-    it('a classic bot needs the agent id and the alias', () => {
-      const violations = violationsOf(botYaml('', { agentId: '', agentAliasId: '' }));
-      assert.ok(violations.some((v) => v.startsWith('bots[0].agentId') && /classic/.test(v)), violations.join('\n'));
-      assert.ok(violations.some((v) => v.startsWith('bots[0].agentAliasId')), violations.join('\n'));
+    it('needs the runtime ARN', () => {
+      const violations = violationsOf(botYaml('', { agentRuntimeArn: '' }));
+      assert.ok(violations.some((v) => v.startsWith('bots[0].agentRuntimeArn')), violations.join('\n'));
     });
-
-    it('an agentcore bot needs only the runtime ARN', () => {
-      const bot = parseConfig(botYaml('', { agentType: 'agentcore', agentId: '', agentAliasId: '', agentRuntimeArn: arn }), env).bots[0];
-      assert.equal(bot?.agentType, 'agentcore');
-      assert.equal(bot?.agentRuntimeArn, arn);
+    it('rejects the keys of the retired Classic agent and the bot knowledge base keys, each by name', () => {
+      for (const [key, value] of [
+        ['agentId', 'DVZVXNLGEU'],
+        ['agentAliasId', 'TSTALIASID'],
+        ['knowledgeBaseId', 'AAAAAAAAAA'],
+        ['knowledgeBaseIds', '[AAAAAAAAAA]'],
+        ['knowledgeBaseResults', '8'],
+        ['agentType', 'classic'],
+      ] as const) {
+        assert.ok(violationsOf(botYaml('', { [key]: value })).some((v) => v.startsWith(`bots[0].${key}`)), key);
+      }
     });
-
-    it('an agentcore bot without a runtime ARN is rejected', () => {
-      const violations = violationsOf(botYaml('', { agentType: 'agentcore' }));
-      assert.ok(violations.some((v) => v.startsWith('bots[0].agentRuntimeArn') && /agentcore/.test(v)), violations.join('\n'));
-    });
-
-    it('both agents can be configured, and agentType picks one', () => {
-      const bot = parseConfig(botYaml('', { agentType: 'agentcore', agentRuntimeArn: arn }), env).bots[0];
-      assert.equal(bot?.agentType, 'agentcore');
-      assert.equal(bot?.agentId, 'DVZVXNLGEU');
-    });
-
-    it('rejects an unknown type, a malformed ARN and a runtime in another region', () => {
-      assert.ok(violationsOf(botYaml('', { agentType: 'strands' })).some((v) => v.startsWith('bots[0].agentType')));
-      assert.ok(violationsOf(botYaml('', { agentType: 'agentcore', agentRuntimeArn: 'arn:aws:s3:::bucket' })).some((v) => v.startsWith('bots[0].agentRuntimeArn')));
+    it('rejects a malformed ARN and a runtime in another region', () => {
+      assert.ok(violationsOf(botYaml('', { agentRuntimeArn: 'arn:aws:s3:::bucket' })).some((v) => v.startsWith('bots[0].agentRuntimeArn')));
       const other = arn.replace('ap-southeast-2', 'us-west-2');
-      assert.ok(violationsOf(botYaml('', { agentType: 'agentcore', agentRuntimeArn: other })).some((v) => /region of the runtime/.test(v)));
+      assert.ok(violationsOf(botYaml('', { agentRuntimeArn: other })).some((v) => /region of the runtime/.test(v)));
     });
   });
 });

@@ -29,18 +29,12 @@
       },
       "bot": {
         "imageTag": "latest",
-        "imageRevision": 2
+        "imageRevision": 3
       },
       "bedrock": {
         "region": "ap-southeast-2",
-        "agentIds": [
-          "DVZVXNLGEU"
-        ],
         "agentRuntimeIds": [
           "relay_Demo-*"
-        ],
-        "knowledgeBaseIds": [
-          "TCWQ8PTML3"
         ]
       },
       "bedrockStack": {
@@ -80,8 +74,7 @@
       },
       "bedrock": {
         "region": "ap-southeast-2",
-        "agentIds": [],
-        "knowledgeBaseIds": []
+        "agentRuntimeIds": []
       },
       "bedrockStack": {
         "enabled": true,

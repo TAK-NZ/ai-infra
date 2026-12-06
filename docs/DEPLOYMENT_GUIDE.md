@@ -45,10 +45,9 @@ See [Parameters](PARAMETERS.md) for every setting.
 3. TakInfra (TAK Server)
 4. AiInfraBedrock (this repository), only when `bedrock.region` differs from the TAK region
 5. Documents sync: `scripts/sync-bedrock-documents.sh`
-6. Agent script: `scripts/bedrock/setup-bedrock-agent.py`
-7. Agent and knowledge base ids into `cdk.json` (`bedrock.agentIds`, `bedrock.knowledgeBaseIds`) and `bots.yaml` (`agentId`, `agentAliasId`, `knowledgeBaseId`)
-8. AiInfra (this repository)
-The Test commands are in [RUNBOOK-TEST-BEDROCK.md](RUNBOOK-TEST-BEDROCK.md). With the Bedrock stack enabled, `cdk deploy` needs the stack name. Nothing in a workflow runs the sync script or the agent script.
+6. The AgentCore Runtime comes with the Bedrock stack (`bedrockStack.agentRuntime.enabled`). Its id goes into `cdk.json` (`bedrock.agentRuntimeIds`, `relay_<stackName>-*` allows every runtime of that name) and its ARN into `bots.yaml` (`agentRuntimeArn`, the `BedrockAgentRuntimeArn` output)
+7. AiInfra (this repository)
+The Test commands are in [RUNBOOK-TEST-BEDROCK.md](RUNBOOK-TEST-BEDROCK.md). With the Bedrock stack enabled, `cdk deploy` needs the stack name. Nothing in a workflow runs the sync script.
 
 ---
 
@@ -57,7 +56,7 @@ The Test commands are in [RUNBOOK-TEST-BEDROCK.md](RUNBOOK-TEST-BEDROCK.md). Wit
 | Item | Needed for |
 |---|---|
 | BaseInfra and TakInfra stacks of the same `stackName` | Imports |
-| Bedrock agents and knowledge bases, their ids in `bedrock.agentIds` and `bedrock.knowledgeBaseIds`. Created by the Bedrock stack and the agent script | IAM scope |
+| The AgentCore Runtime of the Bedrock stack, its id (or `relay_<stackName>-*`) in `bedrock.agentRuntimeIds` | IAM scope |
 | CDK bootstrap in the Bedrock region | The Bedrock stack |
 | Image `bot-<version>-r<imageRevision>` in the BaseInfra ECR repository | `usePreBuiltImages` true |
 | For the provisioner: AuthInfra export `AuthentikUrl` (exists) and a token secret: the export `AuthentikAiInfraTokenArn` (AuthInfra with the blueprint `tak-aiinfra-setup.yaml`) or `provisionerAuthentikTokenSecretArn` | [PROVISIONING.md](PROVISIONING.md) |

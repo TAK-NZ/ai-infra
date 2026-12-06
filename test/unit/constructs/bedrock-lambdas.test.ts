@@ -25,13 +25,10 @@ describe('BedrockGeoJsonLambda construct', () => {
     });
   });
 
-  test('lets Bedrock invoke it', () => {
+  test('has no resource policy: the runtime role invokes it with its own permission', () => {
     const { stack } = newStack();
     new BedrockGeoJsonLambda(stack, 'GeoJson');
-    Template.fromStack(stack).hasResourceProperties('AWS::Lambda::Permission', {
-      Action: 'lambda:InvokeFunction',
-      Principal: 'bedrock.amazonaws.com',
-    });
+    Template.fromStack(stack).resourceCountIs('AWS::Lambda::Permission', 0);
   });
 });
 
@@ -48,13 +45,10 @@ describe('BedrockArcGisLambda construct', () => {
     });
   });
 
-  test('lets Bedrock invoke it', () => {
+  test('has no resource policy: the runtime role invokes it with its own permission', () => {
     const { stack, key } = newStack();
     new BedrockArcGisLambda(stack, 'ArcGis', { kmsKey: key });
-    Template.fromStack(stack).hasResourceProperties('AWS::Lambda::Permission', {
-      Action: 'lambda:InvokeFunction',
-      Principal: 'bedrock.amazonaws.com',
-    });
+    Template.fromStack(stack).resourceCountIs('AWS::Lambda::Permission', 0);
   });
 
   test('encrypts the secret with the given key and uses the default secret name', () => {

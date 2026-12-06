@@ -58,7 +58,7 @@ export function run(argv: string[], io: CliIo): number {
   try {
     if (args.envConfig !== undefined && args.profile !== undefined) {
       const cdkJson = JSON.parse(readFileSync(args.envConfig, 'utf8')) as {
-        context?: Record<string, { stackName?: string; bedrock?: { region?: string; agentIds?: string[]; agentRuntimeIds?: string[]; knowledgeBaseIds?: string[] } }>;
+        context?: Record<string, { stackName?: string; bedrock?: { region?: string; agentRuntimeIds?: string[] } }>;
       };
       const profile = cdkJson.context?.[args.profile];
       if (!profile) {
@@ -67,9 +67,7 @@ export function run(argv: string[], io: CliIo): number {
       }
       allow = {
         region: profile.bedrock?.region ?? '',
-        agentIds: profile.bedrock?.agentIds ?? [],
         agentRuntimeIds: profile.bedrock?.agentRuntimeIds ?? [],
-        knowledgeBaseIds: profile.bedrock?.knowledgeBaseIds ?? [],
       };
       if (profile.stackName) derivedPrefix = `TAK-${profile.stackName}-AiInfra/bots`;
     }

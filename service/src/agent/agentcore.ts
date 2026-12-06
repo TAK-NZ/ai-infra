@@ -1,8 +1,13 @@
 import { createHash } from 'node:crypto';
 import { BedrockAgentCoreClient, InvokeAgentRuntimeCommand } from '@aws-sdk/client-bedrock-agentcore';
 import { AgentTimeoutError, type AgentClient, type AgentRequest } from './agent-client.js';
-import { AGENT_CALL_TIMEOUT_MS, AGENT_HTTP_REQUEST_TIMEOUT_MS, sanitiseSessionId } from './bedrock-classic.js';
 import { MARKER_TOOL } from '../bot/markers.js';
+export const AGENT_CALL_TIMEOUT_MS = 60_000;
+/** Above the call timeout so the call timeout is the one that fires */
+export const AGENT_HTTP_REQUEST_TIMEOUT_MS = AGENT_CALL_TIMEOUT_MS + 10_000;
+export function sanitiseSessionId(sessionId: string): string {
+  return sessionId.replace(/[^a-zA-Z0-9_-]/g, '-');
+}
 
 /** A marker the runtime queued while it answered */
 interface QueuedMarker {

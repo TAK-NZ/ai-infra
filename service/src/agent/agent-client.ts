@@ -10,7 +10,7 @@ export interface AgentRequest {
   onToolCall(call: ToolCall): Promise<string>;
 }
 
-/** Talks to an agent. The Bedrock Classic implementation can be replaced by an AgentCore one. */
+/** Talks to an agent: the AgentCore Runtime of the RELAY agent. */
 export interface AgentClient {
   /** Resolves with the agent's reply text. Rejects when the agent cannot be reached or fails. */
   invoke(request: AgentRequest): Promise<string>;

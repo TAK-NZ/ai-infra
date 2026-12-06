@@ -1,4 +1,8 @@
 # TAK-GPT Model Benchmark (RELAY agent, ap-southeast-2)
+> **Historical record.** This page was written while the agent ran on Bedrock Agents Classic. Classic was retired on 2026-12-06 and the scripts it names
+> (`setup-bedrock-agent.py`, `orchestration-prompt-template.txt`, `agent_compare.py`) were removed; they are in git history up to commit `3371cca`.
+> The AgentCore Runtime uses the model this page chose (`au.anthropic.claude-sonnet-5-5`).
+
 
 Benchmark of Claude models available in Sydney for the TAK-GPT RELAY agent, run on 2026-11-03 against the Demo account, plus the rollout of the winner. This document moved here from tak-infra. It describes the plugin era: the agents were invoked by the TAK Server plugin, which is replaced by the bot service (see [BOT.md](BOT.md) and [CONFIG.md](CONFIG.md)). The benchmark results and the harness stay valid for the agent.
 

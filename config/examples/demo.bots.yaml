@@ -9,10 +9,11 @@
 #   (for example to RELAY-2) before you enable the bot, otherwise two bots answer the same chat.
 # - limits are on, per bot: at most 6 messages per sender per minute, 30 agent calls per minute from all
 #   senders together, and 500 agent calls per UTC day.
-#   Classic InvokeAgent returns no token counts, so the daily cap counts calls, not cost.
-# - agentAliasId is the `live` alias of the Demo agent (version 11 when this file was written), not
-#   TSTALIASID, which always runs the DRAFT. The plugin bot used the draft.
-# - modelType is dropped: the bot only talks to Bedrock agents.
+#   The daily cap counts calls, not tokens.
+# - agentRuntimeArn is the BedrockAgentRuntimeArn output of TAK-<name>-AiInfraBedrock (the AgentCore Runtime of
+#   the RELAY agent). A recreated runtime has a new id: change the ARN and restart the service. The agent, its
+#   knowledge bases and its model are set in that stack, not in this file.
+# - modelType is dropped: the bot only talks to the AgentCore Runtime.
 # - serviceAccount is the Authentik account the bot signs in with.
 # - Upload with: scripts/upload-config.sh <environment> config/examples/demo.bots.yaml
 #   (validates first, then copies to s3://<BaseInfra config bucket>/ai-infra/bots.yaml)
@@ -22,10 +23,7 @@ limits:
   maxAgentCallsPerDay: 500
 bots:
   - region: "ap-southeast-2"
-    agentId: DVZVXNLGEU
-    agentAliasId: HIZOON0T3O
-    knowledgeBaseId: TCWQ8PTML3
-    knowledgeBaseResults: 8
+    agentRuntimeArn: arn:aws:bedrock-agentcore:ap-southeast-2:648332710556:runtime/relay_Demo-TgZKx86ugA
     botName: "RELAY First Responder Bot"
     callsign: "RELAY First Responder Bot"
     enabled: true

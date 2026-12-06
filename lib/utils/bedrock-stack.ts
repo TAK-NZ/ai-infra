@@ -47,7 +47,6 @@ export function resolveBedrockStackPlan(envConfig: ContextEnvironmentConfig, tak
 
 /**
  * CloudFormation output suffix for a knowledge base name: `nema-cdem` becomes `NemaCdem`.
- * scripts/bedrock/setup-bedrock-agent.py builds the same key when it looks the ID up.
  */
 export function knowledgeBaseOutputSuffix(name: string): string {
   return name

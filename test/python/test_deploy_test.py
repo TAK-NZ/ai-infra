@@ -47,8 +47,6 @@ class DeployTestScriptTest(unittest.TestCase):
         self.assertEqual(values["envType"], "dev-test")
         self.assertEqual(values["stackName"], self.test_context["stackName"])
         self.assertEqual(values["bedrockRegion"], self.test_context["bedrock"]["region"])
-        self.assertEqual(values["bedrockAgentIds"], ",".join(self.test_context["bedrock"]["agentIds"]))
-        self.assertEqual(values["bedrockKnowledgeBaseIds"], ",".join(self.test_context["bedrock"]["knowledgeBaseIds"]))
         self.assertEqual(values["bedrockAgentRuntimeIds"], ",".join(self.test_context["bedrock"]["agentRuntimeIds"]))
         self.assertEqual(values["tak-project"], "TAK on AWS")
         self.assertEqual(values["tak-region"], "us-west-2")
@@ -64,7 +62,7 @@ class DeployTestScriptTest(unittest.TestCase):
         self.assertEqual(values["bedrockStackEnabled"], "true")
         # Test runs the runtime, and a deploy without the switch would remove it
         self.assertEqual(values["agentRuntimeEnabled"], "true")
-        for name in ("bedrockAgentIds", "bedrockKnowledgeBaseIds", "bedrockAgentRuntimeIds", "alarmEmail", "provisionerEnabled"):
+        for name in ("bedrockAgentRuntimeIds", "alarmEmail", "provisionerEnabled"):
             self.assertNotIn(name, values)
 
     def test_diff_runs_cdk_diff_without_the_approval_option(self):
@@ -75,7 +73,7 @@ class DeployTestScriptTest(unittest.TestCase):
             self.assertNotIn("never", step)
             self.assertNotIn("", step)
         bot = contexts(steps[1])
-        self.assertEqual(bot["bedrockAgentIds"], ",".join(self.test_context["bedrock"]["agentIds"]))
+        self.assertEqual(bot["bedrockAgentRuntimeIds"], ",".join(self.test_context["bedrock"]["agentRuntimeIds"]))
         self.assertEqual(bot["alarmEmail"], "admin@tak.nz")
 
     def test_all_deploys_the_bedrock_stack_first(self):

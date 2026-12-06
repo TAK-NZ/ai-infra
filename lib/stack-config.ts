@@ -27,14 +27,15 @@ export interface ContextEnvironmentConfig {
   };
   /**
    * Allow-list for IAM. The bot config in S3 is not visible at synth time, so the
-   * agents and knowledge bases the bot may call are listed here.
+   * runtimes the bot may call are listed here.
    */
   bedrock?: {
     region?: string;
-    agentIds?: string[];
-    /** AgentCore Runtime ids (the part of the runtime ARN after `runtime/`) the bots may invoke */
+    /**
+     * AgentCore Runtime ids (the part of the runtime ARN after `runtime/`) the bots may invoke. An entry ending
+     * in `-*` allows every runtime of that name.
+     */
     agentRuntimeIds?: string[];
-    knowledgeBaseIds?: string[];
   };
   /**
    * Bedrock resources for the bots (knowledge bases, action Lambdas, documents bucket) in the
@@ -71,8 +72,7 @@ export interface ContextEnvironmentConfig {
       secretName?: string;
     };
     /**
-     * The RELAY agent as an AgentCore Runtime, the replacement of the Classic agent that
-     * scripts/bedrock/setup-bedrock-agent.py creates. Off when unset. Needs at least one knowledge base.
+     * The RELAY agent as an AgentCore Runtime. Off when unset. Needs at least one knowledge base.
      */
     agentRuntime?: {
       enabled?: boolean;
