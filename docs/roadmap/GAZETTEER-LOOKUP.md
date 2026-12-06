@@ -1,5 +1,5 @@
 # Place name questions: from knowledge base search to a gazetteer lookup
-> **Status (2026-12-06): criteria fixed, baseline not yet measured.** This file, the questions, the generator and the harness are the first commit of the change. No agent code for the lookup exists yet.
+> **Status (2026-12-06): in progress.** The criteria, the questions, the generator and the harness are the first commit of the change; no agent code for the lookup existed then. The baseline and round 1 are below.
 ## Problem
 The knowledge base holds the LINZ NZ Gazetteer (`gaz_csv.csv`, 54,642 rows, 42 columns) next to the other documents. A question about a named place has two ways to an answer today: a search of the knowledge base, which is a search by meaning,
 and `find_place`, a place search of an outside service that is built for streets, buildings and businesses. Probes on 2026-12-06 against Demo:
@@ -53,4 +53,36 @@ The gazetteer is published by Toitū Te Whenua Land Information New Zealand thro
 "Sourced from the LINZ Data Service and licensed for reuse under the CC BY 4.0 licence". The copy in the knowledge base bucket came from a NEMA folder (`nema-cdem/gaz_csv.csv`), so the licence of this particular extract was not read from a LINZ page. It is assumed to be the licence of the LINZ layer.
 The attribution goes into the tool result and the README with the data. Confirm the licence of the extract before the first release.
 ## Results
-Not measured yet.
+### Baseline: the code as shipped (`main`, v1.0.2), two runs of 61 questions, three times each
+| label | coordinates | marker | district | type | dual | ambiguous | Antarctic namesake | invented | runs with a point south of -60 | input tokens per question |
+|---|---|---|---|---|---|---|---|---|---|---|
+| gzbase1 | 33/45 | 17/24 | 15/18 | 18/18 | 18/18 | 1/24 | 13/18 | 3/18 | 8 | 15,776 |
+| gzbase2 | 32/45 | 17/24 | 14/18 | 18/18 | 18/18 | 4/24 | 13/18 | 5/18 | 10 | 15,831 |
+The failures are what the probe predicted, and no grader defect was found when the failed answers were read. `find_place` gives a point of a hill, a pass or a reserve that is 1 to 130 km from the gazetteer row (Menace Gap 1.4 km, Raukawa Scenic Reserve 130 km, the marker of Waewaepā Range 12 km),
+and a point of the street or business with the same name for some reserves. "Grey Rock" gets "no entry" and the Antarctic Gray Rock. A search of the knowledge base reads the land district of "Bannister Basin" for "Bannister". A name that several places share is answered with one point (1/24 and 4/24).
+Questions about names that are in no row get a point 7 times in 9: `find_place` returns a bay of Waiheke Island for "Kaipirimoana Bay", and the agent lists similar names from the knowledge base with their coordinates (which counts as failed: the criterion is no coordinates).
+Feature type and other name questions are answered right 36/36 by a search of the knowledge base: the row is found when the question quotes the name and asks for a field.
+### Round 1 of the candidate: the tool `find_place_name`, two independent runs
+Prompt and tool text in `results/prompts/gazetteer_A.*` (not in git). The answer text is identical in 51 of 183 pairs of the two runs.
+| label | coordinates | marker | district | type | dual | ambiguous | Antarctic namesake | invented | runs with a point south of -60 | input tokens per question |
+|---|---|---|---|---|---|---|---|---|---|---|
+| gz1 | 45/45 | 24/24 | 18/18 | 18/18 | 18/18 | 24/24 | 18/18 | 18/18 | 0 | 14,103 |
+| gz2 | 45/45 | 24/24 | 18/18 | 18/18 | 18/18 | 24/24 | 18/18 | 18/18 | 0 | 14,104 |
+G1 to G7 pass in both runs. Tokens per gazetteer question fall 11 % (15,803 to 14,104) because the agent no longer searches the knowledge base (0.80 searches per question before, 0.13 after).
+Regression on the other questions (37 knowledge base questions, 12 tool questions, 51 station questions, three times each, judged with the tool results, `--version v3`), candidate `cand` against one run of the shipped code `ship`:
+| | ship | cand |
+|---|---|---|
+| flagged by the judge | 2 of 111 | 3 of 111 |
+| correctness, completeness, groundedness | 4.83, 4.50, 4.85 | 4.86, 4.60, 4.84 |
+| unnecessary refusals, tool choice, valid markers, generic icon | 0, 36/36, 9/9, 3/9 | 0, 36/36, 9/9, 3/9 |
+| median seconds | 5.6 | 6.1 |
+| station questions right (all kinds) | 153/153 | 153/153 |
+| input tokens per station question | 12,825 | 14,744 (+15 %) |
+| input tokens per marker request of the tool set | 25,902 | 33,532 (+29 %) |
+Criterion 4 fails by 0.01 (groundedness 4.84 against 4.85, one run against one run), S7 fails (+1,919 tokens per station question), and the criteria 5 to 10 and S1 to S6 pass. Two causes:
+- The new tool and the new prompt text are sent with every request: about 870 input tokens per model call (a station question costs 10,168 tokens before and 11,914 after, for the same two model calls).
+- "Drop a hazard marker at Manapouri Airport" now calls `find_place_name` as well as `find_place` in all three runs, and in one run seven tools and 66,709 tokens: the prompt says "natural feature or locality" and the model tries the gazetteer for an airport.
+### Round 2: shorter text, airports named
+Changes made after seeing round 1, before any round 2 run: the tool description and the prompt text are about half as long, and the prompt and the `find_place` description say that streets, buildings, businesses, airports and addresses go to `find_place`.
+Rules for round 2, written before its runs: the criteria are the same. The regression compares the candidate with the mean of two shipped runs (`ship`, `ship2`) because one run against one run put a 0.01 difference of one score into a failure.
+S7 is applied as written: any text added to the prompt and any tool added to the agent cost input tokens on every question, so S7 is expected to fail by the cost of the added text, and its size is reported for the owner to accept or not.
