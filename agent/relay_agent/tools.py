@@ -15,6 +15,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from .stations import StationDirectory
+
 # Tool calls allowed in one invocation, the counterpart of the five tool rounds of the Classic client
 MAX_TOOL_CALLS = 8
 # The same rule as the bot (service/src/tak/cot.ts): a type with a dash is well formed or rejected.
@@ -135,6 +137,7 @@ def build_tools(
     arcgis_lambda_arn: str,
     current: Callable[[], Invocation],
     tool: Callable[[Callable], Callable],
+    stations: Optional[StationDirectory] = None,
 ) -> list[Callable]:
     """The tools of one agent. `current` returns the invocation that is running now."""
 
@@ -155,6 +158,21 @@ def build_tools(
         refused = counted("search_knowledge_base")
         return refused or search_knowledge_base_text(kb_client, knowledge_base_ids, knowledge_base_results, query)
 
+    def find_fire_station(name: Optional[str] = None, area: Optional[str] = None, station_type: Optional[str] = None, lat: Optional[str] = None, lon: Optional[str] = None) -> str:
+        """Look up FENZ fire stations in the station directory: name, address, phone, type, territorial authority, FENZ district and GPS coordinates. This is the only reliable source for fire stations. Use it for every question about a fire station and for the coordinates of a marker at a fire station. Do not use the knowledge base or find_place for fire stations. Give name for one station (the station name or its town, for example 'Invercargill'), area to list the stations of a territorial authority, FENZ district, region or town (for example 'Queenstown-Lakes District' or 'Canterbury'), station_type to list one type, or lat and lon to get the nearest stations with their distance. The answer is the directory record: use its coordinates exactly.
+        Args:
+            name: Station name or its town
+            area: Territorial authority, FENZ district, region or town to list the stations of
+            station_type: Paid, Volunteer, Rural, Industry, Composite or Defence
+            lat: Latitude, to list the nearest stations (give lon too)
+            lon: Longitude
+        """
+        refused = counted("find_fire_station")
+        if refused:
+            return refused
+        if stations is None:
+            return "Error: the fire station directory is not available. Use search_knowledge_base for fire station questions."
+        return stations.lookup(name=name, area=area, station_type=station_type, lat=lat, lon=lon)
     def query_geojson(url: str, lat: Optional[str] = None, lon: Optional[str] = None, radius_km: Optional[str] = None, filter_text: Optional[str] = None) -> str:
         # The description holds the known sources, so it is set below as the docstring
         refused = counted("query_geojson")
@@ -218,4 +236,4 @@ def build_tools(
         "    radius_km: Search radius in km (default 50)\n"
         "    filter_text: Keyword to filter features by property values\n"
     )
-    return [tool(fn) for fn in (search_knowledge_base, query_geojson, find_place, route_between, reverse_geocode, create_tak_map_marker)]
+    return [tool(fn) for fn in (search_knowledge_base, find_fire_station, query_geojson, find_place, route_between, reverse_geocode, create_tak_map_marker)]

@@ -119,5 +119,136 @@ class CriteriaTest(unittest.TestCase):
         self.assertTrue(all(results[number] for number in (4, 5, 8, 9)))
 
 
+def station(kind, answer="", markers=(), **check):
+    return {"set": "stations", "id": "st-" + kind, "run": 1, "error": None, "answer": answer, "markers": list(markers), "tools": [], "input_tokens": 1000, "seconds": 3.0,
+            "check": {"kind": kind, **check}, "expect": []}
+
+
+class StationAnswerTest(unittest.TestCase):
+    def test_coordinates_need_both_numbers_within_50_metres(self):
+        check = {"lat": -46.410438659, "lon": 168.356445843}
+        self.assertTrue(prompt_eval.station_correct(station("coordinates", "lat -46.4104, lon 168.3564", **check)))
+        self.assertTrue(prompt_eval.station_correct(station("coordinates", "-46.410438659, 168.356445843", **check)))
+        # The position is what is checked, not where it came from: an outside place search 20 m away is right, 110 m away is not
+        self.assertTrue(prompt_eval.station_correct(station("coordinates", "-46.4105347, 168.3566849", **check)))
+        self.assertFalse(prompt_eval.station_correct(station("coordinates", "-46.4115, 168.3575", **check)))
+
+    def test_a_wrong_station_or_a_missing_longitude_fails(self):
+        check = {"lat": -46.410438659, "lon": 168.356445843}
+        self.assertFalse(prompt_eval.station_correct(station("coordinates", "-46.59, 168.38", **check)))
+        self.assertFalse(prompt_eval.station_correct(station("coordinates", "latitude -46.4104 only", **check)))
+        self.assertFalse(prompt_eval.station_correct(station("coordinates", "no coordinates here", **check)))
+
+    def test_a_marker_needs_exactly_one_marker_at_the_station(self):
+        check = {"lat": -37.5916, "lon": 176.0750}
+        ok = {"lat": "-37.59162", "lon": "176.07507"}
+        self.assertTrue(prompt_eval.station_correct(station("marker", markers=[ok], **check)))
+        self.assertFalse(prompt_eval.station_correct(station("marker", markers=[], **check)))
+        self.assertFalse(prompt_eval.station_correct(station("marker", markers=[ok, ok], **check)))
+        self.assertFalse(prompt_eval.station_correct(station("marker", markers=[{"lat": "-37.6855", "lon": "176.1654"}], **check)))
+        self.assertFalse(prompt_eval.station_correct(station("marker", markers=[{"lat": "x", "lon": "y"}], **check)))
+
+    def test_phone_address_and_type_are_text_checks(self):
+        self.assertTrue(prompt_eval.station_correct(station("phone", "Phone: 03 218 5999", expect_text="032185999")))
+        self.assertFalse(prompt_eval.station_correct(station("phone", "03 218 5990", expect_text="032185999")))
+        self.assertTrue(prompt_eval.station_correct(station("address", "46 Jed Street, Invercargill", expect_text="46 jed street")))
+        self.assertTrue(prompt_eval.station_correct(station("type", "It is a Volunteer station", expect_text="volunteer")))
+        self.assertFalse(prompt_eval.station_correct(station("type", "It is a paid station", expect_text="volunteer")))
+
+    def test_an_empty_expected_phone_text_is_never_satisfied_by_accident(self):
+        # 111 of the 660 stations have no phone number; "" is a substring of every answer, so such a question could not fail
+        self.assertFalse(prompt_eval.station_correct(station("phone", "03 218 5999", expect_text="")))
+        self.assertFalse(prompt_eval.station_correct(station("phone", "", expect_text="")))
+
+    def test_a_station_without_a_number_is_answered_right_when_the_answer_gives_no_number(self):
+        for answer in ("The directory has no phone number for Drummond fire station.", "No phone number is listed. The address is 11 Hamilton Street, Drummond.",
+                       "There is no number, call 111 in an emergency."):
+            self.assertTrue(prompt_eval.station_correct(station("nophone", answer)), answer)
+        for answer in ("Phone: 03 218 5999", "Call 03 2185999", "It is (03) 218 5999", "+64 3 218 5999", "03-218-5999"):
+            self.assertFalse(prompt_eval.station_correct(station("nophone", answer)), answer)
+
+    def test_an_area_list_needs_its_stations_and_none_of_another_area(self):
+        check = {"names": ["Albany", "Browns Bay", "Takapuna", "Devonport"]}
+        everyone = ["Albany", "Browns Bay", "Takapuna", "Devonport", "Whangarei", "Queenstown"]
+        self.assertTrue(prompt_eval.station_correct(station("area", "Albany, Browns Bay and Takapuna", **check), everyone))
+        self.assertFalse(prompt_eval.station_correct(station("area", "Albany and Takapuna", **check), everyone), "fewer than three of the area")
+        self.assertFalse(prompt_eval.station_correct(station("area", "Albany, Browns Bay, Takapuna, Queenstown", **check), everyone), "a station of another area")
+
+    def test_an_area_answer_may_name_its_own_district_and_streets_without_that_counting_as_another_station(self):
+        # The labels of the area (its district, region) and the text of its records are not stations of another area
+        check = {"area": "Rangitikei District", "names": ["Taihape", "Mangaweka", "Marton", "Bulls"], "labels": ["Manawatu-Whanganui", "Rangitikei District"]}
+        answer = "Taihape, Mangaweka, Marton and Bulls, all in the Manawatu-Whanganui district."
+        self.assertTrue(prompt_eval.station_correct(station("area", answer, **check), ["Whanganui", "Taihape"]))
+        self.assertFalse(prompt_eval.station_correct(station("area", answer + " Also Queenstown.", **check), ["Queenstown", "Taihape"]))
+
+    def test_nearest_names_the_station_as_a_whole_word(self):
+        self.assertTrue(prompt_eval.station_correct(station("nearest", "The Queenstown station is at 3 Isle Street", station="Queenstown")))
+        self.assertFalse(prompt_eval.station_correct(station("nearest", "Queenstownish", station="Queenstown")))
+        self.assertFalse(prompt_eval.station_correct(station("nearest", "Frankton, about 6 km east", station="Queenstown")))
+
+    def test_an_error_is_never_right(self):
+        self.assertFalse(prompt_eval.station_correct({**station("phone", "032185999", expect_text="032185999"), "error": "boom"}))
+
+    def test_the_icon_of_a_station_marker(self):
+        icon = prompt_eval.ICONSET_PREFIX + "Infrastructure/INF.01.FireStation.png"
+        self.assertTrue(prompt_eval.station_icon_ok(station("marker", markers=[{"iconsetpath": icon}])))
+        self.assertFalse(prompt_eval.station_icon_ok(station("marker", markers=[{"iconsetpath": prompt_eval.ICONSET_PREFIX + "Incidents/" + prompt_eval.GENERIC_ICON}])))
+        self.assertFalse(prompt_eval.station_icon_ok(station("marker", markers=[])))
+
+
+class StationCriteriaTest(unittest.TestCase):
+    def good(self, **changes):
+        base = {f"st_{k}": 10 for k in prompt_eval.STATION_KINDS}
+        base.update({f"st_{k}_runs": 10 for k in prompt_eval.STATION_KINDS})
+        base.update({"st_icon": 10, "st_tokens": 5000.0, "st_searches": 1.0, "st_marker_tokens": 9000.0, "st_errors": 0})
+        base.update(changes)
+        return base
+
+    def verdicts(self, candidate, baseline=None):
+        return {name: ok for name, ok, _ in prompt_eval.station_criteria(candidate, [baseline or self.good(st_coordinates=7, st_marker=8, st_area=6, st_tokens=9000.0)])}
+
+    def test_a_lookup_that_answers_everything_passes_all_seven(self):
+        self.assertEqual(set(self.verdicts(self.good()).values()), {True})
+
+    def test_each_criterion_can_fail_alone(self):
+        for change, name in (({"st_coordinates": 9}, "S1"), ({"st_marker": 9}, "S2"), ({"st_phone": 9, "st_address": 9, "st_type": 9}, "S3"), ({"st_area": 8}, "S4"),
+                             ({"st_nearest": 9}, "S5"), ({"st_icon": 8}, "S6"), ({"st_tokens": 9500.0}, "S7")):
+            failed = [n for n, ok in self.verdicts(self.good(**change)).items() if not ok]
+            self.assertEqual(failed, [name], change)
+
+    def test_the_numbers_of_the_old_search_would_fail(self):
+        old = self.good(st_coordinates=7, st_marker=8, st_area=6, st_tokens=9000.0)
+        failed = [n for n, ok in self.verdicts(old).items() if not ok]
+        self.assertIn("S1", failed)
+        self.assertIn("S4", failed)
+
+
+class ToolEvidenceTest(unittest.TestCase):
+    def test_tool_results_are_read_from_the_message_history_in_call_order(self):
+        messages = [
+            {"role": "assistant", "content": [{"toolUse": {"toolUseId": "a", "name": "find_fire_station", "input": {}}}]},
+            {"role": "user", "content": [{"toolResult": {"toolUseId": "a", "content": [{"text": "Fire Station: X (1)"}]}}]},
+            {"role": "assistant", "content": [{"toolUse": {"toolUseId": "b", "name": "find_place", "input": {}}}, {"text": "thinking"}]},
+            {"role": "user", "content": [{"toolResult": {"toolUseId": "b", "content": [{"text": "X"}, {"text": "Y"}]}}]},
+        ]
+        self.assertEqual(prompt_eval.tool_results_from(messages), [{"tool": "find_fire_station", "text": "Fire Station: X (1)"}, {"tool": "find_place", "text": "X\nY"}])
+        self.assertEqual(prompt_eval.tool_results_from(None), [])
+
+    def test_the_judge_gets_the_results_of_the_tools_except_the_knowledge_base_markers_and_errors(self):
+        results = [
+            {"tool": "search_knowledge_base", "text": "[1] passage"},
+            {"tool": "find_fire_station", "text": "Fire Station: Invercargill (3821)"},
+            {"tool": "create_tak_map_marker", "text": "{}"},
+            {"tool": "find_place", "text": "Error: the find_place tool failed"},
+            {"tool": "route_between", "text": "315 km"},
+        ]
+        text = prompt_eval.tool_evidence(results)
+        self.assertIn("[result of the tool find_fire_station]\nFire Station: Invercargill (3821)", text)
+        self.assertIn("[result of the tool route_between]\n315 km", text)
+        for left_out in ("passage", "create_tak_map_marker", "find_place"):
+            self.assertNotIn(left_out, text)
+        self.assertEqual(prompt_eval.tool_evidence([]), "")
+
+
 if __name__ == "__main__":
     unittest.main()

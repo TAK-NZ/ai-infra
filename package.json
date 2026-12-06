@@ -1,6 +1,6 @@
 {
   "name": "@tak-nz/ai-infra",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "AI infrastructure for TAK-NZ project using AWS CDK: the TAK-GPT bot service",
   "private": true,
   "scripts": {

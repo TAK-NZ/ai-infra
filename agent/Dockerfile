@@ -8,6 +8,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py ./
 COPY relay_agent ./relay_agent
 COPY system_prompt.txt ./
+COPY data ./data
 RUN useradd --system --uid 10001 agent && chown -R agent /app
 USER agent
 EXPOSE 8080

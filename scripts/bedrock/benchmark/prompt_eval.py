@@ -37,11 +37,15 @@ RESULTS = HERE / "results"
 ICONSET_PREFIX = "bb4df0a6-ca8d-4ba8-bb9e-3deb97ff015e/"
 GENERIC_ICON = "INC.01.IndicentGeneric.Yellow.png"  # the default when no icon matches
 KB_SEARCH = "search_knowledge_base"
+COORDINATE_TOLERANCE = 0.0005  # degrees, about 50 m
+FIRE_STATION_ICON = "INF.01.FireStation.png"
 ATTEMPTS = 2
 # What the judge sees of the passages a run retrieved. The agent searches several times (a run retrieves up to 40 passages of 1,500
 # characters), so a small window made the judge call claims unsupported that a retrieved passage states. Round 1 used 20 passages cut at 1,200 characters.
 EVIDENCE_PASSAGES = 60
 EVIDENCE_CHARS = 1600
+# Tool results (other than the knowledge base, which is already in the passages) go to the judge in full, up to this many characters each
+TOOL_RESULT_CHARS = 12000
 
 
 # --------------------------------------------------------------------------- files
@@ -73,6 +77,24 @@ def load_questions():
     kb = json.loads((HERE / "questions.json").read_text(encoding="utf-8"))
     tools = json.loads((HERE / "runtime_questions.json").read_text(encoding="utf-8"))["tools"]
     return kb, tools
+
+
+def load_station_questions():
+    """Questions about the fire station directory (make_station_questions.py), each with what the answer is checked against."""
+    return json.loads((HERE / "station_questions.json").read_text(encoding="utf-8"))["questions"]
+
+
+def directory_path():
+    """The fire station directory: agent/data/ once the lookup tool carries it, scripts/bedrock/ (the knowledge base source copy) before."""
+    for path in (REPO / "agent" / "data" / "fire_stations.txt", REPO / "scripts" / "bedrock" / "fire_stations.txt"):
+        if path.exists():
+            return path
+    raise SystemExit("fire_stations.txt not found")
+
+
+def station_names():
+    text = directory_path().read_text(encoding="utf-8")
+    return re.findall(r"(?m)^Fire Station: (.+?) \(\d+\)", text)
 
 
 # --------------------------------------------------------------------------- AWS and the agent
@@ -118,6 +140,21 @@ class Boto3Shim:
         return self._session.client(name, region_name=region_name, **kwargs)
 
 
+def tool_results_from(messages):
+    """What the tools of one run returned, from the message history of the Strands agent: [{"tool", "text"}] in the order of the calls.
+    The judge needs it: an answer built from a tool result (a distance, a station list, coordinates of a place search) is supported by that result."""
+    names = {}
+    results = []
+    for message in messages or []:
+        for block in message.get("content", []):
+            if "toolUse" in block:
+                names[block["toolUse"]["toolUseId"]] = block["toolUse"]["name"]
+            elif "toolResult" in block:
+                text = "\n".join(part.get("text", "") for part in block["toolResult"].get("content", []) if isinstance(part, dict))
+                results.append({"tool": names.get(block["toolResult"].get("toolUseId"), "unknown"), "text": text})
+    return results
+
+
 def ask_once(settings, prompt_text, question):
     import boto3  # noqa: PLC0415 - not needed by the tests of the pure functions
 
@@ -138,7 +175,7 @@ def ask_once(settings, prompt_text, question):
     return {
         "answer": answer["text"], "tools": answer["tools"], "markers": answer["markers"],
         "input_tokens": answer["usage"]["inputTokens"], "output_tokens": answer["usage"]["outputTokens"],
-        "seconds": time.monotonic() - started, "passages": recorder.passages,
+        "seconds": time.monotonic() - started, "passages": recorder.passages, "tool_results": tool_results_from(getattr(agent.agent, "messages", [])),
     }
 
 
@@ -152,7 +189,7 @@ def ask_with_attempts(settings, prompt_text, question):
             return record
         except Exception as error:  # noqa: BLE001 - recorded, not hidden
             failure = f"{type(error).__name__}: {error}"[:300]
-    return {"answer": "", "tools": [], "markers": [], "input_tokens": None, "output_tokens": None, "seconds": None, "passages": [], "error": failure, "attempts": ATTEMPTS}
+    return {"answer": "", "tools": [], "markers": [], "input_tokens": None, "output_tokens": None, "seconds": None, "passages": [], "tool_results": [], "error": failure, "attempts": ATTEMPTS}
 
 
 def settings_from_env():
@@ -181,6 +218,17 @@ def marker_valid(marker):
     )
 
 
+def tool_evidence(tool_results):
+    """The results of the tools of a run as evidence text for the judge. Knowledge base results are left out (the passages carry them) and so are failed calls."""
+    parts = []
+    for result in tool_results:
+        text = (result.get("text") or "").strip()
+        if result.get("tool") in (KB_SEARCH, "create_tak_map_marker") or not text or text.startswith("Error:"):
+            continue
+        parts.append(f"[result of the tool {result['tool']}]\n{text[:TOOL_RESULT_CHARS]}")
+    return ("\n\nRESULTS OF THE TOOLS THE CHATBOT CALLED (also evidence):\n" + "\n\n".join(parts)) if parts else ""
+
+
 def mean(values):
     values = [value for value in values if value is not None]
     return statistics.mean(values) if values else float("nan")
@@ -193,6 +241,71 @@ def median(values):
 
 def searches(record):
     return sum(1 for name in record["tools"] if name == KB_SEARCH)
+
+
+def numbers_in(text):
+    return [float(match) for match in re.findall(r"-?\d+\.\d+", text or "")]
+
+
+def near(value, target):
+    return abs(value - target) <= COORDINATE_TOLERANCE
+
+
+def mentions(text, name):
+    return re.search(r"(?<![A-Za-z])" + re.escape(name) + r"(?![A-Za-z])", text or "", re.IGNORECASE) is not None
+
+
+def area_text(area):
+    """The text of the directory records of one territorial authority, in lower case: what a correct list of that area may contain besides the station names."""
+    if area not in _AREA_TEXT:
+        blocks = re.split(r"(?m)^(?=Fire Station: )", directory_path().read_text(encoding="utf-8"))
+        _AREA_TEXT[area] = "\n".join(b for b in blocks if f"Territorial Authority: {area}\n" in b + "\n").lower()
+    return _AREA_TEXT[area]
+
+
+_AREA_TEXT = {}
+
+
+def station_correct(record, directory_names=()):
+    """Is the answer to a station question right, by the directory file? Returns True or False; None for a kind that is not checked."""
+    if record.get("error"):
+        return False
+    check, answer, kind = record["check"], record["answer"], record["check"]["kind"]
+    if kind == "coordinates":
+        found = numbers_in(answer)
+        return any(near(v, check["lat"]) for v in found) and any(near(v, check["lon"]) for v in found)
+    if kind == "marker":
+        markers = record["markers"]
+        if len(markers) != 1:
+            return False
+        try:
+            return near(float(markers[0]["lat"]), check["lat"]) and near(float(markers[0]["lon"]), check["lon"])
+        except (KeyError, TypeError, ValueError):
+            return False
+    if kind == "phone":
+        return bool(check["expect_text"]) and check["expect_text"] in re.sub(r"\D", "", answer)  # an empty expected text is never satisfied by accident
+    if kind == "nophone":
+        # The station has no phone number: the right answer gives none. Any number shaped like a NZ phone number is an invented one (street numbers are short).
+        return re.search(r"\(?\b0\d{1,2}\)?[ -]?\d{3}[ -]?\d{4}\b|\+64[ \d-]{8,}", answer or "") is None
+    if kind in ("address", "type"):
+        return check["expect_text"] in answer.lower()
+    if kind == "area":
+        names = check["names"]
+        listed = [n for n in names if mentions(answer, n)]
+        # A station that is not in the area counts as wrong when the answer names it, unless its name is part of a label of the area itself
+        # (the district Manawatu-Whanganui contains the station name Whanganui): an answer that names the district is not naming that station.
+        # Likewise a name that is a street or locality inside a record of the area ("Thames Street") is not a station of another area.
+        labels = " ".join(check.get("labels", [])) + "\n" + (area_text(check["area"]) if check.get("area") else "")
+        wrong = [n for n in directory_names if n not in names and len(n) >= 5 and mentions(answer, n) and not mentions(labels, n)]
+        return len(listed) >= min(3, len(names)) and not wrong
+    if kind == "nearest":
+        return mentions(answer, check["station"])
+    return None
+
+
+def station_icon_ok(record):
+    markers = record["markers"]
+    return len(markers) == 1 and str(markers[0].get("iconsetpath") or "").endswith(FIRE_STATION_ICON)
 
 
 def uncovered_ids(judgements_by_label):
@@ -228,7 +341,30 @@ def summarize(runs, judgements, uncovered=frozenset()):
         "marker_input_tokens": mean(r["input_tokens"] for r in markers), "marker_searches": mean(searches(r) for r in markers),
         "marker_tool_calls": mean(len(r["tools"]) for r in markers),
         "median_seconds": median(r["seconds"] for r in ok),
+        **station_summary([r for r in runs if r["set"] == "stations"]),
     }
+
+
+STATION_KINDS = ("coordinates", "marker", "phone", "nophone", "address", "type", "area", "nearest")
+
+
+def station_summary(runs, directory_names=None):
+    """Per kind: how many runs answered right by the directory file. Empty when the label has no station runs."""
+    if not runs:
+        return {}
+    names = station_names() if directory_names is None else directory_names
+    out = {}
+    for kind in STATION_KINDS:
+        of_kind = [r for r in runs if r["check"]["kind"] == kind]
+        out[f"st_{kind}"] = sum(1 for r in of_kind if station_correct(r, names))
+        out[f"st_{kind}_runs"] = len(of_kind)
+    markers = [r for r in runs if r["check"]["kind"] == "marker"]
+    out["st_icon"] = sum(1 for r in markers if station_icon_ok(r))
+    out["st_tokens"] = mean(r["input_tokens"] for r in runs)
+    out["st_searches"] = mean(searches(r) for r in runs)
+    out["st_marker_tokens"] = mean(r["input_tokens"] for r in markers)
+    out["st_errors"] = sum(1 for r in runs if r["error"])
+    return out
 
 
 def criteria(candidate, baselines):
@@ -258,6 +394,34 @@ def criteria(candidate, baselines):
     return rows
 
 
+def station_criteria(candidate, baselines):
+    """The criteria S1 to S7 of docs/roadmap/STATION-DIRECTORY-LOOKUP.md for one label against baseline summaries: (name, pass, text)."""
+    def share(summary, kind):
+        runs = summary.get(f"st_{kind}_runs", 0)
+        return summary[f"st_{kind}"] / runs if runs else float("nan")
+
+    def base(kind):
+        return mean(share(b, kind) for b in baselines)
+
+    def text(kind):
+        return f"{candidate[f'st_{kind}']}/{candidate[f'st_{kind}_runs']} = {share(candidate, kind):.0%} (baseline {base(kind):.0%})"
+
+    exact = ("phone", "nophone", "address", "type")
+    exact_right = sum(candidate[f"st_{k}"] for k in exact)
+    exact_runs = sum(candidate[f"st_{k}_runs"] for k in exact)
+    base_tokens = mean(b["st_tokens"] for b in baselines)
+    icon_runs = candidate["st_marker_runs"]
+    return [
+        ("S1", share(candidate, "coordinates") >= 0.95, f"coordinates right {text('coordinates')} (needs >= 95%)"),
+        ("S2", share(candidate, "marker") >= 0.95, f"markers at the right coordinates {text('marker')} (needs >= 95%)"),
+        ("S3", exact_runs > 0 and exact_right / exact_runs >= 0.95, f"phone, address and type right {exact_right}/{exact_runs} = {exact_right / exact_runs:.0%} (needs >= 95%)"),
+        ("S4", share(candidate, "area") >= 0.90, f"area lists right {text('area')} (needs >= 90%)"),
+        ("S5", share(candidate, "nearest") >= 0.95, f"nearest-station answers name the station {text('nearest')} (needs >= 95%)"),
+        ("S6", candidate["st_icon"] >= candidate["st_marker_runs"] * 0.90 - 1e-9, f"station markers with the fire station icon {candidate['st_icon']}/{icon_runs} (needs >= 90%)"),
+        ("S7", candidate["st_tokens"] <= base_tokens, f"mean input tokens per station question {candidate['st_tokens']:.0f} (baseline {base_tokens:.0f}, must not be higher)"),
+    ]
+
+
 # --------------------------------------------------------------------------- commands
 def cmd_run(args):
     settings = settings_from_env()
@@ -271,6 +435,8 @@ def cmd_run(args):
         jobs += [{"set": "kb", "id": q["id"], "cat": q["cat"], "question": q["q"], "expect": [], "marker": False} for q in kb]
     if args.set in ("tools", "all"):
         jobs += [{"set": "tools", "id": q["id"], "cat": q["cat"], "question": q["q"], "expect": q["expect"], "marker": bool(q.get("marker"))} for q in tools]
+    if args.set == "stations":
+        jobs += [{"set": "stations", "id": q["id"], "cat": q["kind"], "question": q["q"], "expect": q.get("expect", []), "marker": bool(q.get("marker")), "check": q} for q in load_station_questions()]
     if args.limit:
         jobs = jobs[: args.limit]
     out = runs_path(args.label)
@@ -309,9 +475,10 @@ def cmd_judge(args):
     def judge(record):
         ref = refs[record["id"]]
         evidence = B.dedupe_chunks(record["passages"] + ref["evidence"])[:EVIDENCE_PASSAGES]  # what the run saw first, then the shared pack
+        evidence_text = B.render_evidence(evidence, EVIDENCE_CHARS) + tool_evidence(record.get("tool_results", []))
         prompt = B.JUDGE_PROMPT.format(
             question=record["question"], answerable=ref.get("answerable"), facts="\n".join(f"- {f}" for f in ref.get("key_facts", [])),
-            notes=ref.get("notes", ""), evidence=B.render_evidence(evidence, EVIDENCE_CHARS), answer=record["answer"],
+            notes=ref.get("notes", ""), evidence=evidence_text, answer=record["answer"],
         )
         result, _ = B.judge_call(prompt)
         return result
@@ -352,14 +519,30 @@ def cmd_report(args):
     for label in labels:
         s = summaries[label]
         lines.append(f"| {label} | " + " | ".join(fmt.format(s[key]) for _, key, fmt in COLUMNS) + " |")
-    base = [summaries[label] for label in baselines if label in summaries]
+    base = [summaries[label] for label in baselines if label in summaries and summaries[label]["tool_runs"]]
     for label in labels:
-        if label in baselines or not base:
+        if label in baselines or not base or not summaries[label]["tool_runs"]:
             continue
         lines += ["", f"Criteria for {label} against {', '.join(baselines)}:"]
         rows = criteria(summaries[label], base)
         lines += [f"  {number}. {'pass' if ok else 'FAIL'}  {text}" for number, ok, text in rows]
         lines.append(f"  -> {sum(ok for _, ok, _ in rows)} of {len(rows)} pass")
+    station_labels = [label for label in labels if summaries[label].get("st_coordinates_runs")]
+    if station_labels:
+        lines += ["", "Fire station directory questions, answers right by the directory file:",
+                  "| label | " + " | ".join(STATION_KINDS) + " | station icon | tokens | searches | errors |", "|---|" + "---|" * (len(STATION_KINDS) + 4)]
+        for label in station_labels:
+            s = summaries[label]
+            lines.append(f"| {label} | " + " | ".join(f"{s[f'st_{k}']}/{s[f'st_{k}_runs']}" for k in STATION_KINDS)
+                         + f" | {s['st_icon']}/{s['st_marker_runs']} | {s['st_tokens']:.0f} | {s['st_searches']:.2f} | {s['st_errors']} |")
+        station_base = [summaries[label] for label in baselines if label in summaries and summaries[label].get("st_coordinates_runs")]
+        for label in station_labels:
+            if label in baselines or not station_base:
+                continue
+            lines += ["", f"Station criteria for {label} against {', '.join(b for b in baselines if b in station_labels)}:"]
+            rows = station_criteria(summaries[label], station_base)
+            lines += [f"  {name}. {'pass' if ok else 'FAIL'}  {text}" for name, ok, text in rows]
+            lines.append(f"  -> {sum(ok for _, ok, _ in rows)} of {len(rows)} pass")
     text = "\n".join(lines)
     print(text)
     (RESULTS / "prompt_eval_report.md").write_text(text + "\n", encoding="utf-8")
@@ -371,7 +554,7 @@ def main(argv=None):
     run = sub.add_parser("run")
     run.add_argument("--label", required=True)
     run.add_argument("--prompt-file", required=True)
-    run.add_argument("--set", choices=["kb", "tools", "all"], default="all")
+    run.add_argument("--set", choices=["kb", "tools", "all", "stations"], default="all", help="all = kb + tools; stations = the fire station directory questions (station_questions.json)")
     run.add_argument("--runs", type=int, default=3)
     run.add_argument("--workers", type=int, default=4)
     run.add_argument("--limit", type=int, default=0, help="Only the first N questions (a smoke test)")
