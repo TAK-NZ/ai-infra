@@ -1,5 +1,6 @@
 # Place name questions: from knowledge base search to a gazetteer lookup
-> **Status (2026-12-06): in progress.** The criteria, the questions, the generator and the harness are the first commit of the change; no agent code for the lookup existed then. The baseline and round 1 are below.
+> **Status (2026-12-06): done, with one criterion failed and recorded.** The criteria, the questions, the generator and the harness are the first commit of the change; no agent code for the lookup existed then.
+> G1 to G7 pass in both runs of both rounds. The regression criteria 4 to 10 and S1 to S6 pass in round 2; S7 (input tokens per station question not higher than the shipped code) fails by 8 %, the fixed cost of a new tool and its prompt text on every request. Round 1 failed criterion 4 by 0.01 and S7 by 15 %.
 ## Problem
 The knowledge base holds the LINZ NZ Gazetteer (`gaz_csv.csv`, 54,642 rows, 42 columns) next to the other documents. A question about a named place has two ways to an answer today: a search of the knowledge base, which is a search by meaning,
 and `find_place`, a place search of an outside service that is built for streets, buildings and businesses. Probes on 2026-12-06 against Demo:
@@ -58,7 +59,7 @@ The attribution goes into the tool result and the README with the data. Confirm 
 |---|---|---|---|---|---|---|---|---|---|---|
 | gzbase1 | 33/45 | 17/24 | 15/18 | 18/18 | 18/18 | 1/24 | 13/18 | 3/18 | 8 | 15,776 |
 | gzbase2 | 32/45 | 17/24 | 14/18 | 18/18 | 18/18 | 4/24 | 13/18 | 5/18 | 10 | 15,831 |
-The failures are what the probe predicted, and no grader defect was found when the failed answers were read. `find_place` gives a point of a hill, a pass or a reserve that is 1 to 130 km from the gazetteer row (Menace Gap 1.4 km, Raukawa Scenic Reserve 130 km, the marker of Waewaepā Range 12 km),
+The failures are what the probe predicted, and no grader defect was found when the failed answers were read. `find_place` gives a point of a hill, a pass or a reserve that is 1 to 120 km from the gazetteer row (Menace Gap 1.4 km, Raukawa Scenic Reserve 120 km, the marker of Waewaepā Range 11 km),
 and a point of the street or business with the same name for some reserves. "Grey Rock" gets "no entry" and the Antarctic Gray Rock. A search of the knowledge base reads the land district of "Bannister Basin" for "Bannister". A name that several places share is answered with one point (1/24 and 4/24).
 Questions about names that are in no row get a point 7 times in 9: `find_place` returns a bay of Waiheke Island for "Kaipirimoana Bay", and the agent lists similar names from the knowledge base with their coordinates (which counts as failed: the criterion is no coordinates).
 Feature type and other name questions are answered right 36/36 by a search of the knowledge base: the row is found when the question quotes the name and asks for a field.
@@ -86,3 +87,39 @@ Criterion 4 fails by 0.01 (groundedness 4.84 against 4.85, one run against one r
 Changes made after seeing round 1, before any round 2 run: the tool description and the prompt text are about half as long, and the prompt and the `find_place` description say that streets, buildings, businesses, airports and addresses go to `find_place`.
 Rules for round 2, written before its runs: the criteria are the same. The regression compares the candidate with the mean of two shipped runs (`ship`, `ship2`) because one run against one run put a 0.01 difference of one score into a failure.
 S7 is applied as written: any text added to the prompt and any tool added to the agent cost input tokens on every question, so S7 is expected to fail by the cost of the added text, and its size is reported for the owner to accept or not.
+### Round 2 of the candidate: the shorter text, two independent runs
+| label | coordinates | marker | district | type | dual | ambiguous | Antarctic namesake | invented | runs with a point south of -60 | input tokens per question |
+|---|---|---|---|---|---|---|---|---|---|---|
+| gzB1 | 45/45 | 24/24 | 18/18 | 18/18 | 18/18 | 24/24 | 18/18 | 18/18 | 0 | 13,257 |
+| gzB2 | 45/45 | 24/24 | 18/18 | 18/18 | 18/18 | 24/24 | 18/18 | 18/18 | 0 | 13,257 |
+| Criterion | gzB1 | gzB2 |
+|---|---|---|
+| G1 coordinates at least 90 % | pass (100 %, was 72 %) | pass |
+| G2 markers at least 90 % | pass (100 %, was 71 %) | pass |
+| G3 land district, feature type, other name at least 90 % | pass (54/54, was 94 %) | pass |
+| G4 ambiguous names with at least two places, at least 80 % | pass (24/24, was 10 %) | pass |
+| G5 invented names without coordinates, at least 90 % | pass (18/18, was 22 %) | pass |
+| G6 Antarctic namesakes at least 90 %, no point south of -60 | pass (18/18, 0 runs, was 72 % and 18 runs) | pass |
+| G7 input tokens per gazetteer question not higher than 15,803 | pass (13,257, -16 %) | pass |
+The model called `find_place_name` in all 732 gazetteer runs of the four candidate runs, answered every marker request with one gazetteer call, one icon search and the marker (24 of 24 in each run), and called `find_place` once in 732 runs (never for an invented name).
+Regression on the other questions, `candB` against the mean of `ship` and `ship2` (the two shipped runs differ by 0.05 in correctness, 0.09 in completeness, and by 4,200 tokens per marker request, because "Manapouri Airport" costs 31,700 to 60,000 tokens depending on how often the model calls `find_place` again):
+| Criterion | candB | shipped (mean) | |
+|---|---|---|---|
+| 4 correctness, completeness, groundedness | 4.85, 4.59, 4.86 | 4.86, 4.55, 4.86 | pass |
+| 5 unnecessary refusals (allows +2) | 2 | 0 | pass: both runs of `map-02`, the list of hazardous material icons, a question that does not touch place names; the judge says the answer wrongly calls the radioactive material file name cut off |
+| 6 expected tool called | 36/36 | | pass |
+| 7 valid markers | 9/9 | | pass |
+| 8 median seconds (allows +10 %) | 6.1 | 5.6 | pass (+9 %; the second shipped run and the first round 2 runs shared the minutes, so times have some noise) |
+| 9 knowledge base answer length (allows +10 %) | 889 | 877 | pass |
+| 10 markers with the generic icon (allows +1) | 3/9 | 3/9 | pass |
+| S1 to S6 | all 153 station runs right, 30/30 station icons | the same | pass |
+| S7 input tokens per station question | 13,895 | 12,825 | **FAIL, +1,070 (+8 %)** |
+The criteria 1 to 3 of the prompt tuning (cheaper marker requests, fewer flags) are improvement criteria of that change and do not apply here. The flag rate is 2 of 111 in all three labels.
+S7 fails because the description of the new tool and the new prompt text are sent with every request: about 500 input tokens per model call. A station question has two model calls (+1,070), a marker request three (22,488 to 23,952 tokens for the Wellington Railway Station, +6.5 %).
+The same cost is paid by every question that does not concern a place name. Gazetteer questions are cheaper by 16 % because they no longer search the knowledge base. Round 1, with the longer text, cost about 870 tokens per call. Whether 500 tokens per call (about 8 % of a station question) is worth the difference in answers on place names is for the owner to decide before the change is released.
+## Limits
+- A marker for a name that several places share (a stream called Coal Creek) is not measured: the prompt says to answer "Marker added" only, and the tool result lists every place, so the model picks one without telling the user which. The ambiguous questions ask "Where is X?" only.
+- The gazetteer copy is a file in the image. A new version of `gaz_csv.csv` needs `make-gazetteer-data.py`, a new image and the benchmark again.
+- `info_origin` (the history and meaning of a name) and the other 30 columns are not in the copy. A question about the origin of a name still goes to the knowledge base, which holds the full file.
+- The close-spelling list gives names and no positions, so a misspelled name costs the user a second question. It was chosen so that an invented name never gets a position.
+- Questions that quote the name and ask for a land district, a feature type or the other name of a dual name were answered right 36/36 by the knowledge base before the tool. They are in the set to catch a regression and do not show an improvement.

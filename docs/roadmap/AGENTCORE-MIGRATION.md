@@ -35,6 +35,7 @@ bot (ECS)  --InvokeAgentRuntime {prompt}-->  AgentCore Runtime  (relay_<name>, c
    +----------------------------------------------|-- query_geojson -> GeoJSON Lambda
         the bot sends the markers as CoT          |-- find_place, route_between, reverse_geocode -> ArcGIS Lambda
                                                   |-- find_fire_station -> the station directory in the image (agent/data)
+                                                  |-- find_place_name -> the NZ Gazetteer in the image (agent/data)
                                                   '-- create_tak_map_marker -> queued in the response
 ```
 
