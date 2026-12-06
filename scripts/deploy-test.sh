@@ -62,6 +62,8 @@ AGENT_IDS=$(jq -r '(.context.test.bedrock.agentIds // []) | join(",")' "$CONTEXT
 KB_IDS=$(jq -r '(.context.test.bedrock.knowledgeBaseIds // []) | join(",")' "$CONTEXT_FILE")
 # Optional: the AgentCore runtimes the bot role may invoke. Left out of the command when the list is empty.
 RUNTIME_IDS=$(jq -r '(.context.test.bedrock.agentRuntimeIds // []) | join(",")' "$CONTEXT_FILE")
+# Test runs the agent as an AgentCore Runtime. A Bedrock stack deploy without this setting would remove the runtime.
+RUNTIME_ENABLED=$(jq -r '.context.test.bedrockStack.agentRuntime.enabled // false' "$CONTEXT_FILE")
 for pair in "stackName:$STACK_NAME" "bedrock.region:$BEDROCK_REGION" "bedrock.agentIds:$AGENT_IDS" "bedrock.knowledgeBaseIds:$KB_IDS"; do
     if [ -z "${pair#*:}" ]; then
         echo "Error: ${pair%%:*} is empty in $CONTEXT_FILE" >&2
@@ -99,7 +101,8 @@ fi
 for step in "${STEPS[@]}"; do
     case "$step" in
         bedrock)
-            CMD=(npm run cdk "$VERB" -- "$BEDROCK_STACK" "${COMMON[@]}" --context bedrockStackEnabled=true) ;;
+            CMD=(npm run cdk "$VERB" -- "$BEDROCK_STACK" "${COMMON[@]}" --context bedrockStackEnabled=true)
+            if [ "$RUNTIME_ENABLED" = "true" ]; then CMD+=(--context agentRuntimeEnabled=true); fi ;;
         bot)
             CMD=(npm run cdk "$VERB" -- "$BOT_STACK" "${COMMON[@]}" --context "bedrockAgentIds=$AGENT_IDS" --context "bedrockKnowledgeBaseIds=$KB_IDS"
                  --context provisionerEnabled=true --context "provisionerRevision=$PROVISIONER_REVISION" --context "alarmEmail=$ALARM_EMAIL")

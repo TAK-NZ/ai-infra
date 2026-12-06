@@ -1,0 +1,24 @@
+{
+  "_comment": "Questions of runtime_compare.py, fixed before the first comparison run (docs/roadmap/AGENTCORE-MIGRATION.md, criteria 2, 3 and 8). `expect` lists the tools of which at least one has to run. `marker` questions also have to return a valid marker.",
+  "tools": [
+    {"id": "route-1", "cat": "route", "q": "How long does it take to drive from Wellington to Napier?", "expect": ["route_between"]},
+    {"id": "route-2", "cat": "route", "q": "What is the road distance from Christchurch to Queenstown?", "expect": ["route_between"]},
+    {"id": "route-3", "cat": "route", "q": "What is the ETA by road from Auckland to Hamilton?", "expect": ["route_between"]},
+    {"id": "route-4", "cat": "route", "q": "How long is the drive from Picton to Nelson, and is the road open?", "expect": ["route_between"]},
+    {"id": "live-1", "cat": "live data", "q": "What are the current volcano alert levels?", "expect": ["query_geojson"]},
+    {"id": "live-2", "cat": "live data", "q": "Are there any road closures or delays around Wellington right now?", "expect": ["query_geojson"]},
+    {"id": "live-3", "cat": "live data", "q": "Has there been a notable earthquake in New Zealand recently?", "expect": ["query_geojson"]},
+    {"id": "place-1", "cat": "place or address", "q": "Where is Manapouri Airport? Give the coordinates.", "expect": ["find_place"]},
+    {"id": "place-2", "cat": "place or address", "q": "[User: Test, Location: -41.2784, 174.7767] Where am I?", "expect": ["reverse_geocode"]},
+    {"id": "marker-1", "cat": "marker", "q": "Place a marker at Wellington Railway Station.", "expect": ["create_tak_map_marker"], "marker": true},
+    {"id": "marker-2", "cat": "marker", "q": "Drop a hazard marker at Manapouri Airport.", "expect": ["create_tak_map_marker"], "marker": true},
+    {"id": "marker-3", "cat": "marker", "q": "Add a marker for the Tauranga fire station.", "expect": ["create_tak_map_marker"], "marker": true}
+  ],
+  "memory": [
+    {"id": "mem-1", "first": "What are the volcano alert levels right now? One line.", "follow": "Which of those is the highest?", "check": "The follow-up answer names the volcano with the highest alert level that the first answer listed."},
+    {"id": "mem-2", "first": "What is the role of NEMA?", "follow": "Summarise that in five words.", "check": "The follow-up answer is a short summary of NEMA's role, about five words, not a new topic."},
+    {"id": "mem-3", "first": "How long does it take to drive from Wellington to Napier?", "follow": "And how far is that in kilometres?", "check": "The follow-up answer gives the road distance of the Wellington to Napier journey (about 314 km), not another journey."},
+    {"id": "mem-4", "first": "Where is Wellington Railway Station? Give the coordinates.", "follow": "Place a marker there.", "check": "The follow-up places a marker at Wellington Railway Station (latitude near -41.28, longitude near 174.78)."},
+    {"id": "mem-5", "first": "What does CIMS stand for in New Zealand emergency management?", "follow": "Which edition is current?", "check": "The follow-up answers about the edition of the Coordinated Incident Management System, not another topic."}
+  ]
+}
