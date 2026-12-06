@@ -16,7 +16,7 @@ export const mockDemoConfig: ContextEnvironmentConfig = {
   },
   bot: {
     imageTag: 'latest',
-    imageRevision: 1
+    imageRevision: 2
   },
   bedrock: {
     region: 'ap-southeast-2',
