@@ -135,7 +135,11 @@ The plugin could reply in the sender's groups regardless of its own membership.
 
 The existing plugin config already attaches the bot to a group such as
 "Coordination - All of New Zealand". How many users are in that group
-decides who can reach the bot. This needs to be checked before cutover.
+decides who can reach the bot. Checked on Demo on 2026-12-06 (Authentik, read
+only): each of the 20 `tak_Coordination - ...` groups has 91 members and each of the 17
+`tak_Response - <region>` groups has 13. Of the 89 active internal users, 88 are in
+"Coordination - All of New Zealand" (the one that is not is an `ak...` system account), and the
+group also holds three service accounts. So every person on Demo shares a group with the bot and can reach it.
 
 Directional groups follow the TAK `_READ` / `_WRITE` suffix convention. In
 TAK Server's subscription data, `IN` means the client writes into the group and
@@ -214,31 +218,35 @@ passed to its tool handler. See the group section above.
 
 ## Open items
 
-1. **Group activation.** The `tak-infra` env files for Test and Demo set `x509useGroupCache=true` and
-   `x509useGroupCacheDefaultActive=true`, but not `DefaultUpdatesActive`
-   (it is not plumbed through `createCoreConfig.sh`; Dev (Auckland) runs the Demo config). A group
-   added to an account after its first login arrives inactive, and the bot would
-   silently ignore it. Certs enrolled without the `version` parameter lack the
-   channels OID and may skip the cache, which would keep all LDAP groups active.
-   Not tested. Needs a test on Dev before the group-change process is fixed.
-2. **Startup check.** After connecting, the bot should confirm it holds the
-   expected groups (for example by asking TAK Server for its subscription or
-   groups with its own cert; not tested) and reconnect until it does. It must
-   not answer while in `__ANON__` only.
+1. **Group activation. Tested on Test, 2026-12-04.** The `tak-infra` env files set `x509useGroupCache=true`
+   and `x509useGroupCacheDefaultActive=true`, but not `DefaultUpdatesActive`. The bot's first start on Test
+   found the account in none of the 37 groups and reconnected with backoff (5, 6, 12, 24, 42, 94 and 165 s)
+   until the provisioner had added them. On the next login all 37 were held and active, and the bot was ready
+   (04:49:27). A group added to an account after its first login therefore did not arrive inactive. The bot
+   counts a group only when its `active` flag is true, so an inactive group would keep it not ready, and the log
+   line "Bot is not in all of its groups" names the missing ones. The bot always enrolls with `version=3`, so
+   the case of a certificate without the channels OID does not occur. An open session saw a group
+   removal: at 05:19:24 the five-minute recheck logged "Bot lost groups" (37) after the TAKTeamManager sweep
+   removed the bot, and the bot reconnected with backoff until the membership was back (ready at 05:39:55).
+   Not tested: whether an open session sees an added group without a new login. The bot does not rely on it,
+   because it drops the connection when a group is missing and logs in again.
+2. **Startup check. Done.** The bot calls `GET /Marti/api/groups/all` with its own certificate on 8443 after
+   connecting and every five minutes, and is ready only with every configured group held and active.
+   It sends nothing before that.
 3. **Cert lifetime.** Enroll once, store the cert in Secrets Manager, renew at
    about 60 days remaining (the same pattern as `admin-cert-rotate.sh`). Do not
    enroll on every start, because each enrollment adds a cert record. A
    connection held past 365 days would break at expiry.
-4. **Single instance.** Two sessions with the same UID would overlap during an
-   ECS rolling deploy. Use stop-then-start (max 100%, min healthy 0%) or accept a
-   short gap. Behaviour of TAK Server with two sessions on one UID was not
-   tested.
+4. **Single instance. Done by design.** The service stops the old task before it starts the new one (max 100%,
+   min healthy 0%). Every deploy on Test shows "Stopping" and, about a minute later, "Starting" and "Bot is
+   ready" within a second, with no overlap. TAK Server's behaviour with two sessions on one UID was not
+   tested, and the deploy settings avoid it.
 5. **Monitoring.** The plugin could not be offline separately from TAK Server;
    the bot can. Needs a connection-state metric and alarm.
-6. **Reachability policy.** Today anyone on the server can message the bot.
-   After the change only members of its groups can, and only while they keep
-   those groups active in ATAK. Restricted bots (SENTINEL) need a restricted group.
-   Check the membership policy of "Coordination - All of New Zealand".
+6. **Reachability policy.** Only members of the bot's groups can message it, and only while they keep
+   those groups active in ATAK. On Demo every user is in "Coordination - All of New Zealand" (see "Group
+   membership"), so every person can reach the bot. A restricted bot would need a restricted group; the only
+   one that existed (SENTINEL) is dropped.
 7. **Network path.** The TAK NLB is internet-facing on 8089 and 8446. Prefer a
    VPC-internal path for the bot.
 8. **Abuse and cost.** Per-sender rate limits and LLM cost caps.
