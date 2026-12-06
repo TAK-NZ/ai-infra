@@ -10,3 +10,6 @@ results/agent_instruction.txt
 # Agent configuration backups: contain account-specific IDs and ARNs
 results/rollback/
 __pycache__/
+# prompt_eval.py: raw answers, judge notes, the report and the candidate prompts of a measurement
+results/prompt_eval_*
+results/prompts/
