@@ -1,8 +1,10 @@
-import type { ResolvedConfig } from './load.js';
+import { agentRuntimeId, type ResolvedConfig } from './load.js';
 
 export interface AllowList {
   region: string;
   agentIds: string[];
+  /** Runtime ids (`relay_Demo-AbCdEfGhIj`) of bedrock.agentRuntimeIds */
+  agentRuntimeIds?: string[];
   knowledgeBaseIds: string[];
 }
 
@@ -18,8 +20,11 @@ export function checkAllowList(config: ResolvedConfig, allow: AllowList): string
     if (bot.region !== allow.region) {
       violations.push(`${at}.region: "${bot.region}" is not the allow-list region "${allow.region}"`);
     }
-    if (!allow.agentIds.includes(bot.agentId)) {
+    if (bot.agentId !== undefined && bot.agentType === 'classic' && !allow.agentIds.includes(bot.agentId)) {
       violations.push(`${at}.agentId: "${bot.agentId}" is not in the allow-list (bedrock.agentIds)`);
+    }
+    if (bot.agentType === 'agentcore' && bot.agentRuntimeArn !== undefined && !(allow.agentRuntimeIds ?? []).includes(agentRuntimeId(bot.agentRuntimeArn))) {
+      violations.push(`${at}.agentRuntimeArn: runtime "${agentRuntimeId(bot.agentRuntimeArn)}" is not in the allow-list (bedrock.agentRuntimeIds)`);
     }
     for (const id of bot.allKnowledgeBaseIds) {
       if (!allow.knowledgeBaseIds.includes(id)) {

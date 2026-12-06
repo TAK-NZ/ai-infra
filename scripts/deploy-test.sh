@@ -60,6 +60,8 @@ STACK_NAME=$(jq -r '.context.test.stackName // empty' "$CONTEXT_FILE")
 BEDROCK_REGION=$(jq -r '.context.test.bedrock.region // empty' "$CONTEXT_FILE")
 AGENT_IDS=$(jq -r '(.context.test.bedrock.agentIds // []) | join(",")' "$CONTEXT_FILE")
 KB_IDS=$(jq -r '(.context.test.bedrock.knowledgeBaseIds // []) | join(",")' "$CONTEXT_FILE")
+# Optional: the AgentCore runtimes the bot role may invoke. Left out of the command when the list is empty.
+RUNTIME_IDS=$(jq -r '(.context.test.bedrock.agentRuntimeIds // []) | join(",")' "$CONTEXT_FILE")
 for pair in "stackName:$STACK_NAME" "bedrock.region:$BEDROCK_REGION" "bedrock.agentIds:$AGENT_IDS" "bedrock.knowledgeBaseIds:$KB_IDS"; do
     if [ -z "${pair#*:}" ]; then
         echo "Error: ${pair%%:*} is empty in $CONTEXT_FILE" >&2
@@ -100,7 +102,8 @@ for step in "${STEPS[@]}"; do
             CMD=(npm run cdk "$VERB" -- "$BEDROCK_STACK" "${COMMON[@]}" --context bedrockStackEnabled=true) ;;
         bot)
             CMD=(npm run cdk "$VERB" -- "$BOT_STACK" "${COMMON[@]}" --context "bedrockAgentIds=$AGENT_IDS" --context "bedrockKnowledgeBaseIds=$KB_IDS"
-                 --context provisionerEnabled=true --context "provisionerRevision=$PROVISIONER_REVISION" --context "alarmEmail=$ALARM_EMAIL") ;;
+                 --context provisionerEnabled=true --context "provisionerRevision=$PROVISIONER_REVISION" --context "alarmEmail=$ALARM_EMAIL")
+            if [ -n "$RUNTIME_IDS" ]; then CMD+=(--context "bedrockAgentRuntimeIds=$RUNTIME_IDS"); fi ;;
     esac
     CMD+=(${APPROVAL[@]+"${APPROVAL[@]}"} ${EXTRA[@]+"${EXTRA[@]}"})
     echo "==> $step"

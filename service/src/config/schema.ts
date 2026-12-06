@@ -5,6 +5,10 @@ const nonEmptyString = Type.String({ minLength: 1 });
 /** Bedrock agent and knowledge base ids are 10 upper-case letters or digits */
 export const BEDROCK_ID_PATTERN = '^[A-Z0-9]{10}$';
 
+/** `arn:aws:bedrock-agentcore:<region>:<account>:runtime/<runtime id>` */
+export const AGENT_RUNTIME_ARN_PATTERN = '^arn:aws[a-z-]*:bedrock-agentcore:[a-z0-9-]+:[0-9]{12}:runtime/[A-Za-z0-9_-]+$';
+export const AGENT_TYPES = ['classic', 'agentcore'] as const;
+export type AgentType = (typeof AGENT_TYPES)[number];
 /** Authentik service account name. The `etl-` prefix is reserved for ETL accounts. */
 export const SERVICE_ACCOUNT_PATTERN = '^(?!etl-)[a-z0-9]+(-[a-z0-9]+)*$';
 
@@ -27,8 +31,14 @@ export const BotConfigSchema = Type.Object(
     role: nonEmptyString,
     cotType: nonEmptyString,
     region: nonEmptyString,
-    agentId: Type.String({ pattern: BEDROCK_ID_PATTERN }),
-    agentAliasId: nonEmptyString,
+    /**
+     * Which agent answers: a Bedrock Classic agent (`agentId`, `agentAliasId`) or an AgentCore Runtime
+     * (`agentRuntimeArn`). Defaults to classic. Both can be set, so the switch back is one key.
+     */
+    agentType: Type.Optional(Type.Union([Type.Literal('classic'), Type.Literal('agentcore')])),
+    agentId: Type.Optional(Type.String({ pattern: BEDROCK_ID_PATTERN })),
+    agentAliasId: Type.Optional(nonEmptyString),
+    agentRuntimeArn: Type.Optional(Type.String({ pattern: AGENT_RUNTIME_ARN_PATTERN })),
     /** At most one of knowledgeBaseId and knowledgeBaseIds */
     knowledgeBaseId: Type.Optional(Type.String({ pattern: BEDROCK_ID_PATTERN })),
     knowledgeBaseIds: Type.Optional(Type.Array(Type.String({ pattern: BEDROCK_ID_PATTERN }), { minItems: 1 })),

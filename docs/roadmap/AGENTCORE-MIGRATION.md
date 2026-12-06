@@ -1,7 +1,7 @@
 # Bedrock Agents Classic → AgentCore Runtime
 
-> **Status (2026-12-06): in progress.** Step 1 (the agent and the runtime in the Bedrock stack) is built and
-> checked locally; nothing is deployed to Test or Demo yet. Work is tracked in TAK-NZ/ai-infra#3 (this migration),
+> **Status (2026-12-06): in progress.** Step 1 (the agent and the runtime in the Bedrock stack) is deployed on Test
+> and answers. Step 2 (the bot client) is built, not deployed. Demo has no runtime. Work is tracked in TAK-NZ/ai-infra#3 (this migration),
 > #5 (retire Classic) and #4 (CloudTAK tool), all part of #1.
 
 Amazon Bedrock Agents Classic is in maintenance mode and closed to new customers since 2026-07-30. The
@@ -15,7 +15,7 @@ Test and Demo accounts can still run it. A new account (try.tak.nz) cannot, so t
 | Runtime or Harness | Runtime (our container) | Harness has no `RETURN_CONTROL` equivalent. With Runtime the loop is our code, so the map marker tool stays possible |
 | Language | Python and Strands | The AgentCore SDK and Strands are Python first. The bot talks to the agent through the `AgentClient` interface, so the languages do not meet |
 | Where it lives | `agent/` in this repository, deployed by the Bedrock stack (`bedrockStack.agentRuntime`) | The runtime needs the knowledge bases and the two tool Lambdas of that stack. Off when unset |
-| Classic and AgentCore side by side | Per bot in `bots.yaml` (`agent.type`, step 2) | The switch back is a config change. Classic stays until #5 |
+| Classic and AgentCore side by side | Per bot in `bots.yaml`: `agentType: classic | agentcore` (default classic), with `agentRuntimeArn` for the runtime. Both agents can stay in the file | The switch back is a config change. Classic stays until #5 |
 | Map markers | The tool validates and queues the marker. The bot sends the CoT after the answer | The bot holds the TAK connection, so no round trip to a client is needed. See "Marker tool" |
 | Tool code | The agent calls the existing GeoJSON and ArcGIS Lambdas with the Bedrock action group event format | One copy of the logic, and the answers do not change |
 | Knowledge base | The same S3 Vectors knowledge bases, searched with `bedrock-agent-runtime:Retrieve` (8 passages) | Nothing to migrate |
@@ -51,8 +51,9 @@ the model can still correct itself. It cannot know whether the bot's send succee
 
 1. **Agent and runtime** (`agent/`, `lib/constructs/agentcore-runtime.ts`, `bedrockStack.agentRuntime`): done on this branch.
    Python tests (tools, sessions, wiring, prompt) and CDK tests (role, environment, outputs, validation).
-2. **Bot client**: `AgentCoreAgentClient` over `InvokeAgentRuntime` (`@aws-sdk/client-bedrock-agentcore`), `agent.type`,
-   the allow-list for runtime ARNs in `cdk.json`, and the IAM permission `bedrock-agentcore:InvokeAgentRuntime`.
+2. **Bot client**: `AgentCoreAgentClient` over `InvokeAgentRuntime` (`@aws-sdk/client-bedrock-agentcore`), `agentType` and
+   `agentRuntimeArn` in `bots.yaml`, the allow-list `bedrock.agentRuntimeIds` in `cdk.json` (checked by the validator) and the
+   IAM permission `bedrock-agentcore:InvokeAgentRuntime` on the runtime and its endpoints. Built.
 3. **Image from CI**: build and push the agent image in the build workflows, as for the bot; `usePreBuiltImages` for the runtime.
 4. **Comparison on Test**: deploy with `scripts/deploy-test.sh`, run the comparison below, then switch the Test bot.
 5. **Demo**: the same through the Demo workflow, switch the bot, watch it for a few days.
@@ -84,8 +85,12 @@ three runs each, in the same account, with the same knowledge base content.
   `search_knowledge_base`, `route_between`, `query_geojson` and `find_place` followed by `create_tak_map_marker`.
   Times were 7.2, 9.6, 3.6 and 8.8 seconds (Classic: 6.1, 9.8, 3.3 and 5.7). This is one run each, not a measurement
   against criterion 4.
-- Not verified: anything in AgentCore Runtime itself (container start, session handling, `InvokeAgentRuntime`), the
-  bot client, cost, cold start.
+- On Test (2026-12-06, first deployment of step 1): the runtime `relay_Demo-MqF77XD05K` is `READY` (version 1,
+  DEFAULT endpoint `READY`, 30 minutes idle and 8 hours maximum session). `scripts/bedrock/check-runtime.py` called it
+  with four questions, each in a new session, so each call included a cold start: 8.2, 12.4, 4.5 and 9.7 seconds, with the
+  expected tools (`search_knowledge_base`, `route_between`, `query_geojson`, and `search_knowledge_base` ending in
+  `create_tak_map_marker`, which queued one marker with a hazardous-material icon). Not a measurement against the criteria.
+- Not verified: the bot client against the runtime, cost, the criteria of the table above.
 
 ## Rollback
 

@@ -1,14 +1,30 @@
 import { utimesSync, writeFileSync } from 'node:fs';
 import { SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
+import { AgentCoreAgentClient } from './agent/agentcore.js';
+import type { AgentClient } from './agent/agent-client.js';
 import { BedrockClassicAgentClient } from './agent/bedrock-classic.js';
 import { BotSupervisor } from './bot/supervisor.js';
-import { ConfigError, S3ConfigSource, loadConfigFromS3 } from './config/load.js';
+import { ConfigError, S3ConfigSource, loadConfigFromS3, type ResolvedBot } from './config/load.js';
 import { readEnvironment } from './env.js';
 import { createLogger } from './log.js';
 import { MetricsReporter } from './metrics/emf.js';
 import { SecretsManagerCertStore, SecretsManagerPasswordSource } from './tak/cert-store.js';
 
 const HEARTBEAT_INTERVAL_MS = 10_000;
+
+/** `parseConfig` has checked that the keys of the chosen agent type are set */
+function agentClientFor(bot: ResolvedBot): AgentClient {
+  if (bot.agentType === 'agentcore') {
+    return new AgentCoreAgentClient({ region: bot.region, agentRuntimeArn: bot.agentRuntimeArn! });
+  }
+  return new BedrockClassicAgentClient({
+    region: bot.region,
+    agentId: bot.agentId!,
+    ...(bot.agentAliasId !== undefined ? { agentAliasId: bot.agentAliasId } : {}),
+    knowledgeBaseIds: bot.allKnowledgeBaseIds,
+    knowledgeBaseResults: bot.knowledgeBaseResults,
+  });
+}
 
 async function main(): Promise<void> {
   let env;
@@ -44,13 +60,7 @@ async function main(): Promise<void> {
         tak: { host: env.takHost, cotPort: env.cotPort, enrollPort: env.enrollPort, apiPort: env.apiPort, tlsServerName: env.tlsServerName },
         store: new SecretsManagerCertStore(secrets, bot.certSecretName, env.kmsKeyArn),
         passwords: new SecretsManagerPasswordSource(secrets, bot.passwordSecretName),
-        agent: new BedrockClassicAgentClient({
-          region: bot.region,
-          agentId: bot.agentId,
-          agentAliasId: bot.agentAliasId,
-          knowledgeBaseIds: bot.allKnowledgeBaseIds,
-          knowledgeBaseResults: bot.knowledgeBaseResults,
-        }),
+        agent: agentClientFor(bot),
         log: log.child({ bot: bot.botName }),
         onReadyChange: () => metrics.report(),
       }),

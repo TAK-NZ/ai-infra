@@ -15,6 +15,7 @@ export function applyContextOverrides(
   };
 
   const agentIds = parseContextList(app.node.tryGetContext('bedrockAgentIds'));
+  const agentRuntimeIds = parseContextList(app.node.tryGetContext('bedrockAgentRuntimeIds'));
   const knowledgeBaseIds = parseContextList(app.node.tryGetContext('bedrockKnowledgeBaseIds'));
 
   const bedrockKnowledgeBases = parseContextList(app.node.tryGetContext('bedrockKnowledgeBases'));
@@ -55,6 +56,7 @@ export function applyContextOverrides(
       ...baseConfig.bedrock,
       region: app.node.tryGetContext('bedrockRegion') ?? baseConfig.bedrock?.region,
       agentIds: agentIds ?? baseConfig.bedrock?.agentIds,
+      agentRuntimeIds: agentRuntimeIds ?? baseConfig.bedrock?.agentRuntimeIds,
       knowledgeBaseIds: knowledgeBaseIds ?? baseConfig.bedrock?.knowledgeBaseIds,
     },
     bedrockStack: {

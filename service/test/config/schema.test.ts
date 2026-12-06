@@ -148,4 +148,42 @@ describe('config schema', () => {
     assert.equal(config.bots.length, 1);
     assert.deepEqual(calls, ['my-bucket/ai-infra/bots.yaml']);
   });
+
+  describe('agent type', () => {
+    const arn = 'arn:aws:bedrock-agentcore:ap-southeast-2:453572736517:runtime/relay_Demo-MqF77XD05K';
+
+    it('defaults to classic and keeps existing files valid', () => {
+      assert.equal(parseConfig(botYaml(), env).bots[0]?.agentType, 'classic');
+    });
+
+    it('a classic bot needs the agent id and the alias', () => {
+      const violations = violationsOf(botYaml('', { agentId: '', agentAliasId: '' }));
+      assert.ok(violations.some((v) => v.startsWith('bots[0].agentId') && /classic/.test(v)), violations.join('\n'));
+      assert.ok(violations.some((v) => v.startsWith('bots[0].agentAliasId')), violations.join('\n'));
+    });
+
+    it('an agentcore bot needs only the runtime ARN', () => {
+      const bot = parseConfig(botYaml('', { agentType: 'agentcore', agentId: '', agentAliasId: '', agentRuntimeArn: arn }), env).bots[0];
+      assert.equal(bot?.agentType, 'agentcore');
+      assert.equal(bot?.agentRuntimeArn, arn);
+    });
+
+    it('an agentcore bot without a runtime ARN is rejected', () => {
+      const violations = violationsOf(botYaml('', { agentType: 'agentcore' }));
+      assert.ok(violations.some((v) => v.startsWith('bots[0].agentRuntimeArn') && /agentcore/.test(v)), violations.join('\n'));
+    });
+
+    it('both agents can be configured, and agentType picks one', () => {
+      const bot = parseConfig(botYaml('', { agentType: 'agentcore', agentRuntimeArn: arn }), env).bots[0];
+      assert.equal(bot?.agentType, 'agentcore');
+      assert.equal(bot?.agentId, 'DVZVXNLGEU');
+    });
+
+    it('rejects an unknown type, a malformed ARN and a runtime in another region', () => {
+      assert.ok(violationsOf(botYaml('', { agentType: 'strands' })).some((v) => v.startsWith('bots[0].agentType')));
+      assert.ok(violationsOf(botYaml('', { agentType: 'agentcore', agentRuntimeArn: 'arn:aws:s3:::bucket' })).some((v) => v.startsWith('bots[0].agentRuntimeArn')));
+      const other = arn.replace('ap-southeast-2', 'us-west-2');
+      assert.ok(violationsOf(botYaml('', { agentType: 'agentcore', agentRuntimeArn: other })).some((v) => /region of the runtime/.test(v)));
+    });
+  });
 });
