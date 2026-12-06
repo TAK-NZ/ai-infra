@@ -11,6 +11,9 @@
 ## Version History
 
 ### Pending Release
+#### Results of the AgentCore comparison on Test
+- :pencil2: `docs/roadmap/AGENTCORE-MIGRATION.md` records the first comparison of the AgentCore Runtime with Classic on Test (2026-12-06). All eight criteria pass: quality ratio 1.00, tool choice 36 of 36, markers 9 of 9, median latency x1.21 and p95 x1.04, cold start at most 2.0 s more than warm, 50 calls without an error, cost x1.22, memory 5 of 5. The page also lists what the run showed beyond the criteria (marker requests use many tool calls on both agents, answer quality is the same and has room to improve)
+- :pencil2: The criteria text says that they do not decide whether to migrate, because Classic is closed to new customers. The criteria themselves are unchanged
 #### Allow every runtime of a name
 - :rocket: `bedrock.agentRuntimeIds` accepts an entry ending in `-*` (for example `relay_Demo-*`). A runtime that is recreated gets a new id, and a fixed id then left the bot role without access until the next bot deploy. The wildcard applies to the CDK validation, the bot role (`runtime/relay_Demo-*` and its endpoints) and the allow-list check in the validator. `config/examples/test.cdk-context.json` uses it for Test
 - :rocket: `scripts/deploy-test.sh` prints a warning when the checkout is behind `origin/main`. A deploy from a stale checkout had removed the Test runtime, because the old script did not pass `agentRuntimeEnabled=true`. The warning does not stop the deploy

@@ -1,7 +1,8 @@
 # Bedrock Agents Classic → AgentCore Runtime
 
-> **Status (2026-12-06): in progress.** Step 1 (the agent and the runtime in the Bedrock stack) is deployed on Test
-> and answers. Step 2 (the bot client) is built, not deployed. Demo has no runtime. Work is tracked in TAK-NZ/ai-infra#3 (this migration),
+> **Status (2026-12-06): in progress.** Steps 1 and 2 (the agent, the runtime and the bot client) are deployed on Test, and the
+> Test bot answers through the runtime. The comparison on Test (step 4) is done: all eight criteria pass, see "Results".
+> Demo has no runtime yet. Work is tracked in TAK-NZ/ai-infra#3 (this migration),
 > #5 (retire Classic) and #4 (CloudTAK tool), all part of #1.
 
 Amazon Bedrock Agents Classic is in maintenance mode and closed to new customers since 2026-07-30. The
@@ -59,14 +60,15 @@ the model can still correct itself. It cannot know whether the bot's send succee
    IAM permission `bedrock-agentcore:InvokeAgentRuntime` on the runtime and its endpoints. Built.
    An entry `<name>-*` allows every runtime of that name, because recreating a runtime gives it a new id.
 3. **Image from CI**: build and push the agent image in the build workflows, as for the bot; `usePreBuiltImages` for the runtime.
-4. **Comparison on Test**: deploy with `scripts/deploy-test.sh`, run `scripts/bedrock/benchmark/runtime_compare.py` (commands in its README) against the criteria below, then switch the Test bot. The runner and its questions are built; the first full run needs the runtime and the bot with the call logging deployed.
+4. **Comparison on Test**: deploy with `scripts/deploy-test.sh`, run `scripts/bedrock/benchmark/runtime_compare.py` (commands in its README) against the criteria below, then switch the Test bot. Done on 2026-12-06, see "Results".
 5. **Demo**: the same through the Demo workflow, switch the bot, watch it for a few days.
 6. **Retire Classic** (#5): delete the Classic agents, the aliases and `setup-bedrock-agent.py`.
 
 ## Acceptance criteria
 
 Fixed before the first comparison run, as for a feasibility study. A failed run is recorded and re-run with a stated
-condition; the criteria are not edited afterwards.
+condition; the criteria are not edited afterwards. Classic is closed to new customers, so the move happens in any case. The
+criteria therefore do not decide whether to migrate. They show where the runtime is worse than Classic, so that it is fixed before Demo.
 
 Both agents get the same questions through their real interface (`InvokeAgent` on the `live` alias, `InvokeAgentRuntime`),
 three runs each, in the same account, with the same knowledge base content.
@@ -82,7 +84,30 @@ three runs each, in the same account, with the same knowledge base content.
 | 7 | Cost per call, from the token counts of the model calls | At most 1.5 times Classic's estimate |
 | 8 | Session memory: a follow-up that depends on the previous answer | Answered correctly in 4 of 5 pairs |
 
-## Verified so far
+## Results
+Run on Test on 2026-12-06 against the runtime `relay_Demo-FoPJi1BrQX` and the Classic agent `LFJGHQCKJS` (alias `live`), both in
+Sydney and with the same knowledge base. 147 calls per agent (3 runs of 49 questions). The criteria were not changed after the run.
+| # | Criterion | Result | Numbers |
+|---|---|---|---|
+| 1 | Answer quality | pass | AgentCore 3.73 of 5, Classic 3.73: ratio 1.00 (needs 0.95) |
+| 2 | Tool choice | pass | 36 of 36 runs called the expected tool for both agents, no run without a tool |
+| 3 | Markers | pass | 9 of 9 marker requests returned one valid marker |
+| 4 | Latency | pass | Median 5.8 s against 4.8 s (x1.21, needs at most 1.3). 95th percentile 9.4 s against 9.0 s (x1.04, needs at most 1.5) |
+| 5 | Cold start | pass | The first call of a session took at most 2.0 s more than a warm call in 5 trials (median 1.4 s, needs at most 10 s) |
+| 6 | Reliability | pass | 50 calls in a row (median 5.9 s, longest 10.5 s), 0 errors, 0 second attempts |
+| 7 | Cost per call | pass | 26,179 against 21,481 input-token units (x1.22, needs at most 1.5; one output token counts as 5). Both counts are the model usage reported by each agent |
+| 8 | Session memory | pass | 5 of 5 follow-ups used the earlier answer (needs 4) |
+
+What the run shows beyond the criteria:
+- The runtime made 2.8 tool calls per question on average, Classic 2.2. On the knowledge base questions the runtime used 23,400 input tokens per call on average, Classic 17,300.
+- A marker request takes 7 to 9 s and 36,000 to 92,000 input tokens on both agents (Classic 6 to 7 tool calls, the runtime 4 to 7), because the model searches the knowledge base and
+  looks the place up several times. This is in the shared system prompt, not in the runtime. A shorter path is possible work for later.
+- The judge flagged 57 of 111 Classic answers and 61 of 111 runtime answers as containing a claim the passages do not support. Nine answers of each agent scored 2 or lower for correctness.
+  "Overconfident" was 14 for Classic and 19 for the runtime. Both agents share this. Quality of the answers, not the runtime, is where there is room to improve.
+- The slowest runtime calls were the multi-step questions (about 10 s).
+- The Test bot answered two DMs through the runtime in 3.7 and 7.6 s on the first attempt.
+
+## Earlier checks
 
 - The agent runs end to end against the Demo account from a laptop (Strands, `au.anthropic.claude-sonnet-5-5`, the new
   knowledge base `TCWQ8PTML3`, the two Lambdas). Four questions gave the same answers as the Classic agent, using
@@ -94,7 +119,7 @@ three runs each, in the same account, with the same knowledge base content.
   with four questions, each in a new session, so each call included a cold start: 8.2, 12.4, 4.5 and 9.7 seconds, with the
   expected tools (`search_knowledge_base`, `route_between`, `query_geojson`, and `search_knowledge_base` ending in
   `create_tak_map_marker`, which queued one marker with a hazardous-material icon). Not a measurement against the criteria.
-- Not verified: the bot client against the runtime, cost, the criteria of the table above.
+- The bot client against the runtime and the criteria: see "Results".
 
 ## Rollback
 
