@@ -11,6 +11,10 @@
 ## Version History
 
 ### Pending Release
+#### Allow every runtime of a name
+- :rocket: `bedrock.agentRuntimeIds` accepts an entry ending in `-*` (for example `relay_Demo-*`). A runtime that is recreated gets a new id, and a fixed id then left the bot role without access until the next bot deploy. The wildcard applies to the CDK validation, the bot role (`runtime/relay_Demo-*` and its endpoints) and the allow-list check in the validator. `config/examples/test.cdk-context.json` uses it for Test
+- :rocket: `scripts/deploy-test.sh` prints a warning when the checkout is behind `origin/main`. A deploy from a stale checkout had removed the Test runtime, because the old script did not pass `agentRuntimeEnabled=true`. The warning does not stop the deploy
+- :white_check_mark: Tests for `runtimeIdAllowed`, the wildcard role statement and the rejected id forms
 #### Comparison runner for the AgentCore migration
 - :tada: `scripts/bedrock/benchmark/runtime_compare.py` runs the Classic agent and the AgentCore Runtime agent through their real interfaces and evaluates the eight acceptance criteria of the roadmap doc: blind quality scores on the 37 knowledge base questions, tool choice and markers on 12 tool questions, latency, cold start, a 50-call soak, cost from token counts and 5 follow-up pairs. `runtime_questions.json` holds the questions, written before the first run. Raw results stay out of git
 - :bug: `scripts/deploy-test.sh bedrock` now passes `agentRuntimeEnabled=true` for Test (from `bedrockStack.agentRuntime.enabled` in `config/examples/test.cdk-context.json`). Without it a Bedrock stack deploy would have removed the runtime

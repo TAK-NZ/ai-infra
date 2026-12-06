@@ -98,4 +98,15 @@ describe('seed configs', () => {
     const allow = { ...cdkJson.context['dev-test'].bedrock, agentIds: [], agentRuntimeIds: ['relay_Demo-MqF77XD05K'] };
     assert.deepEqual(checkAllowList(config, allow as never), []);
   });
+
+  it('a runtime id entry ending in -* allows every runtime of that name and nothing else', async () => {
+    const { runtimeIdAllowed } = await import('../../src/config/allowlist.js');
+    assert.equal(runtimeIdAllowed(['relay_Demo-*'], 'relay_Demo-MqF77XD05K'), true);
+    assert.equal(runtimeIdAllowed(['relay_Demo-*'], 'relay_Demo-'), false);
+    assert.equal(runtimeIdAllowed(['relay_Demo-*'], 'relay_Demo2-MqF77XD05K'), false);
+    assert.equal(runtimeIdAllowed(['relay_Demo-*'], 'other-MqF77XD05K'), false);
+    assert.equal(runtimeIdAllowed(['relay_Demo-MqF77XD05K'], 'relay_Demo-MqF77XD05K'), true);
+    assert.equal(runtimeIdAllowed(['relay_Demo-MqF77XD05K'], 'relay_Demo-AAAAAAAAAA'), false);
+    assert.equal(runtimeIdAllowed([], 'relay_Demo-MqF77XD05K'), false);
+  });
 });

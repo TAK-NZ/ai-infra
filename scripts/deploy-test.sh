@@ -90,6 +90,14 @@ if [ "$DRY_RUN" = false ]; then
 fi
 
 cd "$REPO_DIR"
+# The deploy builds what is checked out. A checkout that is behind origin/main deploys old code, and an old copy of
+# this script, which once removed the runtime. Only a warning: deploys of a feature branch are normal.
+if git fetch --quiet origin main 2>/dev/null; then
+    BEHIND=$(git rev-list --count HEAD..origin/main 2>/dev/null || echo 0)
+    if [ "${BEHIND:-0}" -gt 0 ]; then
+        echo "WARNING: this checkout ($(git rev-parse --abbrev-ref HEAD)) is $BEHIND commit(s) behind origin/main. Run 'git pull' first unless you mean to deploy it as it is." >&2
+    fi
+fi
 VERB=deploy
 APPROVAL=(--require-approval never)
 if [ "$DIFF" = true ]; then
