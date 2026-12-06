@@ -39,6 +39,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # The image revision check reads the last change of service/ from the history
+          fetch-depth: 0
         
       - name: Setup CDK Environment
         uses: ./.github/actions/setup-cdk
@@ -80,6 +83,13 @@ jobs:
           echo "Using ECR repository: $ECR_REPO_URI"
           echo "Building bot image with tag: $BOT_TAG"
       
+      # The build skips a tag that exists. If service/ changed after that tag was pushed and neither the version nor
+      # bot.imageRevision was raised, the old image would be deployed. Fail here instead.
+      - name: Check the image revision was raised
+        run: |
+          ./scripts/github/check-image-revision.sh \
+            "$(echo ${{ steps.tags.outputs.ecr-repo-uri }} | cut -d'/' -f2)" \
+            "${{ steps.tags.outputs.bot-tag }}" dev-test
       - name: Login to Amazon ECR
         run: |
           aws ecr get-login-password --region ${{ secrets.DEMO_AWS_REGION }} | \
