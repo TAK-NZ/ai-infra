@@ -4,12 +4,6 @@
       "stackName": "Demo",
       "bedrock": {
         "region": "ap-southeast-2",
-        "agentIds": [
-          "LFJGHQCKJS"
-        ],
-        "knowledgeBaseIds": [
-          "YODVLOMG5K"
-        ],
         "agentRuntimeIds": [
           "relay_Demo-*"
         ]

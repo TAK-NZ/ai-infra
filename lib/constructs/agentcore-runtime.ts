@@ -21,9 +21,8 @@ export interface AgentCoreRuntimeProps {
 }
 
 /**
- * The RELAY agent as an AgentCore Runtime: the container of `agent/` (a Strands agent) with the same tools
- * and knowledge base as the Classic agent. It replaces the Bedrock agent that scripts/bedrock/setup-bedrock-agent.py
- * creates. The bot calls it with `InvokeAgentRuntime` on the DEFAULT endpoint.
+ * The RELAY agent as an AgentCore Runtime: the container of `agent/` (a Strands agent) with the two tool Lambdas
+ * and the knowledge bases of this stack. The bot calls it with `InvokeAgentRuntime` on the DEFAULT endpoint.
  *
  * The container runs linux/arm64, which is the only platform AgentCore Runtime accepts.
  */
@@ -120,7 +119,7 @@ export class AgentCoreRuntime extends Construct {
       roleArn: this.role.roleArn,
       networkConfiguration: { networkMode: 'PUBLIC' },
       protocolConfiguration: 'HTTP',
-      // The Classic agent forgets a conversation after 30 minutes idle
+      // A conversation is forgotten after 30 minutes idle
       lifecycleConfiguration: { idleRuntimeSessionTimeout: AGENT_RUNTIME_IDLE_SECONDS },
       environmentVariables: {
         MODEL_ID: modelId,

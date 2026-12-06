@@ -2,12 +2,11 @@ import { Type, type Static } from '@sinclair/typebox';
 
 const nonEmptyString = Type.String({ minLength: 1 });
 
-/** Bedrock agent and knowledge base ids are 10 upper-case letters or digits */
-export const BEDROCK_ID_PATTERN = '^[A-Z0-9]{10}$';
 
 /** `arn:aws:bedrock-agentcore:<region>:<account>:runtime/<runtime id>` */
 export const AGENT_RUNTIME_ARN_PATTERN = '^arn:aws[a-z-]*:bedrock-agentcore:[a-z0-9-]+:[0-9]{12}:runtime/[A-Za-z0-9_-]+$';
-export const AGENT_TYPES = ['classic', 'agentcore'] as const;
+/** The only agent type. `agentType` is still accepted in a file, for files written while Bedrock Agents Classic existed. */
+export const AGENT_TYPES = ['agentcore'] as const;
 export type AgentType = (typeof AGENT_TYPES)[number];
 /** Authentik service account name. The `etl-` prefix is reserved for ETL accounts. */
 export const SERVICE_ACCOUNT_PATTERN = '^(?!etl-)[a-z0-9]+(-[a-z0-9]+)*$';
@@ -15,7 +14,8 @@ export const SERVICE_ACCOUNT_PATTERN = '^(?!etl-)[a-z0-9]+(-[a-z0-9]+)*$';
 /**
  * One bot. The flat keys keep the legacy TAK-GPT plugin names so an existing
  * file converts by adding the new keys. `modelType` and `modelName` are gone:
- * the bot only talks to Bedrock agents.
+ * the bot only talks to an AgentCore Runtime. The agent and its knowledge bases are set in the Bedrock stack,
+ * so a file has no agent id, alias or knowledge base keys.
  */
 export const BotConfigSchema = Type.Object(
   {
@@ -31,18 +31,10 @@ export const BotConfigSchema = Type.Object(
     role: nonEmptyString,
     cotType: nonEmptyString,
     region: nonEmptyString,
-    /**
-     * Which agent answers: a Bedrock Classic agent (`agentId`, `agentAliasId`) or an AgentCore Runtime
-     * (`agentRuntimeArn`). Defaults to classic. Both can be set, so the switch back is one key.
-     */
-    agentType: Type.Optional(Type.Union([Type.Literal('classic'), Type.Literal('agentcore')])),
-    agentId: Type.Optional(Type.String({ pattern: BEDROCK_ID_PATTERN })),
-    agentAliasId: Type.Optional(nonEmptyString),
-    agentRuntimeArn: Type.Optional(Type.String({ pattern: AGENT_RUNTIME_ARN_PATTERN })),
-    /** At most one of knowledgeBaseId and knowledgeBaseIds */
-    knowledgeBaseId: Type.Optional(Type.String({ pattern: BEDROCK_ID_PATTERN })),
-    knowledgeBaseIds: Type.Optional(Type.Array(Type.String({ pattern: BEDROCK_ID_PATTERN }), { minItems: 1 })),
-    knowledgeBaseResults: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })),
+    /** Accepted for files written before Bedrock Agents Classic was retired. It has no effect: the agent is always AgentCore. */
+    agentType: Type.Optional(Type.Literal('agentcore')),
+    /** The runtime that answers, in the region of the bot: the `BedrockAgentRuntimeArn` output of the Bedrock stack */
+    agentRuntimeArn: Type.String({ pattern: AGENT_RUNTIME_ARN_PATTERN }),
     serviceAccount: Type.String({ pattern: SERVICE_ACCOUNT_PATTERN }),
     passwordSecretName: Type.Optional(nonEmptyString),
     certSecretName: Type.Optional(nonEmptyString),

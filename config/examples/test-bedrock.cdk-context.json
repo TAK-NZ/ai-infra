@@ -2,8 +2,7 @@
   "stackName": "Demo",
   "bedrock": {
     "region": "ap-southeast-2",
-    "agentIds": [],
-    "knowledgeBaseIds": []
+    "agentRuntimeIds": []
   },
   "bedrockStack": {
     "enabled": true,

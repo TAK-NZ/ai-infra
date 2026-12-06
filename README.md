@@ -57,7 +57,7 @@ For Test, with the TAK stack in one region and the Bedrock stack in Sydney, foll
 
 ### Bot Stack (`TAK-<n>-AiInfra`, in the TAK region)
 - **ECS Service** - One Fargate task (ARM64) that runs every enabled bot, stopped before the new task starts so two sessions never share a UID
-- **Task Role** - Least privilege: the bot's own secrets, the config object, `InvokeAgent` and `Retrieve` on the configured agents and knowledge bases, logs and metrics
+- **Task Role** - Least privilege: the bot's own secrets, the config object, `InvokeAgentRuntime` on the configured AgentCore runtimes, logs and metrics
 - **Security Group** - No ingress; egress limited to the TAK Server ports (8089, 8446, 8443), 443 and DNS
 - **Secrets Manager** - One password secret and one certificate secret per bot, encrypted with the BaseInfra key
 - **CloudWatch** - Log group, the `BotsNotReady` metric and alarm, and an SNS topic that the alarm notifies on alarm and on recovery (optional email subscription)
@@ -67,7 +67,7 @@ For Test, with the TAK stack in one region and the Bedrock stack in Sydney, foll
 - **Knowledge Bases** - One per configured name, S3 Vectors storage with Titan embeddings
 - **Documents Bucket and KMS Key** - The knowledge base documents, in the same region as the knowledge base
 - **Action Lambdas** - GeoJSON query and ArcGIS geocode and routing, with the ArcGIS credentials secret
-- **Agent** - The Classic agent is created by [`scripts/bedrock/setup-bedrock-agent.py`](scripts/bedrock/README.md), not by CDK. The AgentCore Runtime agent (`agent/`, [plan](docs/roadmap/AGENTCORE-MIGRATION.md)) is created by CDK when `bedrockStack.agentRuntime.enabled` is true
+- **Agent** - The RELAY agent runs in an AgentCore Runtime (`agent/`, a Strands agent), created by CDK when `bedrockStack.agentRuntime.enabled` is true ([migration record](docs/roadmap/AGENTCORE-MIGRATION.md)). Bedrock Agents Classic is retired
 
 The Bedrock stack exists when `bedrock.region` differs from the TAK region, or is the same and `bedrockStack.allowSameRegion` is true. Demo's resources moved here from [tak-infra](https://github.com/TAK-NZ/tak-infra) on 2026-12-05 ([plan and log](docs/roadmap/DEMO-BEDROCK-MIGRATION.md)).
 
@@ -172,7 +172,7 @@ npm run deploy:dev -- --context desiredCount=0
 
 # Point the bot stack at Bedrock resources in another region
 npm run deploy:dev -- --context bedrockRegion=ap-southeast-2 \
-  --context bedrockAgentIds=AGENTID --context bedrockKnowledgeBaseIds=KBID
+  --context bedrockAgentRuntimeIds=relay_Demo-*
 
 # Enable the Authentik provisioner (needs a token secret)
 npm run deploy:dev -- --context provisionerEnabled=true \
@@ -197,7 +197,7 @@ npm run deploy:dev -- TAK-Demo-AiInfraBedrock --context bedrockStackEnabled=true
 - **[📊 Model Benchmark](docs/TAK_GPT_MODEL_BENCHMARK.md)** - Claude model comparison for the RELAY agent and the harness in `scripts/bedrock/benchmark/`
 - **[📋 Design](docs/DESIGN.md)** - Why the bot leaves TAK Server, the verified enrollment flow and the migration order
 - **[❓ Open Points](docs/OPEN-POINTS.md)** - Decisions and what is unverified
-- **[🛤 AgentCore Migration Plan](docs/roadmap/AGENTCORE-MIGRATION.md)** - Bedrock Agents Classic to AgentCore
+- **[🛤 AgentCore Migration](docs/roadmap/AGENTCORE-MIGRATION.md)** - Bedrock Agents Classic to AgentCore: decisions, results and the retirement of Classic
 - **Follow-ups in other repositories:** [auth-infra](docs/follow-ups/AUTH-INFRA-REQUIREMENTS.md), [TAKTeamManager](docs/follow-ups/TAKTEAMMANAGER-REQUIREMENTS.md), [tak-infra](docs/follow-ups/TAK-INFRA-REQUIREMENTS.md)
 
 ## Security Features

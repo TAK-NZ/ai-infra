@@ -16,8 +16,6 @@ export interface ResolvedBot extends BotConfig {
   agentType: AgentType;
   passwordSecretName: string;
   certSecretName: string;
-  /** knowledgeBaseId and knowledgeBaseIds merged into one list (empty when neither is set) */
-  allKnowledgeBaseIds: string[];
 }
 
 export interface ResolvedConfig {
@@ -113,16 +111,7 @@ export function parseConfig(yamlText: string, env: ConfigEnv): ResolvedConfig {
 
   config.bots.forEach((bot, index) => {
     const at = `bots[${index}]`;
-    if (bot.knowledgeBaseId !== undefined && bot.knowledgeBaseIds !== undefined) {
-      violations.push(`${at}: set at most one of knowledgeBaseId and knowledgeBaseIds`);
-    }
-    const agentType = bot.agentType ?? 'classic';
-    if (agentType === 'classic') {
-      if (bot.agentId === undefined) violations.push(`${at}.agentId: required when agentType is classic`);
-      if (bot.agentAliasId === undefined) violations.push(`${at}.agentAliasId: required when agentType is classic`);
-    } else if (bot.agentRuntimeArn === undefined) {
-      violations.push(`${at}.agentRuntimeArn: required when agentType is agentcore`);
-    } else if (agentRuntimeRegion(bot.agentRuntimeArn) !== bot.region) {
+    if (agentRuntimeRegion(bot.agentRuntimeArn) !== bot.region) {
       violations.push(`${at}.agentRuntimeArn: the region of the runtime (${agentRuntimeRegion(bot.agentRuntimeArn)}) is not the bot region "${bot.region}"`);
     }
     if (bot.groups.includes(ANON_GROUP)) {
@@ -149,10 +138,9 @@ export function parseConfig(yamlText: string, env: ConfigEnv): ResolvedConfig {
       ...bot,
       callsign: bot.callsign ?? bot.botName,
       enabled: bot.enabled ?? false,
-      agentType: bot.agentType ?? 'classic',
+      agentType: 'agentcore' as const,
       passwordSecretName: bot.passwordSecretName ?? `${passwordPrefix}${bot.serviceAccount}`,
       certSecretName: bot.certSecretName ?? `${certPrefix}${bot.serviceAccount}`,
-      allKnowledgeBaseIds: bot.knowledgeBaseIds ?? (bot.knowledgeBaseId !== undefined ? [bot.knowledgeBaseId] : []),
     })),
   };
 }

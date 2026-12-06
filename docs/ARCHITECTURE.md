@@ -11,7 +11,7 @@ What this repository deploys today. For the reasons behind the design see [DESIG
  │   8089 CoT (mTLS)  8446 enrollment  8443 API      │        │   knowledge bases (S3 Vectors)     │
  │        ▲                  ▲                       │        │   documents bucket + KMS key       │
  │        │                  │                       │        │   action Lambdas + ArcGIS secret   │
- │ ┌──────┴──────────────────┴────────┐  InvokeAgent │        │   Bedrock agent (script-created)   │
+ │ ┌──────┴──────────────────┴────────┐   AgentCore  │        │   AgentCore Runtime (RELAY agent)  │
  │ │ TAK-<n>-AiInfra: bot service     │──────────────┼───────►│                                    │
  │ │ Fargate, one task, all bots      │              │        └────────────────────────────────────┘
  │ └──────┬──────────────┬────────────┘              │
@@ -45,14 +45,14 @@ S3 bots.yaml ──► bot process ──► Secrets Manager (password/<account>
                     ├─► TAK Server :8446  certificate enrollment (Basic auth, service account password)
                     ├─► TAK Server :8089  CoT stream, mutual TLS with the enrolled certificate
                     ├─► TAK Server :8443  GET /Marti/api/groups/all with the client certificate (group check)
-                    └─► Bedrock InvokeAgent (Region from the config)
+                    └─► AgentCore InvokeAgentRuntime (Region from the config)
 ```
 
 1. The bot reads `ai-infra/bots.yaml` from the BaseInfra config bucket once at start.
 2. For each enabled bot it reads the password secret. If the certificate secret is missing or has less than 60 days left, it enrolls on 8446 and stores the result in the certificate secret.
 3. It connects to 8089 with the certificate. The server certificate is verified against the CA chain returned at enrollment.
 4. It checks over 8443 that every configured group is present and active. Until then the bot is not ready: it sends and answers nothing.
-5. Chat addressed to the callsign goes to the Bedrock agent through `InvokeAgent`. The reply goes back as chat.
+5. Chat addressed to the callsign goes to the AgentCore Runtime through `InvokeAgentRuntime`. The reply goes back as chat, and a map marker the runtime queued is sent as a CoT event to the sender.
 
 The bot reaches TAK Server through the public service name from private subnets, via the VPC NAT gateway, because no VPC-internal path exists yet ([OPEN-POINTS.md](OPEN-POINTS.md)).
 
@@ -72,19 +72,18 @@ Deployed and checked on Test, see [OPEN-POINTS.md](OPEN-POINTS.md).
 | KMS key | Rotation on, alias `alias/TAK-<stackName>-AiInfraBedrock` |
 | Documents bucket | Generated name, KMS encryption with the stack key, SSL only, public access blocked |
 | Knowledge base per name in `bedrockStack.knowledgeBases` | S3 Vectors index, role, knowledge base `<name>-s3v`, data source `<name>-s3` on `bedrock-kb/<name>/` |
-| GeoJSON query Lambda | Python 3.12, called by the `live-data` action group |
+| GeoJSON query Lambda | Python 3.12, called by the `query_geojson` tool of the runtime |
 | ArcGIS geocode Lambda and secret | Python 3.12. Secret name `tak-arcgis-credentials` unless `bedrockStack.arcgis.secretName` is set. The operator writes the value |
-The agent is not in the stack. `scripts/bedrock/setup-bedrock-agent.py` creates it, its action groups, its alias and its service role `BedrockAgentRole-<kb>-<region>`. The script runs no test call and does not roll back; it creates a new agent version from the draft and repoints the alias `live` to it.
+The RELAY agent is an AgentCore Runtime in the stack (`bedrockStack.agentRuntime.enabled`, off when unset), with its execution role and an arm64 image that CDK builds from `agent/` during the deploy. Bedrock Agents Classic is retired: no script creates an agent, an alias or a `BedrockAgentRole-*` role any more.
 ### Outputs
 Exported as `TAK-<stackName>-AiInfraBedrock-<Name>`.
 | Output | Goes to |
 |---|---|
 | `BedrockRegion` | `cdk.json` `bedrock.region` and `region` in `bots.yaml` |
-| `BedrockKb<Name>Id` (`nema-cdem` gives `NemaCdem`) | `cdk.json` `bedrock.knowledgeBaseIds` and `knowledgeBaseId` or `knowledgeBaseIds` in `bots.yaml` |
-| Agent id and alias id (printed by the agent script, kept in SSM, not an output) | `cdk.json` `bedrock.agentIds`, and `agentId` and `agentAliasId` in `bots.yaml` |
+| `BedrockKb<Name>Id` (`nema-cdem` gives `NemaCdem`) | Information. The runtime of the stack searches the knowledge base itself |
 | `BedrockDocumentsBucketName`, `BedrockKmsKeyArn`, `BedrockGeoJsonLambdaArn`, `BedrockArcGisLambdaArn`, `BedrockKb<Name>DataSourceId` | Read by the scripts. Not copied anywhere |
 | `BedrockArcGisSecretArn` | Information for the operator who sets the secret value |
-| `BedrockAgentRuntimeArn`, `BedrockAgentRuntimeId` | Only with `bedrockStack.agentRuntime.enabled`: the AgentCore Runtime of the RELAY agent. `agentRuntimeArn` in `bots.yaml` follows with the bot client ([roadmap/AGENTCORE-MIGRATION.md](roadmap/AGENTCORE-MIGRATION.md)) |
+| `BedrockAgentRuntimeArn`, `BedrockAgentRuntimeId` | Only with `bedrockStack.agentRuntime.enabled`: the AgentCore Runtime of the RELAY agent. The ARN goes to `agentRuntimeArn` in `bots.yaml`. The id, or `<name>-*` for every runtime of that name, goes to `cdk.json` `bedrock.agentRuntimeIds` ([roadmap/AGENTCORE-MIGRATION.md](roadmap/AGENTCORE-MIGRATION.md)) |
 ### Layout per environment
 | Environment | Bot stack | Bedrock stack |
 |---|---|---|
@@ -102,10 +101,9 @@ Task role:
 | `secretsmanager:GetSecretValue`, `DescribeSecret` | `<prefix>/password/*` |
 | `secretsmanager:GetSecretValue`, `DescribeSecret`, `CreateSecret`, `PutSecretValue`, `TagResource` | `<prefix>/cert/*` |
 | `kms:Decrypt`, `GenerateDataKey`, `DescribeKey` | The BaseInfra key |
-| `bedrock:InvokeAgent` | `agent-alias/<agentId>/*` for each id in `bedrock.agentIds` |
-| `bedrock:Retrieve` | Each knowledge base in `bedrock.knowledgeBaseIds` |
+| `bedrock-agentcore:InvokeAgentRuntime` | `runtime/<id>` and `runtime/<id>/runtime-endpoint/*` for each id in `bedrock.agentRuntimeIds` |
 
-The bot role already builds these ARNs from `bedrock.region`, so an agent in Sydney needs no change to the role when the bot runs in another region. The bot stack tests cover a Test-style and a Prod-style layout. The bot holds no Authentik credential. With `ecs.enableEcsExec` true, CDK adds the standard ECS Exec statements. Empty Bedrock lists mean no Bedrock permissions and a synth warning.
+The bot role already builds these ARNs from `bedrock.region`, so a runtime in Sydney needs no change to the role when the bot runs in another region. The bot stack tests cover a Test-style and a Prod-style layout. The bot holds no Authentik credential. With `ecs.enableEcsExec` true, CDK adds the standard ECS Exec statements. Empty Bedrock lists mean no Bedrock permissions and a synth warning.
 
 ## Secret layout
 

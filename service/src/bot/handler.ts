@@ -26,7 +26,7 @@ export interface ChatHandlerDeps {
   /** Returns false when nothing was sent (not connected or not ready) */
   send: (xml: string) => boolean;
   isReady: () => boolean;
-  /** `classic` or `agentcore`, for the log line of each agent call */
+  /** The agent type, for the log line of each agent call */
   agentType?: string;
   limits: Limits;
   log: Logger;

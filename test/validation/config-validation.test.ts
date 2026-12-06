@@ -51,16 +51,8 @@ describe('validateBotConfig', () => {
     expect(() => validateBotConfig(withEcs({ taskCpu: 512, taskMemory: 1500 }))).toThrow(/task memory/);
   });
 
-  it('accepts valid agent and knowledge base ids', () => {
-    expect(() => validateBotConfig(withBedrock({ region: 'us-west-2', agentIds: ['VD0WWTPDKM'], knowledgeBaseIds: ['LIW8M4VS28'] }))).not.toThrow();
-  });
-
-  it.each(['dvzvxnlgeu', 'SHORT', 'TOOLONGID123', 'BAD-ID-123!'])('rejects agent id %s', (id) => {
-    expect(() => validateBotConfig(withBedrock({ agentIds: [id] }))).toThrow(/agent id/);
-  });
-
-  it('rejects a bad knowledge base id', () => {
-    expect(() => validateBotConfig(withBedrock({ knowledgeBaseIds: ['nope'] }))).toThrow(/knowledge base id/);
+  it('accepts a valid region and runtime id', () => {
+    expect(() => validateBotConfig(withBedrock({ region: 'us-west-2', agentRuntimeIds: ['relay_Demo-MqF77XD05K'] }))).not.toThrow();
   });
 
   it('rejects a bad bedrock region', () => {

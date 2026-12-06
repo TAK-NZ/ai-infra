@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { InvokeAgentRuntimeCommand } from '@aws-sdk/client-bedrock-agentcore';
 import { AgentTimeoutError, describeFailure, MSG_UNAVAILABLE } from '../../src/agent/agent-client.js';
-import { AgentCoreAgentClient, runtimeSessionId } from '../../src/agent/agentcore.js';
+import { AgentCoreAgentClient, runtimeSessionId, sanitiseSessionId } from '../../src/agent/agentcore.js';
 
 const ARN = 'arn:aws:bedrock-agentcore:ap-southeast-2:453572736517:runtime/relay_Demo-MqF77XD05K';
 const base = { region: 'ap-southeast-2', agentRuntimeArn: ARN };
@@ -28,6 +28,11 @@ function stub(respond: () => unknown) {
 
 const noTools = async (): Promise<string> => assert.fail('no tool call expected');
 
+describe('sanitiseSessionId', () => {
+  it('replaces every character that is not a letter, a digit, - or _', () => {
+    assert.equal(sanitiseSessionId('a:b c/d_e-f'), 'a-b-c-d_e-f');
+  });
+});
 describe('runtimeSessionId', () => {
   it('is 33 to 256 characters of letters, digits, dash and underscore, starting with a letter or digit', () => {
     for (const input of ['a', 'RELAY:ANDROID abc/1', '-x', 'é'.repeat(400), '']) {

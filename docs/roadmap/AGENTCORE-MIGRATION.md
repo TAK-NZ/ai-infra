@@ -1,9 +1,10 @@
 # Bedrock Agents Classic → AgentCore Runtime
 
-> **Status (2026-12-06): in progress.** Steps 1 and 2 (the agent, the runtime and the bot client) are deployed on Test, and the
-> Test bot answers through the runtime. The comparison on Test (step 4) is done: all eight criteria pass, see "Results".
-> Demo has no runtime yet. Work is tracked in TAK-NZ/ai-infra#3 (this migration),
-> #5 (retire Classic) and #4 (CloudTAK tool), all part of #1.
+> **Status (2026-12-06): Classic is retired in code and configuration.** The agent runs in an AgentCore Runtime on Test and Demo, and the
+> comparison on Test passed all eight criteria ("Results"). The bot, the CDK settings, the scripts and the docs no longer know Bedrock
+> Agents Classic. The Classic agents, aliases and roles of Test and Demo are deleted by the operator: see "Retiring Classic" for the
+> list. Production gets the runtime when it is enabled there. Tracked in TAK-NZ/ai-infra#3 (this migration), #5 (retire Classic) and
+> #4 (CloudTAK tool), all part of #1.
 
 Amazon Bedrock Agents Classic is in maintenance mode and closed to new customers since 2026-07-30. The
 Test and Demo accounts can still run it. A new account (try.tak.nz) cannot, so the agent has to move to
@@ -16,7 +17,7 @@ Test and Demo accounts can still run it. A new account (try.tak.nz) cannot, so t
 | Runtime or Harness | Runtime (our container) | Harness has no `RETURN_CONTROL` equivalent. With Runtime the loop is our code, so the map marker tool stays possible |
 | Language | Python and Strands | The AgentCore SDK and Strands are Python first. The bot talks to the agent through the `AgentClient` interface, so the languages do not meet |
 | Where it lives | `agent/` in this repository, deployed by the Bedrock stack (`bedrockStack.agentRuntime`) | The runtime needs the knowledge bases and the two tool Lambdas of that stack. Off when unset |
-| Classic and AgentCore side by side | Per bot in `bots.yaml`: `agentType: classic | agentcore` (default classic), with `agentRuntimeArn` for the runtime. Both agents can stay in the file | The switch back is a config change. Classic stays until #5 |
+| Classic and AgentCore side by side (superseded by the retirement of Classic) | Per bot in `bots.yaml`: `agentType: classic | agentcore` (default classic), with `agentRuntimeArn` for the runtime. Both agents could stay in the file | The switch back is a config change. Classic stays until #5 |
 | Map markers | The tool validates and queues the marker. The bot sends the CoT after the answer | The bot holds the TAK connection, so no round trip to a client is needed. See "Marker tool" |
 | Tool code | The agent calls the existing GeoJSON and ArcGIS Lambdas with the Bedrock action group event format | One copy of the logic, and the answers do not change |
 | Knowledge base | The same S3 Vectors knowledge bases, searched with `bedrock-agent-runtime:Retrieve` (8 passages) | Nothing to migrate |
@@ -71,7 +72,7 @@ the model can still correct itself. It cannot know whether the bot's send succee
    `relay_Demo-*` from `bedrock.agentRuntimeIds` in the `dev-test` block of `cdk.json`, which the revert step keeps. Then switch the
    Demo bot in `bots.yaml` (`agentType: agentcore` and the `BedrockAgentRuntimeArn` output), restart it, and watch it for a few days.
    Built, not yet run.
-6. **Retire Classic** (#5): delete the Classic agents, the aliases and `setup-bedrock-agent.py`.
+6. **Retire Classic** (#5): see "Retiring Classic".
 
 ## Acceptance criteria
 
@@ -130,11 +131,20 @@ What the run shows beyond the criteria:
   `create_tak_map_marker`, which queued one marker with a hazardous-material icon). Not a measurement against the criteria.
 - The bot client against the runtime and the criteria: see "Results".
 
-## Rollback
+## Retiring Classic
+What was removed from the repository:
+- The bot: the Classic client (`InvokeAgent`, the `RETURN_CONTROL` loop), `agentId`, `agentAliasId`, `knowledgeBaseId(s)` and `knowledgeBaseResults` in `bots.yaml`, the `@aws-sdk/client-bedrock-agent-runtime` dependency. `agentType` is still accepted (only `agentcore`) so that files written before the retirement stay valid.
+- CDK: `bedrock.agentIds` and `bedrock.knowledgeBaseIds` (and their contexts), the `bedrock:InvokeAgent` and `bedrock:Retrieve` statements of the bot role, and the `bedrock.amazonaws.com` resource policy of the two tool Lambdas. The runtime reaches the Lambdas with its own role.
+- Scripts: `setup-bedrock-agent.py` (with the orchestration prompt template), `check-agent.py`, `runtime_compare.py` and `agent_compare.py`, and their tests. The knowledge base documents stay in `scripts/bedrock/`. `sync-bedrock-documents.sh` still copies the documents and starts the ingestion.
 
-Until step 6, Classic is untouched. The bot goes back with `agent.type: classic` in `bots.yaml` and a restart.
-The runtime can be switched off with `bedrockStack.agentRuntime.enabled` unset.
+What the operator deletes in each account (Demo and Test), after the new bot is deployed and answers:
+1. The Classic agent `NEMA-CDEM-Bot` (its alias `live` first; the aliases and versions go with the agent).
+2. The IAM role `BedrockAgentRole-nema-cdem-ap-southeast-2` and its inline policy `BedrockAgentPolicy`.
+3. The SSM parameters `/tak/demo/bedrock/nema-cdem/{agent-id,agent-alias-id,kb-id}` in `ap-southeast-2`, which only the agent script read and wrote. Demo also has stale `/tak/demo/bedrock/nzdf/*` parameters from SENTINEL.
 
+Test also holds the legacy plugin agent in `us-west-2` (`VD0WWTPDKM`, role `BedrockAgentRole-nema-cdem`). It belongs to tak-infra, not to ai-infra, and is not part of this retirement.
+
+There is no way back to Classic. To undo a bad change, deploy the previous commit: the Bedrock stack with the previous `agent/` image, and the bot with the previous image tag. The runtime can be switched off with `bedrockStack.agentRuntime.enabled` unset, which leaves the bot without an agent.
 ## Reference
 
 - AgentCore Runtime permissions: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-permissions.html

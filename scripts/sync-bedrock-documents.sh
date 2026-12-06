@@ -189,5 +189,5 @@ done
 echo ""
 echo "✓ Documents synced and ingestion started"
 echo ""
-echo "Next, create or update the agent:"
-echo "  python3 ${SCRIPT_DIR}/bedrock/setup-bedrock-agent.py --environment ${ENVIRONMENT} --region ${REGION} --kb-name <name> --agent-name <agent name> --system-prompt-file <prompt file>"
+echo "Next, check the agent runtime once the ingestion has finished:"
+echo "  python3 ${SCRIPT_DIR}/bedrock/check-runtime.py --runtime-arn <BedrockAgentRuntimeArn output> --region ${REGION} \"question\""

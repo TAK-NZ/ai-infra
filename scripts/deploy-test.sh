@@ -1,11 +1,11 @@
 #!/bin/bash
 # Deploy the ai-infra stacks of Test (TAK stack in us-west-2, Bedrock stack in ap-southeast-2).
 #
-# Test needs values that cdk.json (which carries the Demo ids) does not hold: the stack name, the Sydney agent and
-# knowledge base for the bot role allow-list, the provisioner and the alarm email. They come from
+# Test needs values that cdk.json (which carries the Demo ids) does not hold: the stack name, the Sydney AgentCore
+# runtime for the bot role allow-list, the provisioner and the alarm email. They come from
 # config/examples/test.cdk-context.json and the defaults below. Leaving one out of a hand-typed command changes the
-# stack: without the agent and knowledge base ids the bot role loses access to the Test agent, and without the
-# alarm email the subscription is removed.
+# stack: without the runtime id the bot role loses access to the Test agent, and without the alarm email the
+# subscription is removed.
 #
 # Usage:
 #   scripts/deploy-test.sh [--dry-run | --diff] bot|bedrock|all [-- <extra cdk arguments>]
@@ -58,13 +58,11 @@ done
 command -v jq >/dev/null || { echo "Error: jq is needed to read $CONTEXT_FILE" >&2; exit 1; }
 STACK_NAME=$(jq -r '.context.test.stackName // empty' "$CONTEXT_FILE")
 BEDROCK_REGION=$(jq -r '.context.test.bedrock.region // empty' "$CONTEXT_FILE")
-AGENT_IDS=$(jq -r '(.context.test.bedrock.agentIds // []) | join(",")' "$CONTEXT_FILE")
-KB_IDS=$(jq -r '(.context.test.bedrock.knowledgeBaseIds // []) | join(",")' "$CONTEXT_FILE")
-# Optional: the AgentCore runtimes the bot role may invoke. Left out of the command when the list is empty.
+# The AgentCore runtimes the bot role may invoke. An entry ending in -* allows every runtime of that name.
 RUNTIME_IDS=$(jq -r '(.context.test.bedrock.agentRuntimeIds // []) | join(",")' "$CONTEXT_FILE")
 # Test runs the agent as an AgentCore Runtime. A Bedrock stack deploy without this setting would remove the runtime.
 RUNTIME_ENABLED=$(jq -r '.context.test.bedrockStack.agentRuntime.enabled // false' "$CONTEXT_FILE")
-for pair in "stackName:$STACK_NAME" "bedrock.region:$BEDROCK_REGION" "bedrock.agentIds:$AGENT_IDS" "bedrock.knowledgeBaseIds:$KB_IDS"; do
+for pair in "stackName:$STACK_NAME" "bedrock.region:$BEDROCK_REGION" "bedrock.agentRuntimeIds:$RUNTIME_IDS"; do
     if [ -z "${pair#*:}" ]; then
         echo "Error: ${pair%%:*} is empty in $CONTEXT_FILE" >&2
         exit 1
@@ -112,9 +110,8 @@ for step in "${STEPS[@]}"; do
             CMD=(npm run cdk "$VERB" -- "$BEDROCK_STACK" "${COMMON[@]}" --context bedrockStackEnabled=true)
             if [ "$RUNTIME_ENABLED" = "true" ]; then CMD+=(--context agentRuntimeEnabled=true); fi ;;
         bot)
-            CMD=(npm run cdk "$VERB" -- "$BOT_STACK" "${COMMON[@]}" --context "bedrockAgentIds=$AGENT_IDS" --context "bedrockKnowledgeBaseIds=$KB_IDS"
-                 --context provisionerEnabled=true --context "provisionerRevision=$PROVISIONER_REVISION" --context "alarmEmail=$ALARM_EMAIL")
-            if [ -n "$RUNTIME_IDS" ]; then CMD+=(--context "bedrockAgentRuntimeIds=$RUNTIME_IDS"); fi ;;
+            CMD=(npm run cdk "$VERB" -- "$BOT_STACK" "${COMMON[@]}" --context "bedrockAgentRuntimeIds=$RUNTIME_IDS"
+                 --context provisionerEnabled=true --context "provisionerRevision=$PROVISIONER_REVISION" --context "alarmEmail=$ALARM_EMAIL") ;;
     esac
     CMD+=(${APPROVAL[@]+"${APPROVAL[@]}"} ${EXTRA[@]+"${EXTRA[@]}"})
     echo "==> $step"

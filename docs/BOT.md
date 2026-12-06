@@ -20,15 +20,14 @@ The bot is ported from the TAK-GPT plugin in `tak-infra` (`plugins/tak-gpt`). Th
 
 | Topic | Behaviour |
 |---|---|
-| Call | Bedrock `InvokeAgent` with the session id, optional knowledge base override (`knowledgeBaseConfigurations`, `knowledgeBaseResults`) |
-| Timeouts | 60 s per round, HTTP request timeout 70 s, connection timeout 10 s |
-| Rounds | Up to 5 `RETURN_CONTROL` rounds per message |
+| Call | AgentCore `InvokeAgentRuntime` on the DEFAULT endpoint, with one runtime session id per sender and chat. The runtime runs the whole tool loop (at most 8 tool calls per request) and answers `{text, markers}` |
+| Timeouts | 60 s per call, HTTP request timeout 70 s, connection timeout 10 s |
 | Retries | Two attempts per chat, for any failure. A timed-out message can wait up to 120 s |
 | Failure text | `⚠ Bot unavailable — no response received. Try again shortly.` for timeouts and connection errors, otherwise `Error while talking to bot: <root cause>` |
 
 ## Marker tool
 
-The agent can ask the bot to place a marker. The bot returns JSON (`{status, report}`) to the agent and sends a marker CoT event addressed to the requester. An invalid type returns `Invalid CotType: <type>`. Latitude and longitude must be finite and in range. Callsign and icon path are attribute-escaped.
+The runtime's marker tool checks the marker and queues it in the answer. After the answer the bot sends a marker CoT event addressed to the requester only. A marker the bot cannot send adds a warning line to the reply, for example `Invalid CotType: <type>`. Latitude and longitude must be finite and in range. Callsign and icon path are attribute-escaped.
 
 ## Presence
 
@@ -44,13 +43,13 @@ All are per bot and off when unset ([CONFIG.md](CONFIG.md)).
 | `limits.maxAgentCallsPerMinute` | All senders together, in a sliding minute. Reply `This bot is busy. Please try again in a minute.`, at most once per sender and minute. It bounds a burst and the number of agent calls in flight, also against a sender who changes its sender id to avoid the per-sender limit |
 | `limits.maxAgentCallsPerDay` | Per UTC day. Reply `This bot has reached its daily limit. Please try again tomorrow.` Retries do not count |
 
-Classic `InvokeAgent` returns no token counts, so the cap is a call budget.
+The cap counts calls, not tokens.
 
 ## Startup check and readiness
 
 A bot is ready when it is connected and every configured group is present and active in `GET /Marti/api/groups/all`. Group membership is fixed at login, so a bot that is not ready drops its connection and retries with backoff: 5 s doubling to 5 min, up to 20 % jitter, reset only once the bot is ready. While ready the check runs every 5 minutes. A failed lookup keeps the current state. A group removed later makes the bot not ready the same way. A not-ready bot raises `BotsNotReady`.
 
-Every agent call leaves one log line: `Agent replied` with `agentType` (`classic` or `agentcore`), `attempt`, `durationMs` and `replyChars`, or `Agent call failed` with the same fields and the `error` text. Neither carries the question or the answer. With AgentCore, the runtime writes a matching `agent_request` line to `/aws/bedrock-agentcore/runtimes/<runtime id>-DEFAULT` with the session id, the outcome, the tools, the marker count and the tokens (see [roadmap/AGENTCORE-MIGRATION.md](roadmap/AGENTCORE-MIGRATION.md)).
+Every agent call leaves one log line: `Agent replied` with `agentType` (always `agentcore`), `attempt`, `durationMs` and `replyChars`, or `Agent call failed` with the same fields and the `error` text. Neither carries the question or the answer. With AgentCore, the runtime writes a matching `agent_request` line to `/aws/bedrock-agentcore/runtimes/<runtime id>-DEFAULT` with the session id, the outcome, the tools, the marker count and the tokens (see [roadmap/AGENTCORE-MIGRATION.md](roadmap/AGENTCORE-MIGRATION.md)).
 
 Group changes in Authentik can take about 4 minutes to reach TAK Server, and the LDAP outpost caches accepted passwords for up to 5 minutes. Enrollment failures retry from 30 s doubling to 5 min and add no certificate record.
 

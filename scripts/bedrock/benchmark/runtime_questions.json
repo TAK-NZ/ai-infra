@@ -1,5 +1,5 @@
 {
-  "_comment": "Questions of runtime_compare.py, fixed before the first comparison run (docs/roadmap/AGENTCORE-MIGRATION.md, criteria 2, 3 and 8). `expect` lists the tools of which at least one has to run. `marker` questions also have to return a valid marker.",
+  "_comment": "Questions of the former runtime_compare.py (removed with Bedrock Agents Classic), fixed before the first comparison run (docs/roadmap/AGENTCORE-MIGRATION.md, criteria 2, 3 and 8). `expect` lists the tools of which at least one has to run. `marker` questions also have to return a valid marker.",
   "tools": [
     {"id": "route-1", "cat": "route", "q": "How long does it take to drive from Wellington to Napier?", "expect": ["route_between"]},
     {"id": "route-2", "cat": "route", "q": "What is the road distance from Christchurch to Queenstown?", "expect": ["route_between"]},

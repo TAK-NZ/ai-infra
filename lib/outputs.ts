@@ -130,7 +130,7 @@ export function registerBedrockOutputs(config: BedrockOutputsConfig): void {
     output(
       `BedrockKb${kb.outputSuffix}Id`,
       kb.knowledgeBaseId,
-      `Bedrock knowledge base ID for ${kb.name} (S3 Vectors): add to cdk.json bedrock.knowledgeBaseIds and the bots.yaml knowledgeBaseId or knowledgeBaseIds of the bot`
+      `Bedrock knowledge base ID for ${kb.name} (S3 Vectors). The AgentCore Runtime of the stack searches it`
     );
     output(
       `BedrockKb${kb.outputSuffix}DataSourceId`,

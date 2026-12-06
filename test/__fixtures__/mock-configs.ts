@@ -16,12 +16,11 @@ export const mockDemoConfig: ContextEnvironmentConfig = {
   },
   bot: {
     imageTag: 'latest',
-    imageRevision: 2
+    imageRevision: 3
   },
   bedrock: {
     region: 'ap-southeast-2',
-    agentIds: ['DVZVXNLGEU'],
-    knowledgeBaseIds: ['TCWQ8PTML3']
+    agentRuntimeIds: ['relay_Demo-*']
   },
   bedrockStack: {
     enabled: true,
@@ -56,8 +55,7 @@ export const mockProdConfig: ContextEnvironmentConfig = {
   },
   bedrock: {
     region: 'ap-southeast-2',
-    agentIds: [],
-    knowledgeBaseIds: []
+    agentRuntimeIds: []
   },
   bedrockStack: {
     enabled: true,

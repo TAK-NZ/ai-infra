@@ -16,7 +16,6 @@ const FARGATE_MEMORY_RANGES: Record<number, { min: number; max: number; step: nu
   16384: { min: 32768, max: 122880, step: 8192 },
 };
 
-const BEDROCK_ID_PATTERN = /^[A-Z0-9]{10}$/;
 /**
  * `relay_Demo-MqF77XD05K`: the runtime name, a dash and 10 letters or digits. AgentCore makes a new id whenever
  * a runtime is created again, so the id can also be `*`: `relay_Demo-*` allows every runtime of that name.
@@ -82,19 +81,9 @@ export function validateBotConfig(config: ContextEnvironmentConfig): void {
     if (bedrock.region !== undefined && !REGION_PATTERN.test(bedrock.region)) {
       throw new Error(`Invalid bedrock.region: ${bedrock.region}`);
     }
-    for (const id of bedrock.agentIds ?? []) {
-      if (!BEDROCK_ID_PATTERN.test(id)) {
-        throw new Error(`Invalid bedrock agent id: ${id}. Must match ${BEDROCK_ID_PATTERN.source}`);
-      }
-    }
     for (const id of bedrock.agentRuntimeIds ?? []) {
       if (!AGENT_RUNTIME_ID_PATTERN.test(id)) {
         throw new Error(`Invalid bedrock agent runtime id: ${id}. Must match ${AGENT_RUNTIME_ID_PATTERN.source}`);
-      }
-    }
-    for (const id of bedrock.knowledgeBaseIds ?? []) {
-      if (!BEDROCK_ID_PATTERN.test(id)) {
-        throw new Error(`Invalid bedrock knowledge base id: ${id}. Must match ${BEDROCK_ID_PATTERN.source}`);
       }
     }
   }

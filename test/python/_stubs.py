@@ -1,6 +1,6 @@
 """
 Test helpers: fake boto3 and botocore when the real ones are not installed, and a loader for
-modules whose file name is not a valid module name (index.py, setup-bedrock-agent.py).
+modules whose file name is not a valid module name (index.py).
 """
 import importlib.util
 import sys

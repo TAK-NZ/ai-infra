@@ -10,11 +10,11 @@ const read = (path: string): string => readFileSync(repo(path), 'utf8');
 const env = { secretPrefix: 'TAK-Demo-AiInfra/bots' };
 
 const cdkJson = JSON.parse(read('cdk.json')) as {
-  context: { 'dev-test': { bedrock: { region: string; agentIds: string[]; knowledgeBaseIds: string[] } } };
+  context: { 'dev-test': { bedrock: { region: string; agentRuntimeIds: string[] } } };
 };
 const testContext = (
   JSON.parse(read('config/examples/test.cdk-context.json')) as {
-    context: { test: { bedrock: { region: string; agentIds: string[]; knowledgeBaseIds: string[] } } };
+    context: { test: { bedrock: { region: string; agentRuntimeIds: string[] } } };
   }
 ).context.test;
 
@@ -27,8 +27,7 @@ describe('seed configs', () => {
     const [relay] = demo.bots;
     assert.equal(relay?.botName, 'RELAY First Responder Bot');
     assert.equal(relay?.groups.length, 37);
-    assert.equal(relay?.agentId, 'DVZVXNLGEU');
-    assert.deepEqual(relay?.allKnowledgeBaseIds, ['TCWQ8PTML3']);
+    assert.equal(relay?.agentRuntimeArn, 'arn:aws:bedrock-agentcore:ap-southeast-2:648332710556:runtime/relay_Demo-TgZKx86ugA');
     assert.equal(demo.bots.some((b) => /sentinel/i.test(b.botName)), false);
   });
   it('both seeds turn the limits on', () => {
@@ -40,18 +39,15 @@ describe('seed configs', () => {
   it('Demo seed is enabled with the RELAY callsign and derived secret names', () => {
     assert.deepEqual(demo.bots.map((b) => b.enabled), [true]);
     assert.deepEqual(demo.bots.map((b) => b.callsign), ['RELAY First Responder Bot']);
-    assert.equal(demo.bots[0]?.agentAliasId, 'HIZOON0T3O');
     assert.equal(demo.bots[0]?.passwordSecretName, 'TAK-Demo-AiInfra/bots/password/svc-ai-relay');
     assert.equal(demo.bots[0]?.certSecretName, 'TAK-Demo-AiInfra/bots/cert/svc-ai-relay');
   });
 
-  it('Test has one RELAY bot that uses the Sydney agent through the live alias', () => {
+  it('Test has one RELAY bot that uses the Sydney runtime', () => {
     assert.equal(test.bots.length, 1);
     assert.equal(test.bots[0]?.region, 'ap-southeast-2');
-    assert.equal(test.bots[0]?.agentId, 'LFJGHQCKJS');
-    assert.equal(test.bots[0]?.agentAliasId, 'RBQPV4MOM7');
+    assert.equal(test.bots[0]?.agentRuntimeArn, 'arn:aws:bedrock-agentcore:ap-southeast-2:453572736517:runtime/relay_Demo-FoPJi1BrQX');
     assert.equal(test.bots[0]?.callsign, 'RELAY First Responder Bot');
-    assert.deepEqual(test.bots[0]?.allKnowledgeBaseIds, ['YODVLOMG5K']);
     assert.equal(test.bots[0]?.groups.length, 37);
   });
 
@@ -63,42 +59,21 @@ describe('seed configs', () => {
     assert.deepEqual(checkAllowList(test, testContext.bedrock as never), []);
   });
 
-  it('fails when an agent id is not listed', () => {
-    const allow = { ...cdkJson.context['dev-test'].bedrock, agentIds: ['SOMEOTHER1'] };
+  it('fails when the runtime id is not listed', () => {
+    const allow = { ...cdkJson.context['dev-test'].bedrock, agentRuntimeIds: ['relay_Other-AbCdEfGhIj'] };
     const violations = checkAllowList(demo, allow);
     assert.equal(violations.length, 1);
-    assert.match(violations[0] ?? '', /bots\[0\]\.agentId.*DVZVXNLGEU/);
+    assert.match(violations[0] ?? '', /bots\[0\]\.agentRuntimeArn.*relay_Demo-TgZKx86ugA.*agentRuntimeIds/);
   });
-
-  it('fails when a knowledge base id or the region is not listed', () => {
-    const allow = { region: 'us-west-2', agentIds: ['DVZVXNLGEU'], knowledgeBaseIds: ['OTHERKB001'] };
-    const violations = checkAllowList(demo, allow);
-    assert.ok(violations.some((v) => /bots\[0\]\.knowledgeBaseIds.*TCWQ8PTML3/.test(v)));
+  it('fails when the region is not the allow-list region', () => {
+    const violations = checkAllowList(demo, { region: 'us-west-2', agentRuntimeIds: ['relay_Demo-*'] });
     assert.ok(violations.some((v) => /bots\[0\]\.region/.test(v)));
   });
-
-  it('an agentcore bot passes only with its runtime id in the allow-list', () => {
-    const arn = 'arn:aws:bedrock-agentcore:ap-southeast-2:453572736517:runtime/relay_Demo-MqF77XD05K';
-    const config = parseConfig(
-      read('config/examples/demo.bots.yaml').replace('    enabled: true', `    enabled: true\n    agentType: agentcore\n    agentRuntimeArn: ${arn}`),
-      env,
-    );
-    const allow = { ...cdkJson.context['dev-test'].bedrock, agentRuntimeIds: ['relay_Demo-MqF77XD05K'] };
-    assert.deepEqual(checkAllowList(config, allow as never), []);
-    const violations = checkAllowList(config, { ...allow, agentRuntimeIds: [] } as never);
-    assert.equal(violations.length, 1);
-    assert.match(violations[0] ?? '', /bots\[0\]\.agentRuntimeArn.*relay_Demo-MqF77XD05K.*agentRuntimeIds/);
+  it('an exact runtime id passes, and an empty list fails', () => {
+    assert.deepEqual(checkAllowList(demo, { region: 'ap-southeast-2', agentRuntimeIds: ['relay_Demo-TgZKx86ugA'] }), []);
+    assert.equal(checkAllowList(demo, { region: 'ap-southeast-2', agentRuntimeIds: [] }).length, 1);
+    assert.equal(checkAllowList(demo, { region: 'ap-southeast-2' }).length, 1);
   });
-  it('a classic bot is not checked against the runtime list and an agentcore bot not against the agent list', () => {
-    const arn = 'arn:aws:bedrock-agentcore:ap-southeast-2:453572736517:runtime/relay_Demo-MqF77XD05K';
-    const config = parseConfig(
-      read('config/examples/demo.bots.yaml').replace('    enabled: true', `    enabled: true\n    agentType: agentcore\n    agentRuntimeArn: ${arn}`),
-      env,
-    );
-    const allow = { ...cdkJson.context['dev-test'].bedrock, agentIds: [], agentRuntimeIds: ['relay_Demo-MqF77XD05K'] };
-    assert.deepEqual(checkAllowList(config, allow as never), []);
-  });
-
   it('a runtime id entry ending in -* allows every runtime of that name and nothing else', async () => {
     const { runtimeIdAllowed } = await import('../../src/config/allowlist.js');
     assert.equal(runtimeIdAllowed(['relay_Demo-*'], 'relay_Demo-MqF77XD05K'), true);

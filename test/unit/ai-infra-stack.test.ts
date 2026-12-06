@@ -15,31 +15,29 @@ import {
   testStyleTemplate,
 } from '../__helpers__/stack-fixtures';
 
-const sydneyBedrock = { region: 'ap-southeast-2', agentIds: ['AAAAAAAAAA'], knowledgeBaseIds: ['BBBBBBBBBB'] };
+const sydneyBedrock = { region: 'ap-southeast-2', agentRuntimeIds: ['relay_Sydney-AbCdEfGhIj'] };
 
-// `region` is the stack region (ECR image, secret ARNs). `bedrockRegion` is bedrock.region (agent and knowledge base ARNs).
+// `region` is the stack region (ECR image, secret ARNs). `bedrockRegion` is bedrock.region (runtime ARNs).
 const styles = [
-  { name: 'Demo-style (ap-southeast-2)', template: demoTemplate, region: 'ap-southeast-2', bedrockRegion: 'ap-southeast-2', agents: ['DVZVXNLGEU'], kbs: ['TCWQ8PTML3'] },
-  { name: 'Test-style (stack us-west-2, Bedrock ap-southeast-2)', template: testStyleTemplate, region: 'us-west-2', bedrockRegion: 'ap-southeast-2', agents: ['LFJGHQCKJS'], kbs: ['YODVLOMG5K'] },
+  { name: 'Demo-style (ap-southeast-2)', template: demoTemplate, region: 'ap-southeast-2', bedrockRegion: 'ap-southeast-2', runtimes: ['relay_Demo-*'] },
+  { name: 'Test-style (stack us-west-2, Bedrock ap-southeast-2)', template: testStyleTemplate, region: 'us-west-2', bedrockRegion: 'ap-southeast-2', runtimes: ['relay_Demo-*'] },
   {
     name: 'Test-Sydney (stack us-west-2, Bedrock ap-southeast-2)',
     template: () => synth(testStyleConfig({ bedrock: sydneyBedrock }), 'us-west-2').template,
     region: 'us-west-2',
     bedrockRegion: 'ap-southeast-2',
-    agents: ['AAAAAAAAAA'],
-    kbs: ['BBBBBBBBBB'],
+    runtimes: ['relay_Sydney-AbCdEfGhIj'],
   },
   {
     name: 'Prod-Auckland (stack ap-southeast-6, Bedrock ap-southeast-2)',
     template: () => synth(testStyleConfig({ bedrock: sydneyBedrock }), 'ap-southeast-6').template,
     region: 'ap-southeast-6',
     bedrockRegion: 'ap-southeast-2',
-    agents: ['AAAAAAAAAA'],
-    kbs: ['BBBBBBBBBB'],
+    runtimes: ['relay_Sydney-AbCdEfGhIj'],
   },
 ];
 
-describe.each(styles)('bot service stack, $name', ({ template: build, region, bedrockRegion, agents, kbs }) => {
+describe.each(styles)('bot service stack, $name', ({ template: build, region, bedrockRegion, runtimes }) => {
   const template = build();
   const taskStatements = roleStatements(template, 'BotServiceBotTaskRole');
   const find = (sid: string): PolicyStatement => {
@@ -127,17 +125,13 @@ describe.each(styles)('bot service stack, $name', ({ template: build, region, be
     expect(certs.Resource).toBe(`arn:aws:secretsmanager:${region}:${ACCOUNT}:secret:TAK-Demo-AiInfra/bots/cert/*`);
   });
 
-  it('allows InvokeAgent on the allow-listed agent aliases and Retrieve on the knowledge bases only', () => {
-    const invoke = find('InvokeConfiguredAgents');
-    expect(invoke.Action).toBe('bedrock:InvokeAgent');
-    expect((asList(invoke.Resource) as string[]).sort()).toEqual(
-      agents.map((id) => `arn:aws:bedrock:${bedrockRegion}:${ACCOUNT}:agent-alias/${id}/*`).sort(),
-    );
-    const retrieve = find('RetrieveConfiguredKnowledgeBases');
-    expect(retrieve.Action).toBe('bedrock:Retrieve');
-    expect((asList(retrieve.Resource) as string[]).sort()).toEqual(
-      kbs.map((id) => `arn:aws:bedrock:${bedrockRegion}:${ACCOUNT}:knowledge-base/${id}`).sort(),
-    );
+  it('allows InvokeAgentRuntime on the allow-listed runtimes and their endpoints only, and nothing of Bedrock Agents Classic', () => {
+    const invoke = find('InvokeConfiguredAgentRuntimes');
+    expect(invoke.Action).toBe('bedrock-agentcore:InvokeAgentRuntime');
+    const arn = (id: string): string => `arn:aws:bedrock-agentcore:${bedrockRegion}:${ACCOUNT}:runtime/${id}`;
+    expect((asList(invoke.Resource) as string[]).sort()).toEqual(runtimes.flatMap((id) => [arn(id), `${arn(id)}/runtime-endpoint/*`]).sort());
+    const actions = taskStatements.flatMap((s) => asList(s.Action));
+    expect(actions.filter((a) => a.startsWith('bedrock:'))).toEqual([]);
   });
 
   it('keeps the task role scoped: no iam, no Authentik token, no PutMetricData, wildcard only for ECS Exec and logs', () => {
@@ -272,12 +266,12 @@ describe('optional settings', () => {
     expect(demoTemplate().toJSON()).toEqual(synth(rest as typeof rest & { stackName: string }, 'ap-southeast-2').template.toJSON());
   });
 
-  it('has no Bedrock permissions and warns when the allow-lists are empty', () => {
-    const { app, template } = synth(demoConfig({ bedrock: { region: 'ap-southeast-2', agentIds: [], knowledgeBaseIds: [] } }), 'ap-southeast-2');
+  it('has no Bedrock permissions and warns when the allow-list is empty', () => {
+    const { app, template } = synth(demoConfig({ bedrock: { region: 'ap-southeast-2', agentRuntimeIds: [] } }), 'ap-southeast-2');
     const statements = roleStatements(template, 'BotServiceBotTaskRole');
-    expect(statements.flatMap((s) => asList(s.Action)).filter((a) => a.startsWith('bedrock:'))).toEqual([]);
+    expect(statements.flatMap((s) => asList(s.Action)).filter((a) => a.startsWith('bedrock'))).toEqual([]);
     const messages = app.synth().stacks.flatMap((s) => s.messages).map((m) => m.entry.data as string);
-    expect(messages.some((m) => /bedrock\.agentIds, bedrock\.agentRuntimeIds and bedrock\.knowledgeBaseIds are empty/.test(m))).toBe(true);
+    expect(messages.some((m) => /bedrock\.agentRuntimeIds is empty/.test(m))).toBe(true);
   });
 
   it('rejects a desired count of 2', () => {

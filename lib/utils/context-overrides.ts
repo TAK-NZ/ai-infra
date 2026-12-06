@@ -14,9 +14,7 @@ export function applyContextOverrides(
     usePreBuiltImages: parseContextBoolean(app.node.tryGetContext('usePreBuiltImages')),
   };
 
-  const agentIds = parseContextList(app.node.tryGetContext('bedrockAgentIds'));
   const agentRuntimeIds = parseContextList(app.node.tryGetContext('bedrockAgentRuntimeIds'));
-  const knowledgeBaseIds = parseContextList(app.node.tryGetContext('bedrockKnowledgeBaseIds'));
 
   const bedrockKnowledgeBases = parseContextList(app.node.tryGetContext('bedrockKnowledgeBases'));
   const base = baseConfig.bedrockStack;
@@ -55,9 +53,7 @@ export function applyContextOverrides(
     bedrock: {
       ...baseConfig.bedrock,
       region: app.node.tryGetContext('bedrockRegion') ?? baseConfig.bedrock?.region,
-      agentIds: agentIds ?? baseConfig.bedrock?.agentIds,
       agentRuntimeIds: agentRuntimeIds ?? baseConfig.bedrock?.agentRuntimeIds,
-      knowledgeBaseIds: knowledgeBaseIds ?? baseConfig.bedrock?.knowledgeBaseIds,
     },
     bedrockStack: {
       ...base,
