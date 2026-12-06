@@ -49,6 +49,7 @@ class DeployTestScriptTest(unittest.TestCase):
         self.assertEqual(values["bedrockRegion"], self.test_context["bedrock"]["region"])
         self.assertEqual(values["bedrockAgentIds"], ",".join(self.test_context["bedrock"]["agentIds"]))
         self.assertEqual(values["bedrockKnowledgeBaseIds"], ",".join(self.test_context["bedrock"]["knowledgeBaseIds"]))
+        self.assertEqual(values["bedrockAgentRuntimeIds"], ",".join(self.test_context["bedrock"]["agentRuntimeIds"]))
         self.assertEqual(values["tak-project"], "TAK on AWS")
         self.assertEqual(values["tak-region"], "us-west-2")
         self.assertEqual(values["provisionerEnabled"], "true")
@@ -61,7 +62,7 @@ class DeployTestScriptTest(unittest.TestCase):
         self.assertEqual(command[5], "TAK-Demo-AiInfraBedrock")
         values = contexts(command)
         self.assertEqual(values["bedrockStackEnabled"], "true")
-        for name in ("bedrockAgentIds", "bedrockKnowledgeBaseIds", "alarmEmail", "provisionerEnabled"):
+        for name in ("bedrockAgentIds", "bedrockKnowledgeBaseIds", "bedrockAgentRuntimeIds", "alarmEmail", "provisionerEnabled"):
             self.assertNotIn(name, values)
 
     def test_diff_runs_cdk_diff_without_the_approval_option(self):

@@ -131,6 +131,7 @@ The block `bedrockStack` (Bedrock stack settings) is not set in either profile a
 | `bot.imageRevision` | 1 | Part of the image tag `bot-<version>-r<imageRevision>` the build workflows push. Raise it to publish a new image without a package version change |
 | `bedrock.region` | `ap-southeast-2` | Region in the IAM ARNs. Must match the `region` of each bot in the config |
 | `bedrock.agentIds` | Demo ids / empty | Agents the task role may invoke. Empty means no Bedrock permission and a synth warning |
+| `bedrock.agentRuntimeIds` | empty / empty | AgentCore Runtime ids (the part of the ARN after `runtime/`, for example `relay_Demo-MqF77XD05K`) the task role may invoke with `bedrock-agentcore:InvokeAgentRuntime`, on the runtime and its endpoints. The validator checks the `agentRuntimeArn` of an `agentcore` bot against it |
 | `bedrock.knowledgeBaseIds` | Demo ids / empty | Knowledge bases the role may retrieve from |
 | `bedrockStack.enabled` | `true` / `true` | The `AiInfraBedrock` stack is created when this is true and `bedrock.region` differs from the TAK region. Unset means off |
 | `bedrockStack.allowSameRegion` | unset (off) | Creates the stack although `bedrock.region` is the TAK region. For Demo, once its Bedrock resources moved out of `tak-infra` ([roadmap/DEMO-BEDROCK-MIGRATION.md](roadmap/DEMO-BEDROCK-MIGRATION.md)) |
@@ -168,7 +169,7 @@ The block `bedrockStack` (Bedrock stack settings) is not set in either profile a
 | `desiredCount` | `ecs.desiredCount` |
 | `botImageTag` | `bot.imageTag` |
 | `bedrockRegion` | `bedrock.region` |
-| `bedrockAgentIds`, `bedrockKnowledgeBaseIds` | The lists. Comma-separated string or JSON array |
+| `bedrockAgentIds`, `bedrockAgentRuntimeIds`, `bedrockKnowledgeBaseIds` | The lists. Comma-separated string or JSON array |
 | `bedrockStackEnabled` | `bedrockStack.enabled` |
 | `bedrockStackAllowSameRegion` | `bedrockStack.allowSameRegion` |
 | `bedrockKnowledgeBaseNameSuffix` | `bedrockStack.knowledgeBaseNameSuffix` |

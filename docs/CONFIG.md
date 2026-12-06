@@ -37,8 +37,10 @@ Unknown keys are rejected so a typo cannot silently disable a bot.
 | `role` | string | required | `role` |
 | `cotType` | string | required | `cotType` |
 | `region` | string | required | `region` (Bedrock Region) |
-| `agentId` | 10 characters, A-Z and 0-9 | required | `agentId` |
-| `agentAliasId` | string | required | `agentAliasId` |
+| `agentType` | `classic` or `agentcore` | `classic` | new. Which agent answers. Both agents can be set in the file, so the way back is one key |
+| `agentId` | 10 characters, A-Z and 0-9 | required for `classic` | `agentId` |
+| `agentAliasId` | string | required for `classic` | `agentAliasId` |
+| `agentRuntimeArn` | `arn:aws:bedrock-agentcore:<region>:<account>:runtime/<id>` | required for `agentcore`, in the region of the bot | new. The `BedrockAgentRuntimeArn` output of the Bedrock stack |
 | `knowledgeBaseId` | 10 characters | unset | `knowledgeBaseId`. Not together with `knowledgeBaseIds` |
 | `knowledgeBaseIds` | list of ids | unset | `knowledgeBaseIds` |
 | `knowledgeBaseResults` | integer 1..100 | unset | `knowledgeBaseResults` |

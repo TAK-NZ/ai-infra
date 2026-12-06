@@ -11,6 +11,12 @@
 ## Version History
 
 ### Pending Release
+#### AgentCore Runtime bot client (step 2 of #3)
+- :tada: `AgentCoreAgentClient` calls the runtime with `InvokeAgentRuntime` and sends the markers the runtime queued, to the requester only. A marker the bot cannot send adds a line to the reply. Same 60 second call limit as the Classic client
+- :tada: `bots.yaml`: `agentType` (`classic` or `agentcore`, default `classic`) and `agentRuntimeArn`. `agentId` and `agentAliasId` are now needed only for `classic`; existing files stay valid. The validator rejects a missing key for the chosen type and a runtime in another region than the bot
+- :tada: `bedrock.agentRuntimeIds` (context `bedrockAgentRuntimeIds`) is the allow-list of runtimes. The bot role gets `bedrock-agentcore:InvokeAgentRuntime` on those runtimes and their endpoints, and `config:validate` checks an `agentcore` bot against the list. Empty by default, so no deploy changes
+- :rocket: `scripts/bedrock/check-runtime.py` asks the runtime questions, with timings, a new session for each call or one shared session. `scripts/deploy-test.sh bot` passes the Test runtime id from `config/examples/test.cdk-context.json`, which adds the permission to the Test bot role
+- :white_check_mark: 17 service tests (client, session ids, config and allow-list) and CDK tests for the bot role permission, validation and the override
 #### AgentCore Runtime agent (step 1 of #3)
 - :tada: `agent/`: the RELAY agent as a Strands agent for AgentCore Runtime (Python, `BedrockAgentCoreApp`, arm64 image). It has the same tools as the Classic agent (knowledge base search, GeoJSON, place, route, address, map marker) with the Lambdas and the knowledge base of the Bedrock stack, per-session history with a 30 minute idle limit, and a limit of 8 tool calls per request
 - :tada: `bedrockStack.agentRuntime` (`enabled`, `modelId`, `knowledgeBaseResults`; contexts `agentRuntimeEnabled`, `agentRuntimeModelId`, `agentRuntimeKnowledgeBaseResults`) adds the runtime, its execution role and the outputs `BedrockAgentRuntimeArn` and `BedrockAgentRuntimeId` to the Bedrock stack. Off when unset, so no deploy changes. The image is built from `agent/` by CDK

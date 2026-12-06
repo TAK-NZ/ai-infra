@@ -76,4 +76,26 @@ describe('seed configs', () => {
     assert.ok(violations.some((v) => /bots\[0\]\.knowledgeBaseIds.*TCWQ8PTML3/.test(v)));
     assert.ok(violations.some((v) => /bots\[0\]\.region/.test(v)));
   });
+
+  it('an agentcore bot passes only with its runtime id in the allow-list', () => {
+    const arn = 'arn:aws:bedrock-agentcore:ap-southeast-2:453572736517:runtime/relay_Demo-MqF77XD05K';
+    const config = parseConfig(
+      read('config/examples/demo.bots.yaml').replace('    enabled: true', `    enabled: true\n    agentType: agentcore\n    agentRuntimeArn: ${arn}`),
+      env,
+    );
+    const allow = { ...cdkJson.context['dev-test'].bedrock, agentRuntimeIds: ['relay_Demo-MqF77XD05K'] };
+    assert.deepEqual(checkAllowList(config, allow as never), []);
+    const violations = checkAllowList(config, { ...allow, agentRuntimeIds: [] } as never);
+    assert.equal(violations.length, 1);
+    assert.match(violations[0] ?? '', /bots\[0\]\.agentRuntimeArn.*relay_Demo-MqF77XD05K.*agentRuntimeIds/);
+  });
+  it('a classic bot is not checked against the runtime list and an agentcore bot not against the agent list', () => {
+    const arn = 'arn:aws:bedrock-agentcore:ap-southeast-2:453572736517:runtime/relay_Demo-MqF77XD05K';
+    const config = parseConfig(
+      read('config/examples/demo.bots.yaml').replace('    enabled: true', `    enabled: true\n    agentType: agentcore\n    agentRuntimeArn: ${arn}`),
+      env,
+    );
+    const allow = { ...cdkJson.context['dev-test'].bedrock, agentIds: [], agentRuntimeIds: ['relay_Demo-MqF77XD05K'] };
+    assert.deepEqual(checkAllowList(config, allow as never), []);
+  });
 });

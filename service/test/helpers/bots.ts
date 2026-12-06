@@ -5,6 +5,7 @@ export function makeBot(overrides: Partial<ResolvedBot> = {}): ResolvedBot {
     botName: 'RELAY',
     callsign: 'RELAY-2',
     enabled: true,
+    agentType: 'classic',
     latitude: -41.2865,
     longitude: 174.7762,
     groups: ['Team 1'],

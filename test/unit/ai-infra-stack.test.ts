@@ -277,7 +277,7 @@ describe('optional settings', () => {
     const statements = roleStatements(template, 'BotServiceBotTaskRole');
     expect(statements.flatMap((s) => asList(s.Action)).filter((a) => a.startsWith('bedrock:'))).toEqual([]);
     const messages = app.synth().stacks.flatMap((s) => s.messages).map((m) => m.entry.data as string);
-    expect(messages.some((m) => /bedrock\.agentIds and bedrock\.knowledgeBaseIds are empty/.test(m))).toBe(true);
+    expect(messages.some((m) => /bedrock\.agentIds, bedrock\.agentRuntimeIds and bedrock\.knowledgeBaseIds are empty/.test(m))).toBe(true);
   });
 
   it('rejects a desired count of 2', () => {

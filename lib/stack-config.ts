@@ -32,6 +32,8 @@ export interface ContextEnvironmentConfig {
   bedrock?: {
     region?: string;
     agentIds?: string[];
+    /** AgentCore Runtime ids (the part of the runtime ARN after `runtime/`) the bots may invoke */
+    agentRuntimeIds?: string[];
     knowledgeBaseIds?: string[];
   };
   /**

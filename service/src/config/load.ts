@@ -1,7 +1,7 @@
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Value } from '@sinclair/typebox/value';
 import { parse as parseYaml } from 'yaml';
-import { AiInfraConfigSchema, type AiInfraConfig, type BotConfig, type LimitsConfig } from './schema.js';
+import { AiInfraConfigSchema, type AgentType, type AiInfraConfig, type BotConfig, type LimitsConfig } from './schema.js';
 
 /** The group TAK Server puts a client in when it has none. Every anonymous client shares it. */
 const ANON_GROUP = '__ANON__';
@@ -13,6 +13,7 @@ export interface ConfigEnv {
 export interface ResolvedBot extends BotConfig {
   callsign: string;
   enabled: boolean;
+  agentType: AgentType;
   passwordSecretName: string;
   certSecretName: string;
   /** knowledgeBaseId and knowledgeBaseIds merged into one list (empty when neither is set) */
@@ -56,6 +57,14 @@ export class S3ConfigSource implements ConfigSource {
   }
 }
 
+/** Region of a runtime ARN: the fourth field */
+export function agentRuntimeRegion(arn: string): string {
+  return arn.split(':')[3] ?? '';
+}
+/** Runtime id of a runtime ARN: what follows `runtime/` */
+export function agentRuntimeId(arn: string): string {
+  return arn.split(':runtime/')[1] ?? '';
+}
 /** `/bots/0/botName` becomes `bots[0].botName` */
 function formatPath(pointer: string): string {
   const parts = pointer.split('/').filter((p) => p.length > 0);
@@ -107,6 +116,15 @@ export function parseConfig(yamlText: string, env: ConfigEnv): ResolvedConfig {
     if (bot.knowledgeBaseId !== undefined && bot.knowledgeBaseIds !== undefined) {
       violations.push(`${at}: set at most one of knowledgeBaseId and knowledgeBaseIds`);
     }
+    const agentType = bot.agentType ?? 'classic';
+    if (agentType === 'classic') {
+      if (bot.agentId === undefined) violations.push(`${at}.agentId: required when agentType is classic`);
+      if (bot.agentAliasId === undefined) violations.push(`${at}.agentAliasId: required when agentType is classic`);
+    } else if (bot.agentRuntimeArn === undefined) {
+      violations.push(`${at}.agentRuntimeArn: required when agentType is agentcore`);
+    } else if (agentRuntimeRegion(bot.agentRuntimeArn) !== bot.region) {
+      violations.push(`${at}.agentRuntimeArn: the region of the runtime (${agentRuntimeRegion(bot.agentRuntimeArn)}) is not the bot region "${bot.region}"`);
+    }
     if (bot.groups.includes(ANON_GROUP)) {
       violations.push(`${at}.groups: "${ANON_GROUP}" is the shared anonymous group and cannot be a configured group`);
     }
@@ -131,6 +149,7 @@ export function parseConfig(yamlText: string, env: ConfigEnv): ResolvedConfig {
       ...bot,
       callsign: bot.callsign ?? bot.botName,
       enabled: bot.enabled ?? false,
+      agentType: bot.agentType ?? 'classic',
       passwordSecretName: bot.passwordSecretName ?? `${passwordPrefix}${bot.serviceAccount}`,
       certSecretName: bot.certSecretName ?? `${certPrefix}${bot.serviceAccount}`,
       allKnowledgeBaseIds: bot.knowledgeBaseIds ?? (bot.knowledgeBaseId !== undefined ? [bot.knowledgeBaseId] : []),

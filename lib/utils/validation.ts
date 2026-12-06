@@ -17,6 +17,8 @@ const FARGATE_MEMORY_RANGES: Record<number, { min: number; max: number; step: nu
 };
 
 const BEDROCK_ID_PATTERN = /^[A-Z0-9]{10}$/;
+/** `relay_Demo-MqF77XD05K`: the runtime name, a dash and 10 letters or digits */
+const AGENT_RUNTIME_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,47}-[A-Za-z0-9]{10}$/;
 const HOSTNAME_PATTERN = /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$/;
 const REGION_PATTERN = /^[a-z]{2}(-[a-z]+)+-\d+$/;
 const SECRET_NAME_PATTERN = /^[A-Za-z0-9/_+=.@-]{1,512}$/;
@@ -80,6 +82,11 @@ export function validateBotConfig(config: ContextEnvironmentConfig): void {
     for (const id of bedrock.agentIds ?? []) {
       if (!BEDROCK_ID_PATTERN.test(id)) {
         throw new Error(`Invalid bedrock agent id: ${id}. Must match ${BEDROCK_ID_PATTERN.source}`);
+      }
+    }
+    for (const id of bedrock.agentRuntimeIds ?? []) {
+      if (!AGENT_RUNTIME_ID_PATTERN.test(id)) {
+        throw new Error(`Invalid bedrock agent runtime id: ${id}. Must match ${AGENT_RUNTIME_ID_PATTERN.source}`);
       }
     }
     for (const id of bedrock.knowledgeBaseIds ?? []) {
