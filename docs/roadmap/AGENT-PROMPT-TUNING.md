@@ -115,6 +115,9 @@ What the rounds showed:
    characters) 4 to 7 %. `prompt_eval.py` records every retrieved passage and passes the whole window to the judge.
 5. **Not fixed, and a candidate for later:** the Invercargill miss (`geo-02`) is a retrieval problem. The fire station directory is one long file cut into passages, and a query by station name does not always rank the passage with the entry
    into the top 8.
+## A caveat found later
+All the rounds above were judged against the knowledge base passages only. An answer that used a tool (`find_place`, `route_between`) was judged without what the tool returned, so its specifics could be flagged as unsupported. The baselines and the candidates were judged
+the same way, so the comparisons between them hold, but the absolute flag rates are probably a little high for answers that used tools. The harness now gives the judge the tool results too ([STATION-DIRECTORY-LOOKUP.md](STATION-DIRECTORY-LOOKUP.md), `--version v3`).
 ## Decision
 `agent/system_prompt.txt` is candidate E (the file measured as `E` and `E2`). The change in the file: the marker rule (one combined first step, the icon query pattern, ", New Zealand" in the place query, no repeated icon search),
 the icon step of the iconset section, and the grounding rules of B (answer only from the passages and tool results, quote codes and names exactly, say so in one line when the passages do not answer and name no organisation or web address

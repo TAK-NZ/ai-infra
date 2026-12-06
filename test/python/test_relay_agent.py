@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.join(ROOT, "agent"))
 from relay_agent import agent as agent_module  # noqa: E402
 from relay_agent.config import Config  # noqa: E402
 from relay_agent.sessions import SessionStore  # noqa: E402
+from relay_agent.stations import StationDirectory, parse  # noqa: E402
 from relay_agent.tools import (  # noqa: E402
     MAX_TOOL_CALLS,
     Invocation,
@@ -150,8 +151,8 @@ class BuildToolsTest(unittest.TestCase):
             )
         }
 
-    def test_the_six_tools_of_the_classic_agent_plus_the_knowledge_base_search(self):
-        self.assertEqual(set(self.tools), {"search_knowledge_base", "query_geojson", "find_place", "route_between", "reverse_geocode", "create_tak_map_marker"})
+    def test_the_tools_of_the_agent(self):
+        self.assertEqual(set(self.tools), {"search_knowledge_base", "find_fire_station", "query_geojson", "find_place", "route_between", "reverse_geocode", "create_tak_map_marker"})
 
     def test_every_tool_has_a_description_with_its_arguments_for_the_model(self):
         for name, fn in self.tools.items():
@@ -181,6 +182,62 @@ class BuildToolsTest(unittest.TestCase):
         self.assertIn("too many tool calls", refused)
         self.assertEqual(len(self.lam.calls), 0)
         self.assertEqual(self.invocation.tool_calls, MAX_TOOL_CALLS)
+
+
+STATIONS = """Fire Station: Invercargill (3821)
+Type: Composite
+Address: 46 Jed Street, Invercargill
+Territorial Authority: Invercargill City
+FENZ District: Southland, Region: Te Kei
+Phone: 03 218 5999
+Coordinates: lat=-46.410438659, lon=168.356445843
+Fire Station: Bluff (3822)
+Type: Volunteer
+Address: 1 Gore Street, Bluff
+Territorial Authority: Invercargill City
+FENZ District: Southland, Region: Te Kei
+Phone: 03 212 8000
+Coordinates: lat=-46.6, lon=168.33
+"""
+
+
+class FindFireStationToolTest(unittest.TestCase):
+    def tools(self, stations, invocation=None):
+        invocation = invocation or Invocation()
+        built = build_tools(
+            lambda_client=FakeLambda("x"), kb_client=FakeKnowledgeBases({}), knowledge_base_ids=["KB"], knowledge_base_results=8,
+            geojson_lambda_arn=GEOJSON_ARN, arcgis_lambda_arn=ARCGIS_ARN, current=lambda: invocation, tool=lambda fn: fn, stations=stations,
+        )
+        return {fn.__name__: fn for fn in built}, invocation
+
+    def test_answers_with_the_record_of_the_directory_and_counts_as_a_tool_call(self):
+        tools, invocation = self.tools(StationDirectory(parse(STATIONS)))
+        answer = tools["find_fire_station"](name="Invercargill")
+        self.assertIn("Coordinates: lat=-46.410438659, lon=168.356445843", answer)
+        self.assertEqual(invocation.tools_used, ["find_fire_station"])
+
+    def test_passes_area_type_and_position_to_the_directory(self):
+        tools, _ = self.tools(StationDirectory(parse(STATIONS)))
+        self.assertIn("2 fire stations", tools["find_fire_station"](area="Invercargill City"))
+        self.assertIn("Bluff (3822)", tools["find_fire_station"](area="Southland", station_type="Volunteer"))
+        self.assertIn("nearest stations", tools["find_fire_station"](lat="-46.6", lon="168.3"))
+
+    def test_without_a_directory_it_says_so_and_names_the_fallback(self):
+        tools, _ = self.tools(None)
+        self.assertIn("directory is not available", tools["find_fire_station"](name="Invercargill"))
+        self.assertIn("search_knowledge_base", tools["find_fire_station"](name="Invercargill"))
+
+    def test_the_call_limit_applies(self):
+        tools, invocation = self.tools(StationDirectory(parse(STATIONS)))
+        for _ in range(MAX_TOOL_CALLS):
+            tools["find_fire_station"](name="Bluff")
+        self.assertIn("too many tool calls", tools["find_fire_station"](name="Bluff"))
+
+    def test_the_description_sends_fire_station_questions_here_and_not_to_the_search(self):
+        tools, _ = self.tools(None)
+        doc = tools["find_fire_station"].__doc__
+        self.assertIn("Args:", doc)
+        self.assertIn("Do not use the knowledge base or find_place for fire stations", doc)
 
 
 class SessionStoreTest(unittest.TestCase):
@@ -261,6 +318,7 @@ class HandleTest(unittest.TestCase):
         with open(os.path.join(ROOT, "agent", "Dockerfile"), encoding="utf-8") as handle:
             dockerfile = handle.read()
         self.assertIn("COPY system_prompt.txt ./", dockerfile)
+        self.assertIn("COPY data ./data", dockerfile)
         self.assertIn("linux/arm64", dockerfile)
 
 

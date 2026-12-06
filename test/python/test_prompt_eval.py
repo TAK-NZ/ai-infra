@@ -211,5 +211,32 @@ class StationCriteriaTest(unittest.TestCase):
         self.assertIn("S4", failed)
 
 
+class ToolEvidenceTest(unittest.TestCase):
+    def test_tool_results_are_read_from_the_message_history_in_call_order(self):
+        messages = [
+            {"role": "assistant", "content": [{"toolUse": {"toolUseId": "a", "name": "find_fire_station", "input": {}}}]},
+            {"role": "user", "content": [{"toolResult": {"toolUseId": "a", "content": [{"text": "Fire Station: X (1)"}]}}]},
+            {"role": "assistant", "content": [{"toolUse": {"toolUseId": "b", "name": "find_place", "input": {}}}, {"text": "thinking"}]},
+            {"role": "user", "content": [{"toolResult": {"toolUseId": "b", "content": [{"text": "X"}, {"text": "Y"}]}}]},
+        ]
+        self.assertEqual(prompt_eval.tool_results_from(messages), [{"tool": "find_fire_station", "text": "Fire Station: X (1)"}, {"tool": "find_place", "text": "X\nY"}])
+        self.assertEqual(prompt_eval.tool_results_from(None), [])
+
+    def test_the_judge_gets_the_results_of_the_tools_except_the_knowledge_base_markers_and_errors(self):
+        results = [
+            {"tool": "search_knowledge_base", "text": "[1] passage"},
+            {"tool": "find_fire_station", "text": "Fire Station: Invercargill (3821)"},
+            {"tool": "create_tak_map_marker", "text": "{}"},
+            {"tool": "find_place", "text": "Error: the find_place tool failed"},
+            {"tool": "route_between", "text": "315 km"},
+        ]
+        text = prompt_eval.tool_evidence(results)
+        self.assertIn("[result of the tool find_fire_station]\nFire Station: Invercargill (3821)", text)
+        self.assertIn("[result of the tool route_between]\n315 km", text)
+        for left_out in ("passage", "create_tak_map_marker", "find_place"):
+            self.assertNotIn(left_out, text)
+        self.assertEqual(prompt_eval.tool_evidence([]), "")
+
+
 if __name__ == "__main__":
     unittest.main()

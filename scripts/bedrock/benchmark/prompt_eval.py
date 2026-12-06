@@ -44,6 +44,8 @@ ATTEMPTS = 2
 # characters), so a small window made the judge call claims unsupported that a retrieved passage states. Round 1 used 20 passages cut at 1,200 characters.
 EVIDENCE_PASSAGES = 60
 EVIDENCE_CHARS = 1600
+# Tool results (other than the knowledge base, which is already in the passages) go to the judge in full, up to this many characters each
+TOOL_RESULT_CHARS = 12000
 
 
 # --------------------------------------------------------------------------- files
@@ -138,6 +140,21 @@ class Boto3Shim:
         return self._session.client(name, region_name=region_name, **kwargs)
 
 
+def tool_results_from(messages):
+    """What the tools of one run returned, from the message history of the Strands agent: [{"tool", "text"}] in the order of the calls.
+    The judge needs it: an answer built from a tool result (a distance, a station list, coordinates of a place search) is supported by that result."""
+    names = {}
+    results = []
+    for message in messages or []:
+        for block in message.get("content", []):
+            if "toolUse" in block:
+                names[block["toolUse"]["toolUseId"]] = block["toolUse"]["name"]
+            elif "toolResult" in block:
+                text = "\n".join(part.get("text", "") for part in block["toolResult"].get("content", []) if isinstance(part, dict))
+                results.append({"tool": names.get(block["toolResult"].get("toolUseId"), "unknown"), "text": text})
+    return results
+
+
 def ask_once(settings, prompt_text, question):
     import boto3  # noqa: PLC0415 - not needed by the tests of the pure functions
 
@@ -158,7 +175,7 @@ def ask_once(settings, prompt_text, question):
     return {
         "answer": answer["text"], "tools": answer["tools"], "markers": answer["markers"],
         "input_tokens": answer["usage"]["inputTokens"], "output_tokens": answer["usage"]["outputTokens"],
-        "seconds": time.monotonic() - started, "passages": recorder.passages,
+        "seconds": time.monotonic() - started, "passages": recorder.passages, "tool_results": tool_results_from(getattr(agent.agent, "messages", [])),
     }
 
 
@@ -172,7 +189,7 @@ def ask_with_attempts(settings, prompt_text, question):
             return record
         except Exception as error:  # noqa: BLE001 - recorded, not hidden
             failure = f"{type(error).__name__}: {error}"[:300]
-    return {"answer": "", "tools": [], "markers": [], "input_tokens": None, "output_tokens": None, "seconds": None, "passages": [], "error": failure, "attempts": ATTEMPTS}
+    return {"answer": "", "tools": [], "markers": [], "input_tokens": None, "output_tokens": None, "seconds": None, "passages": [], "tool_results": [], "error": failure, "attempts": ATTEMPTS}
 
 
 def settings_from_env():
@@ -199,6 +216,17 @@ def marker_valid(marker):
         bool(str(marker.get("type") or "").strip()) and bool(str(marker.get("callsign") or "").strip())
         and abs(lat) <= 90 and abs(lon) <= 180 and str(marker.get("iconsetpath") or "").startswith(ICONSET_PREFIX)
     )
+
+
+def tool_evidence(tool_results):
+    """The results of the tools of a run as evidence text for the judge. Knowledge base results are left out (the passages carry them) and so are failed calls."""
+    parts = []
+    for result in tool_results:
+        text = (result.get("text") or "").strip()
+        if result.get("tool") in (KB_SEARCH, "create_tak_map_marker") or not text or text.startswith("Error:"):
+            continue
+        parts.append(f"[result of the tool {result['tool']}]\n{text[:TOOL_RESULT_CHARS]}")
+    return ("\n\nRESULTS OF THE TOOLS THE CHATBOT CALLED (also evidence):\n" + "\n\n".join(parts)) if parts else ""
 
 
 def mean(values):
@@ -444,9 +472,10 @@ def cmd_judge(args):
     def judge(record):
         ref = refs[record["id"]]
         evidence = B.dedupe_chunks(record["passages"] + ref["evidence"])[:EVIDENCE_PASSAGES]  # what the run saw first, then the shared pack
+        evidence_text = B.render_evidence(evidence, EVIDENCE_CHARS) + tool_evidence(record.get("tool_results", []))
         prompt = B.JUDGE_PROMPT.format(
             question=record["question"], answerable=ref.get("answerable"), facts="\n".join(f"- {f}" for f in ref.get("key_facts", [])),
-            notes=ref.get("notes", ""), evidence=B.render_evidence(evidence, EVIDENCE_CHARS), answer=record["answer"],
+            notes=ref.get("notes", ""), evidence=evidence_text, answer=record["answer"],
         )
         result, _ = B.judge_call(prompt)
         return result

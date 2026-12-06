@@ -8,6 +8,7 @@ from typing import Any
 
 from .config import Config
 from .sessions import SessionStore
+from .stations import load_directory
 from .tools import Invocation, build_tools
 
 # The guidelines of the Classic orchestration prompt (scripts/bedrock/orchestration-prompt-template.txt),
@@ -102,6 +103,9 @@ def make_session_factory(config: Config, system_prompt: str, *, strands: Any = N
         import boto3 as boto3_module  # noqa: PLC0415
     from strands.models import BedrockModel  # noqa: PLC0415
 
+    directory = load_directory()
+    if directory is None:
+        logger.warning(json.dumps({"event": "fire_station_directory_missing"}))
     lambda_client = boto3_module.client("lambda", region_name=config.region)
     kb_client = boto3_module.client("bedrock-agent-runtime", region_name=config.region)
 
@@ -116,6 +120,7 @@ def make_session_factory(config: Config, system_prompt: str, *, strands: Any = N
             arcgis_lambda_arn=config.arcgis_lambda_arn,
             current=lambda: box["current"],
             tool=strands.tool,
+            stations=directory,
         )
         model = BedrockModel(model_id=config.model_id, region_name=config.region, temperature=1.0)
         agent = strands.Agent(model=model, system_prompt=system_prompt, tools=tools, callback_handler=None)

@@ -12,7 +12,7 @@ python3 scripts/bedrock/check-runtime.py --runtime-arn <runtime arn> --region ap
 ```
 `--repeat <n>` repeats the questions, and `--session <id>` puts all questions in one runtime session, to check that a follow-up uses the earlier answer. Without `--session` every question starts a new session, so each call includes a cold start. The runtime also writes one `agent_request` log line per request to `/aws/bedrock-agentcore/runtimes/<runtime id>-DEFAULT`.
 The knowledge base is created by the stack (`lib/constructs/bedrock-knowledge-base.ts`): an Amazon S3 Vectors index, the knowledge base role, the knowledge base (named `<kb-name>-s3v`) and an S3 data source on `bedrock-kb/<kb-name>/`. A new knowledge base has no content until its documents are synced and ingested.
-`cot-types.txt`, `fire_stations.txt` and `nzem-iconset.txt` are knowledge base documents, kept here as the source copies.
+`cot-types.txt` and `nzem-iconset.txt` are knowledge base documents, kept here as the source copies. The fire station directory is `agent/data/fire_stations.txt`: the agent answers fire station questions from it with the `find_fire_station` tool ([docs/roadmap/STATION-DIRECTORY-LOOKUP.md](../../docs/roadmap/STATION-DIRECTORY-LOOKUP.md)). The knowledge base still holds a copy of the file, which a search can return, but the prompt sends fire station questions to the tool.
 ## Adding Documents
 
 Bedrock Knowledge Base supports: PDF, plain text, markdown, HTML, Word (.docx), and CSV. Upload files to the S3 prefix `bedrock-kb/<kb-name>/` in the documents bucket, then trigger a sync.
@@ -43,7 +43,7 @@ This produces `X` (longitude) and `Y` (latitude) columns alongside the feature a
 If GDAL is not available, [MyGeodata Converter](https://mygeodata.cloud/converter/kml-to-csv) converts KML/KMZ to CSV online.
 
 ### Stale document check
-The documents of this folder (`fire_stations.txt`, `nzem-iconset.txt`, `cot-types.txt`) have copies in `bedrock-kb/<kb-name>/`. Compare them before a sync, for example `aws s3 cp --dryrun <file> s3://<documents bucket>/bedrock-kb/<kb-name>/`, and upload the ones that differ.
+The documents of this folder (`nzem-iconset.txt`, `cot-types.txt`) have copies in `bedrock-kb/<kb-name>/`. Compare them before a sync, for example `aws s3 cp --dryrun <file> s3://<documents bucket>/bedrock-kb/<kb-name>/`, and upload the ones that differ.
 ### Syncing after Upload
 
 `scripts/sync-bedrock-documents.sh` copies `bedrock-kb/<kb-name>/` from a source bucket to the documents bucket and starts one ingestion job per knowledge base:

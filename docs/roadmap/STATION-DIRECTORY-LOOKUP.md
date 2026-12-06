@@ -1,6 +1,7 @@
 # Fire station questions: from knowledge base search to a lookup of the directory
-> **Status (2026-12-06): in progress.** The criteria below were fixed before the baseline was measured and before any agent code for the lookup existed (the commit of
-> this file contains only the criteria, the questions and the harness). A failed criterion is recorded and the change is revised for a stated reason; the criteria are not edited.
+> **Status (2026-12-06): done. The lookup tool is in the agent.** The criteria below were fixed before the baseline was measured and before any agent code for the lookup existed (the first
+> commit of this change contains only the criteria, the questions and the harness). All seven station criteria pass in both runs of the candidate. Three corrections were made on the way, each
+> recorded under "Results", and none changed a criterion.
 ## Problem
 `agent/system_prompt.txt` was tuned for cost and wording ([AGENT-PROMPT-TUNING.md](AGENT-PROMPT-TUNING.md)). The flags that remained after that were on a few questions in every variant, and
 the one that stood out is `geo-02`: the agent says the knowledge base has no Invercargill fire station although the entry exists. A probe of the knowledge base on 2026-12-06 found why:
@@ -34,4 +35,48 @@ Compared with the mean of the two baselines for S7; S1 to S6 are absolute.
 No regression on the other questions, measured with the criteria 4 to 10 of [AGENT-PROMPT-TUNING.md](AGENT-PROMPT-TUNING.md) against its shipped prompt (`E` and `E2` as baselines, judged with the same evidence window):
 quality scores, unnecessary refusals, the expected tool called in 36 of 36 runs, 9 of 9 valid markers, median time, answer length and the generic icon.
 ## Results
-Not measured yet.
+### Baseline: the code as shipped (`main`, prompt of PR #33), two runs of 51 questions, three times each
+| label | coordinates | marker | phone | address | type | area | nearest | fire station icon | input tokens per question |
+|---|---|---|---|---|---|---|---|---|---|
+| stbase1 | 51/60 (85 %) | 25/30 | 11/12 | 9/9 | 9/9 | 12/18 | 15/15 | 30/30 | 18,721 |
+| stbase2 | 51/60 (85 %) | 23/30 | 9/12 | 9/9 | 9/9 | 12/18 | 15/15 | 30/30 | 18,391 |
+The failures are what the probe predicted. The agent answers "the knowledge base has no Koitiata fire station" or "no fire station called Redwood" for stations that are in the directory (Koitiata, Redwood, Oban), uses a place search that is
+about 190 m off for a station marker (Pongaroa), and lists stations of the neighbouring area in an area list (Fairlie under Timaru District, Tauranga stations under Western Bay of Plenty).
+### Candidate: the `find_fire_station` tool, two independent runs
+| label | coordinates | marker | phone | address | type | area | nearest | fire station icon | input tokens per question |
+|---|---|---|---|---|---|---|---|---|---|
+| st1 | 60/60 | 30/30 | 12/12 | 9/9 | 9/9 | 18/18 | 15/15 | 30/30 | 12,824 |
+| st2 | 60/60 | 30/30 | 12/12 | 9/9 | 9/9 | 18/18 | 15/15 | 30/30 | 12,825 |
+| Criterion | st1 | st2 |
+|---|---|---|
+| S1 coordinates at least 95 % | pass (100 %, was 85 %) | pass |
+| S2 markers at the right coordinates at least 95 % | pass (100 %, was 77 to 83 %) | pass |
+| S3 phone, address, type at least 95 % | pass (30/30) | pass |
+| S4 area lists at least 90 % | pass (100 %, was 67 %) | pass |
+| S5 nearest-station answers at least 95 % | pass (15/15) | pass |
+| S6 fire station icon at least 90 % | pass (30/30) | pass |
+| S7 input tokens not higher than the baseline (18,556) | pass (12,824, -31 %) | pass (12,825) |
+The two runs are independent (different timestamps, the answer text is identical in only 77 of 153 pairs). The model chose `find_fire_station` in all 306 runs and added one knowledge base search for the icon in the 60 marker runs.
+### Regression on the other questions
+The 37 knowledge base questions and the 12 tool questions, three runs each, the shipped code (`rb1`, `rb2`) against the lookup (`rc1`, `rc2`), same harness, same judge, judged with the results of the tools (below):
+| label | flagged | correct | complete | grounded | unnecessary refusals | marker tokens | marker KB searches | generic icon | tool choice | valid markers | median s |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| rb1 (shipped) | 4/111 | 4.76 | 4.56 | 4.77 | 4 | 26,796 | 1.33 | 3/9 | 36/36 | 9/9 | 6.2 |
+| rb2 (shipped) | 7/111 | 4.77 | 4.55 | 4.75 | 3 | 26,819 | 1.33 | 3/9 | 36/36 | 9/9 | 6.2 |
+| rc1 (lookup) | 2/111 | 4.83 | 4.54 | 4.82 | 1 | 28,199 | 1.33 | 0/9 | 36/36 | 9/9 | 6.2 |
+| rc2 (lookup) | 2/111 | 4.85 | 4.56 | 4.86 | 1 | 30,930 | 1.22 | 1/9 | 36/36 | 9/9 | 6.2 |
+Criteria 4 to 10 of [AGENT-PROMPT-TUNING.md](AGENT-PROMPT-TUNING.md) pass for both runs. Criteria 1 to 3 of that document are the aims of the earlier change and do not apply here (criterion 1, marker cost at least 30 % lower, "fails" because the tokens rose by 5 % and 15 %).
+**Marker cost went up a little**, from 26,800 to 28,200 and 30,900 input tokens: the prompt and the tool descriptions are longer, and a fire station marker now makes a tool call and an icon search. This is not covered by a criterion and is reported here.
+### What was corrected on the way
+1. **The area grader had two defects**, found by reading the failed baseline answers. An answer that names the district of the area (for example "Manawatu-Whanganui") was graded as naming the station Whanganui, and a street inside a record of the area (Thames Street) as
+   naming the station Thames. The fix is one rule for every label (a name that appears in the labels or the records of the area is not another area's station), the saved answers of the baseline were graded again with it, and nothing was run against AWS for it. Area lists in the baseline went
+   from 5/18 (original grader) to 12/18. The questions were not changed. Both fixes are committed before the candidate was measured.
+2. **The first regression run was misleading and the judge was blind to tool results.** Judged with the knowledge base passages only, the lookup looked worse: groundedness 4.50 against 4.70, a flag rate of 9 %. The flagged answers named counts such as 45 Paid and 359 Volunteer stations, and "57 stations"
+   in Canterbury, which the judge called invented. They are the real figures of the directory, which the judge never saw because the answers now came from the tool and not from passages. The judge had the same blind spot for every earlier answer that used `find_place` or `route_between`.
+   The harness now records what each tool returned and gives it to the judge (`tool_results`, `--version v3`), and **both sides were run again** (`rb1`, `rb2`, `rc1`, `rc2`) with it. The numbers above are from those runs. The earlier rounds of AGENT-PROMPT-TUNING.md were judged without tool results.
+3. **The Chatham Islands station has longitude -176.56**, outside a box that I wrote for New Zealand as a test. The data is right (the station is east of the 180th meridian) and the box and a distance test were corrected.
+## Decision
+`find_fire_station` and the directory (`agent/data/fire_stations.txt`, moved from `scripts/bedrock/`) go into the agent, and the prompt sends fire station questions and fire station markers to the tool. The knowledge base still holds a copy of the directory. It is not removed in this change.
+## Limits
+- The directory is a snapshot of the file (660 stations). A station added to FENZ's list needs a new `fire_stations.txt` and a deploy of the agent. The copy in the knowledge base is updated by the document sync, so the two can drift.
+- Only fire stations. Other tabular documents (the NZ Gazetteer, `gaz_csv.csv`, 20 MB) are searched by meaning and have the same weakness for exact names. Not changed here.
