@@ -171,6 +171,10 @@ export function validateBedrockStackConfig(config: ContextEnvironmentConfig): vo
   if (secretName !== undefined && !SECRET_NAME_PATTERN.test(secretName)) {
     throw new Error(`Invalid bedrockStack.arcgis.secretName: ${secretName}`);
   }
+  const cloudTakSecretName = block.cloudtak?.secretName;
+  if (cloudTakSecretName !== undefined && !SECRET_NAME_PATTERN.test(cloudTakSecretName)) {
+    throw new Error(`Invalid bedrockStack.cloudtak.secretName: ${cloudTakSecretName}`);
+  }
 
   if (block.enabled === true) {
     const region = config.bedrock?.region;

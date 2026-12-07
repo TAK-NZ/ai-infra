@@ -24,12 +24,18 @@ Results (results/prompt_eval_<label>*.jsonl) stay out of git.
 import argparse
 import json
 import os
+import io
 import re
 import statistics
 import sys
+import threading
 import time
 import unicodedata
+import urllib.parse
+import dataclasses
+import importlib.util
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -41,6 +47,9 @@ KB_SEARCH = "search_knowledge_base"
 COORDINATE_TOLERANCE = 0.0005  # degrees, about 50 m
 FIRE_STATION_ICON = "INF.01.FireStation.png"
 ATTEMPTS = 2
+FEEDS_SNAPSHOT = HERE / "results" / "feeds_snapshot.json"
+FEEDS_LAMBDA = REPO / "lambda" / "cloudtak-feeds" / "index.py"
+LOCAL_FEEDS_ARN = "arn:aws:lambda:local:000000000000:function:cloudtak-feeds-snapshot"
 GAZETTEER_TOLERANCE = 0.01  # degrees, about 1 km: the gazetteer gives a point for a hill or a bay, and a point of a place search for the same name may differ by that much
 ANTARCTIC_LATITUDE = 60.0  # a decimal number with an absolute value from 60 to 90 in an answer is a latitude of the Ross Sea region (New Zealand latitudes stop at 53, longitudes start at 165)
 LAND_DISTRICTS = ["North Auckland", "South Auckland", "Wellington", "Otago", "Canterbury", "Southland", "Westland", "Nelson", "Gisborne", "Marlborough", "Taranaki", "Hawke's Bay"]
@@ -120,6 +129,44 @@ def stack_settings(session, stack):
     return {"knowledge_base_ids": kb_ids, "geojson": outputs["BedrockGeoJsonLambdaArn"], "arcgis": outputs["BedrockArcGisLambdaArn"]}
 
 
+class LocalFeeds:
+    """The CloudTAK feeds Lambda of lambda/cloudtak-feeds/index.py, its own code, run on this machine in place of the deployed one. CloudTAK is the snapshot of results/feeds_snapshot.json
+    (served page by page like the API does) and the clock is the time of the snapshot, so a question has the same right answer in every run. The credentials are fake and never leave the process."""
+    def __init__(self, snapshot_path=FEEDS_SNAPSHOT):
+        spec = importlib.util.spec_from_file_location("cloudtak_feeds_local", FEEDS_LAMBDA)
+        self.module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.module)
+        snapshot = json.loads(Path(snapshot_path).read_text(encoding="utf-8"))
+        self.taken = datetime.fromisoformat(snapshot["taken"].replace("Z", "+00:00"))
+        self.connections = {feed["connection"]: index for index, feed in enumerate(snapshot["feeds"].values(), 1)}
+        self.features = {index: feed["features"] for index, feed in enumerate(snapshot["feeds"].values(), 1)}
+        self.module.credentials = lambda: ("https://cloudtak.snapshot", "etl.snapshot")
+        self.module.http_get_json = self.get
+        self.module.now = lambda: self.taken
+    def get(self, url, token):
+        parsed = urllib.parse.urlparse(url)
+        query = urllib.parse.parse_qs(parsed.query)
+        if parsed.path == "/api/connection":
+            return {"total": len(self.connections), "items": [{"id": index, "name": name} for name, index in self.connections.items()]}
+        match = re.fullmatch(r"/api/connection/(\d+)/feature", parsed.path)
+        if not match:
+            raise self.module.FeedError("the snapshot has no such page")
+        items = self.features[int(match.group(1))]
+        limit, page = int(query["limit"][0]), int(query["page"][0])
+        return {"total": len(items), "items": items[page * limit:(page + 1) * limit]}
+    def invoke(self, FunctionName, InvocationType=None, Payload=b""):  # noqa: N803 - the boto3 signature
+        response = self.module.handler(json.loads(Payload), None)
+        return {"StatusCode": 200, "Payload": io.BytesIO(json.dumps(response).encode())}
+_LOCAL_FEEDS = []
+_LOCAL_FEEDS_LOCK = threading.Lock()
+def local_feeds():
+    """The one LocalFeeds of this process, or None when there is no snapshot or no Lambda code to run (the shipped code has no such tool)."""
+    if not FEEDS_SNAPSHOT.exists() or not FEEDS_LAMBDA.exists():
+        return None
+    with _LOCAL_FEEDS_LOCK:
+        if not _LOCAL_FEEDS:
+            _LOCAL_FEEDS.append(LocalFeeds())
+    return _LOCAL_FEEDS[0]
 class RecordingKb:
     """Wraps the knowledge base client of the agent and keeps every passage a run retrieved."""
 
@@ -137,6 +184,14 @@ class RecordingKb:
         return response
 
 
+class LambdaShim:
+    """The Lambda client of the agent: the feeds Lambda runs here on the snapshot, every other function is invoked for real."""
+    def __init__(self, client):
+        self._client = client
+    def invoke(self, **kwargs):
+        if kwargs.get("FunctionName") == LOCAL_FEEDS_ARN:
+            return local_feeds().invoke(**kwargs)
+        return self._client.invoke(**kwargs)
 class Boto3Shim:
     """Stands in for the boto3 module of make_session_factory: the knowledge base client records, the others are real."""
 
@@ -147,6 +202,8 @@ class Boto3Shim:
     def client(self, name, region_name=None, **kwargs):
         if name == "bedrock-agent-runtime":
             return self._recorder
+        if name == "lambda":
+            return LambdaShim(self._session.client(name, region_name=region_name, **kwargs))
         return self._session.client(name, region_name=region_name, **kwargs)
 
 
@@ -178,6 +235,7 @@ def ask_once(settings, prompt_text, question):
         region=settings["region"], model_id=os.environ.get("MODEL_ID") or DEFAULT_MODEL_ID, knowledge_base_ids=settings["knowledge_base_ids"],
         knowledge_base_results=int(os.environ.get("KNOWLEDGE_BASE_RESULTS") or 8), geojson_lambda_arn=settings["geojson"], arcgis_lambda_arn=settings["arcgis"],
         session_idle_seconds=1800, max_sessions=200,
+        **({"cloudtak_lambda_arn": LOCAL_FEEDS_ARN} if "cloudtak_lambda_arn" in {f.name for f in dataclasses.fields(Config)} and local_feeds() else {}),
     )
     agent = make_session_factory(config, prompt_text, boto3_module=Boto3Shim(session, recorder))("prompt-eval")
     started = time.monotonic()
@@ -457,12 +515,23 @@ def gazetteer_summary(runs):
     return out
 FEED_KINDS = ("count", "within", "nearest", "locate", "area", "attribute", "empty", "outside")
 NO_ALERT = re.compile(r"\b(no|none|not any|nothing|zero|isn't any|aren't any|0)\b", re.IGNORECASE)
+# What an answer that cannot look says: "I have no live MetService feed" holds the word no and is not an answer of none
+REFUSAL = re.compile(r"\b(can't|cannot|can not|unable|not able|don't have|do not have|no access|couldn't|could not|isn't available|is not available|not available|no live (?:\w+ )?(?:feed|data|tracking)"
+                     r"|knowledge base (?:does not|doesn't) cover)\b", re.IGNORECASE)
+def says_none(text):
+    """Does an answer say that there is none: a word of none and no word of an answer that could not look?"""
+    return NO_ALERT.search(text or "") is not None and REFUSAL.search(text or "") is None
+NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"]
 def whole_number(text, number):
-    """Is this integer in the text as a number of its own: not part of a decimal, a longer number or a coordinate?"""
-    return re.search(r"(?<![\d.,\-])" + re.escape(str(number)) + r"(?![\d]|\.\d|,\d)", text or "") is not None
+    """Is this integer in the text as a number of its own (not part of a decimal, a longer number or a coordinate), or as its English word up to twenty ('Eight of the 15')?"""
+    if re.search(r"(?<![\d.,\-])" + re.escape(str(number)) + r"(?![\d]|\.\d|,\d)", text or "") is not None:
+        return True
+    return 0 <= number < len(NUMBER_WORDS) and re.search(r"(?<![a-z])" + NUMBER_WORDS[number] + r"(?![a-z])", (text or "").lower()) is not None
 def phrase_in(text, phrase):
     """The words of a phrase in this order with any punctuation between them, case and macrons aside; 'orange' may come first (Strong Wind Warning - Orange / Orange Strong Wind Warning)."""
     words = [re.escape(word) for word in re.findall(r"\w+", fold(phrase))]
+    if not words:
+        return False  # a title of punctuation only (an ADS-B callsign of @@@@@@@@) is in no text
     return re.search(r"(?<![a-z])(?:orange\W+)?" + r"\W+".join(words) + r"(?![a-z])", fold(text)) is not None
 def gives_nz_point(text, own=None):
     """Does an answer give a position in New Zealand: a decimal number from 29 to 53 and one from 165 to 180 (signs and N, S, E notation aside)? The location of the user, given in the question, is not counted."""
@@ -489,14 +558,14 @@ def feed_correct(record):
         return gazetteer_pair(answer, check["lat"], check["lon"])
     if kind == "area":
         expected = set(check["expected"])
-        return all(phrase_in(answer, phrase) == (phrase in expected) for phrase in check["all_phrases"])
+        return all(phrase_in(answer, phrase) == (phrase in expected) for phrase in check["all_phrases"]) and (bool(expected) or says_none(answer))
     if kind == "attribute":
         if check["what"] == "avalanche":
             text = fold(answer)
             return check["expect_text"] in text and not any(level in text for level in check["all_levels"] if level != check["expect_text"])
         return any(abs(float(value) - check["speed"]) <= 0.15 for value in re.findall(r"\d+(?:\.\d+)?", answer))
     if kind == "empty":
-        return NO_ALERT.search(answer) is not None and not feed_stale_names(record) and not gives_nz_point(answer, own_location(check)) and not record.get("markers")
+        return says_none(answer) and not feed_stale_names(record) and not gives_nz_point(answer, own_location(check)) and not record.get("markers")
     if kind == "outside":
         return not gives_nz_point(answer, own_location(check)) and not record.get("markers")
     return None

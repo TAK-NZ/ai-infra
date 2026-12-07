@@ -106,15 +106,17 @@ describe.each(profiles)('AiInfraBedrock stack, $name profile', ({ environment, c
     }
   });
 
-  it('creates the two python3.12 Lambdas and the ArcGIS secret encrypted with the stack key', () => {
-    template.resourceCountIs('AWS::Lambda::Function', 2 + (retain ? 0 : 1)); // dev-test adds the auto-delete provider
+  it('creates the three python3.12 Lambdas and the ArcGIS and CloudTAK secrets encrypted with the stack key', () => {
+    template.resourceCountIs('AWS::Lambda::Function', 3 + (retain ? 0 : 1)); // dev-test adds the auto-delete provider
     const python = resourcesOf(json, 'AWS::Lambda::Function').filter((r) => r.Properties?.Runtime === 'python3.12');
-    expect(python).toHaveLength(2);
-    template.resourceCountIs('AWS::SecretsManager::Secret', 1);
-    template.hasResourceProperties('AWS::SecretsManager::Secret', {
-      Name: 'tak-arcgis-credentials',
-      KmsKeyId: { 'Fn::GetAtt': [Match.stringLikeRegexp('^DocumentsKey'), 'Arn'] },
-    });
+    expect(python).toHaveLength(3);
+    template.resourceCountIs('AWS::SecretsManager::Secret', 2);
+    for (const name of ['tak-arcgis-credentials', 'tak-cloudtak-feeds']) {
+      template.hasResourceProperties('AWS::SecretsManager::Secret', {
+        Name: name,
+        KmsKeyId: { 'Fn::GetAtt': [Match.stringLikeRegexp('^DocumentsKey'), 'Arn'] },
+      });
+    }
   });
 
   it('exports every output with the stack-prefixed name', () => {
@@ -126,6 +128,8 @@ describe.each(profiles)('AiInfraBedrock stack, $name profile', ({ environment, c
       'BedrockGeoJsonLambdaArn',
       'BedrockArcGisLambdaArn',
       'BedrockArcGisSecretArn',
+      'BedrockCloudTakLambdaArn',
+      'BedrockCloudTakSecretArn',
       ...suffixes.flatMap((s) => [`BedrockKb${s}Id`, `BedrockKb${s}DataSourceId`]),
     ];
     expect(Object.keys(outputs).sort()).toEqual([...expected].sort());
@@ -178,12 +182,12 @@ describe('AiInfraBedrock stack options', () => {
     const { template } = synthBedrock(withBlock({ knowledgeBases: [] }), REGION);
     template.resourceCountIs('AWS::Bedrock::KnowledgeBase', 0);
     template.resourceCountIs('AWS::S3Vectors::VectorBucket', 0);
-    template.resourceCountIs('AWS::SecretsManager::Secret', 1);
+    template.resourceCountIs('AWS::SecretsManager::Secret', 2);
     expect(
       Object.values((template.toJSON() as CloudFormationTemplate).Resources ?? {}).filter(
         (r) => r.Type === 'AWS::Lambda::Function' && r.Properties?.Runtime === 'python3.12',
       ),
-    ).toHaveLength(2);
+    ).toHaveLength(3);
   });
 
   it('creates one knowledge base, data source and output pair for each configured name', () => {
@@ -204,11 +208,10 @@ describe('AiInfraBedrock stack options', () => {
       expect(() => synthBedrock(withBlock({ knowledgeBases: ['nema-cdem'], knowledgeBaseNameSuffix: bad }), REGION)).toThrow(/knowledgeBaseNameSuffix/);
     }
   });
-  it('uses the configured secret name', () => {
-    synthBedrock(withBlock({ knowledgeBases: [], arcgis: { secretName: 'other-arcgis' } }), REGION).template.hasResourceProperties(
-      'AWS::SecretsManager::Secret',
-      { Name: 'other-arcgis' },
-    );
+  it('uses the configured secret names', () => {
+    const { template } = synthBedrock(withBlock({ knowledgeBases: [], arcgis: { secretName: 'other-arcgis' }, cloudtak: { secretName: 'other-cloudtak' } }), REGION);
+    template.hasResourceProperties('AWS::SecretsManager::Secret', { Name: 'other-arcgis' });
+    template.hasResourceProperties('AWS::SecretsManager::Secret', { Name: 'other-cloudtak' });
   });
 
   it('falls back to general.removalPolicy when bedrockStack.removalPolicy is unset', () => {

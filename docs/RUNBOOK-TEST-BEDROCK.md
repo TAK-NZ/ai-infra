@@ -29,6 +29,14 @@ aws secretsmanager put-secret-value --region ap-southeast-2 \
   --secret-id tak-arcgis-credentials \
   --secret-string '{"clientId":"...","clientSecret":"..."}'
 ```
+### The CloudTAK secret of the broadcast feeds tool
+`query_broadcast_feeds` reads the broadcast channels of the CloudTAK of the environment. Create a CloudTAK API token for a dedicated profile (not an administrator's) and write it with the URL of that CloudTAK. Until it is set, the tool answers that the feeds are not set up and the rest of the agent is not affected.
+```bash
+aws secretsmanager put-secret-value --region ap-southeast-2 \
+  --secret-id tak-cloudtak-feeds \
+  --secret-string '{"url":"https://map.example.com","token":"etl.<jwt>"}'
+```
+The token is never committed and never printed by the tool. Check it with `scripts/bedrock/check-runtime.py` and the question "How many aircraft are being tracked right now?".
 ## 3. Sync the documents
 The source is the TAK Images bucket of BaseInfra in `us-west-2`. Run a dry run first.
 ```bash

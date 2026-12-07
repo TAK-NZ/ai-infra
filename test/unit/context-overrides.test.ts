@@ -141,12 +141,14 @@ describe('applyContextOverrides for the bedrockStack block', () => {
         bedrockDocumentsVersioned: 'true',
         bedrockDocumentsAutoDelete: 'false',
         bedrockArcgisSecretName: 'my-arcgis',
+        bedrockCloudtakSecretName: 'my-cloudtak',
       }),
       mockDemoConfig
     );
     expect(result.bedrockStack?.removalPolicy).toBe('retain');
     expect(result.bedrockStack?.documentsBucket).toEqual({ versioned: true, autoDeleteObjects: false });
     expect(result.bedrockStack?.arcgis?.secretName).toBe('my-arcgis');
+    expect(result.bedrockStack?.cloudtak?.secretName).toBe('my-cloudtak');
   });
 });
 

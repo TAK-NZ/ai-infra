@@ -8,6 +8,7 @@ import { BedrockDocuments } from './constructs/bedrock-documents';
 import { BedrockKnowledgeBase } from './constructs/bedrock-knowledge-base';
 import { BedrockGeoJsonLambda } from './constructs/bedrock-geojson-lambda';
 import { BedrockArcGisLambda } from './constructs/bedrock-arcgis-lambda';
+import { BedrockCloudTakLambda } from './constructs/bedrock-cloudtak-lambda';
 import { AgentCoreRuntime } from './constructs/agentcore-runtime';
 import { registerBedrockOutputs, BedrockKnowledgeBaseOutput } from './outputs';
 
@@ -18,8 +19,8 @@ export interface AiInfraBedrockStackProps extends StackProps {
 
 /**
  * Bedrock resources for the TAK-GPT bots: a documents bucket and KMS key, one S3 Vectors knowledge
- * base per configured name, and the two action group Lambdas (GeoJSON query, ArcGIS geocode) with
- * the ArcGIS credentials secret. The stack lives in bedrock.region, which can differ from the TAK
+ * base per configured name, and the three action group Lambdas (GeoJSON query, ArcGIS geocode, CloudTAK
+ * broadcast feeds) with the ArcGIS and CloudTAK credentials secrets. The stack lives in bedrock.region, which can differ from the TAK
  * region. It imports nothing from BaseInfra or any other stack.
  *
  * The RELAY agent is an AgentCore Runtime (`bedrockStack.agentRuntime`), created by this stack when it is enabled.
@@ -74,6 +75,11 @@ export class AiInfraBedrockStack extends cdk.Stack {
       secretName: block?.arcgis?.secretName,
       removalPolicy,
     });
+    const cloudTakLambda = new BedrockCloudTakLambda(this, 'BedrockCloudTakLambda', {
+      kmsKey: documents.key,
+      secretName: block?.cloudtak?.secretName,
+      removalPolicy,
+    });
 
     let agentRuntime: AgentCoreRuntime | undefined;
     if (block?.agentRuntime?.enabled === true) {
@@ -84,6 +90,7 @@ export class AiInfraBedrockStack extends cdk.Stack {
         knowledgeBaseResults: block.agentRuntime.knowledgeBaseResults,
         geoJsonLambda: geoJsonLambda.fn,
         arcGisLambda: arcGisLambda.fn,
+        cloudTakLambda: cloudTakLambda.fn,
       });
     }
     registerBedrockOutputs({
@@ -95,6 +102,8 @@ export class AiInfraBedrockStack extends cdk.Stack {
       geoJsonLambdaArn: geoJsonLambda.fn.functionArn,
       arcGisLambdaArn: arcGisLambda.fn.functionArn,
       arcGisSecretArn: arcGisLambda.secret.secretArn,
+      cloudTakLambdaArn: cloudTakLambda.fn.functionArn,
+      cloudTakSecretArn: cloudTakLambda.secret.secretArn,
       knowledgeBases,
       ...(agentRuntime ? { agentRuntime: { arn: agentRuntime.runtime.attrAgentRuntimeArn, id: agentRuntime.runtime.attrAgentRuntimeId } } : {}),
     });

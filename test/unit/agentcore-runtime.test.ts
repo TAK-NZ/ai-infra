@@ -51,6 +51,7 @@ describe('AgentCore Runtime in the Bedrock stack', () => {
       expect(JSON.stringify(env.KNOWLEDGE_BASE_IDS)).toMatch(/Fn::GetAtt.*KnowledgeBase/);
       expect(JSON.stringify(env.GEOJSON_LAMBDA_ARN)).toContain('Fn::GetAtt');
       expect(JSON.stringify(env.ARCGIS_LAMBDA_ARN)).toContain('Fn::GetAtt');
+      expect(JSON.stringify(env.CLOUDTAK_LAMBDA_ARN)).toContain('Fn::GetAtt');
     });
 
     it('lets only AgentCore of this account assume the execution role', () => {
@@ -71,7 +72,7 @@ describe('AgentCore Runtime in the Bedrock stack', () => {
       expect(JSON.stringify(bySid('KnowledgeBaseSearch').Resource)).toContain(':knowledge-base/');
       expect(JSON.stringify(bySid('KnowledgeBaseSearch').Resource)).not.toContain('knowledge-base/*');
       expect(bySid('Tools').Action).toBe('lambda:InvokeFunction');
-      expect((bySid('Tools').Resource as unknown[]).length).toBe(2);
+      expect((bySid('Tools').Resource as unknown[]).length).toBe(3);
       const model = JSON.stringify(bySid('Model').Resource);
       expect(model).toContain('inference-profile/au.anthropic.claude-sonnet-5-5');
       expect(model).toContain('foundation-model/anthropic.*');

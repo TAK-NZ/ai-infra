@@ -124,7 +124,8 @@ def build(snapshot):
             if len(ranked) < 2 or ranked[1][0] - ranked[0][0] < 1.0 or name_of(feed, ranked[0][1]).strip().upper() in ("", "UNKNOWN"):
                 continue  # two features within a kilometre of each other, or one without a name, make no question
             km, nearest = ranked[0]
-            decoys = sorted({name_of(feed, f) for f in stale if haversine_km(lat, lon, *lonlat(f)) < km} - {name_of(feed, nearest), ""})[:8]
+            decoys = sorted({name_of(feed, f) for f in stale if haversine_km(lat, lon, *lonlat(f)) < km} - {name_of(feed, nearest), ""})
+            decoys = [d for d in decoys if re.search(r"\w", d)][:8]  # a callsign of @@@@@@@@ is in no answer
             questions.append({"id": f"fd-nearest-{feed}-{place.lower().replace(' ', '-')}", "kind": "nearest", "feed": feed, "place": place, "lat": lat, "lon": lon,
                               "q": located(f"What is the nearest {label} to me?", place, lat, lon), "name": name_of(feed, nearest), "km": round(km, 1), "stale_decoys": decoys})
             made += 1

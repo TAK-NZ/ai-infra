@@ -41,6 +41,8 @@ export const KB_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/;
 
 /** Name of the ArcGIS credentials secret when bedrockStack.arcgis.secretName is unset (the tak-infra name) */
 export const DEFAULT_ARCGIS_SECRET_NAME = 'tak-arcgis-credentials';
+/** Name of the CloudTAK URL and token secret when bedrockStack.cloudtak.secretName is unset */
+export const DEFAULT_CLOUDTAK_SECRET_NAME = 'tak-cloudtak-feeds';
 
 /** Inference profile of the RELAY agent (Claude Sonnet 5.5, Australia geography) */
 export const DEFAULT_AGENT_MODEL_ID = 'au.anthropic.claude-sonnet-5-5';

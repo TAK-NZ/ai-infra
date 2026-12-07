@@ -133,6 +133,7 @@ The block `bedrockStack` (Bedrock stack settings) is not set in either profile a
 | `bedrockStack.documentsBucket.versioned` | `false` | Versioning of the documents bucket |
 | `bedrockStack.documentsBucket.autoDeleteObjects` | `true` / `false` | Empties the bucket on delete. Needs removal policy `destroy` |
 | `bedrockStack.arcgis.secretName` | unset (`tak-arcgis-credentials`) | Name of the ArcGIS secret |
+| `bedrockStack.cloudtak.secretName` | unset (`tak-cloudtak-feeds`) | Name of the CloudTAK secret of the broadcast feeds tool: JSON with `url` and `token`, placeholders until the operator sets them |
 | `bedrockStack.agentRuntime.enabled` | unset (off) | Creates the RELAY agent as an AgentCore Runtime (`relay_<stackName>`), built from `agent/`. Needs at least one knowledge base. See [roadmap/AGENTCORE-MIGRATION.md](roadmap/AGENTCORE-MIGRATION.md) |
 | `bedrockStack.agentRuntime.modelId` | unset (`au.anthropic.claude-sonnet-5-5`) | Inference profile or model id of the agent. An empty context value counts as unset |
 | `bedrockStack.agentRuntime.knowledgeBaseResults` | unset (8) | Passages the knowledge base search returns, 1 to 100 |
@@ -169,6 +170,7 @@ The block `bedrockStack` (Bedrock stack settings) is not set in either profile a
 | `bedrockStackRemovalPolicy` | `bedrockStack.removalPolicy` |
 | `bedrockDocumentsVersioned`, `bedrockDocumentsAutoDelete` | `bedrockStack.documentsBucket.*` |
 | `bedrockArcgisSecretName` | `bedrockStack.arcgis.secretName` |
+| `bedrockCloudtakSecretName` | `bedrockStack.cloudtak.secretName` |
 | `agentRuntimeEnabled`, `agentRuntimeModelId`, `agentRuntimeKnowledgeBaseResults` | `bedrockStack.agentRuntime.*` |
 | `provisionerEnabled` | `provisioner.enabled` |
 | `provisionerAuthentikTokenSecretArn` | `provisioner.authentikTokenSecretArn` |
@@ -184,7 +186,7 @@ Invalid values (ARNs, host names, counts) fail validation at synth.
 ## **📦 Stack Names and `cdk deploy`**
 With the Bedrock stack enabled, the app holds two stacks. `cdk deploy` and `cdk diff` without a name fail, and `cdk synth` writes the templates to the output directory instead of printing one. Name the stack: `TAK-<stackName>-AiInfra` or `TAK-<stackName>-AiInfraBedrock`. The workflows and `scripts/github/*.sh` do this.
 ## **📤 Exports of the Bedrock Stack**
-Exported as `TAK-<stackName>-AiInfraBedrock-<Name>`: `BedrockRegion`, `BedrockDocumentsBucketName`, `BedrockKmsKeyArn`, `BedrockGeoJsonLambdaArn`, `BedrockArcGisLambdaArn`, `BedrockArcGisSecretArn`, `BedrockKb<Name>Id`, `BedrockKb<Name>DataSourceId`. Nothing imports them. See [ARCHITECTURE.md](ARCHITECTURE.md).
+Exported as `TAK-<stackName>-AiInfraBedrock-<Name>`: `BedrockRegion`, `BedrockDocumentsBucketName`, `BedrockKmsKeyArn`, `BedrockGeoJsonLambdaArn`, `BedrockArcGisLambdaArn`, `BedrockArcGisSecretArn`, `BedrockCloudTakLambdaArn`, `BedrockCloudTakSecretArn`, `BedrockKb<Name>Id`, `BedrockKb<Name>DataSourceId`. Nothing imports them. See [ARCHITECTURE.md](ARCHITECTURE.md).
 ## **🐳 Container Environment**
 
 Set by the stack. Required: `CONFIG_BUCKET`, `CONFIG_KEY`, `SECRET_PREFIX`, `TAK_HOST`, `ENVIRONMENT_NAME`. Optional: `TAK_COT_PORT` (8089), `TAK_ENROLL_PORT` (8446), `TAK_API_PORT` (8443), `TAK_TLS_SERVER_NAME`, `KMS_KEY_ARN`, `LOG_LEVEL` (`info`), `HEARTBEAT_FILE` (`/tmp/ai-infra-heartbeat`).

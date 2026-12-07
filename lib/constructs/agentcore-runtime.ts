@@ -18,10 +18,11 @@ export interface AgentCoreRuntimeProps {
   knowledgeBaseResults?: number;
   geoJsonLambda: lambda.IFunction;
   arcGisLambda: lambda.IFunction;
+  cloudTakLambda: lambda.IFunction;
 }
 
 /**
- * The RELAY agent as an AgentCore Runtime: the container of `agent/` (a Strands agent) with the two tool Lambdas
+ * The RELAY agent as an AgentCore Runtime: the container of `agent/` (a Strands agent) with the three tool Lambdas
  * and the knowledge bases of this stack. The bot calls it with `InvokeAgentRuntime` on the DEFAULT endpoint.
  *
  * The container runs linux/arm64, which is the only platform AgentCore Runtime accepts.
@@ -107,7 +108,7 @@ export class AgentCoreRuntime extends Construct {
     this.role.addToPolicy(new iam.PolicyStatement({
       sid: 'Tools',
       actions: ['lambda:InvokeFunction'],
-      resources: [props.geoJsonLambda.functionArn, props.arcGisLambda.functionArn],
+      resources: [props.geoJsonLambda.functionArn, props.arcGisLambda.functionArn, props.cloudTakLambda.functionArn],
     }));
 
     // AgentCore allows letters, digits and underscores, starting with a letter
@@ -127,6 +128,7 @@ export class AgentCoreRuntime extends Construct {
         KNOWLEDGE_BASE_RESULTS: String(props.knowledgeBaseResults ?? DEFAULT_KNOWLEDGE_BASE_RESULTS),
         GEOJSON_LAMBDA_ARN: props.geoJsonLambda.functionArn,
         ARCGIS_LAMBDA_ARN: props.arcGisLambda.functionArn,
+        CLOUDTAK_LAMBDA_ARN: props.cloudTakLambda.functionArn,
         SESSION_IDLE_SECONDS: String(AGENT_RUNTIME_IDLE_SECONDS),
       },
     });

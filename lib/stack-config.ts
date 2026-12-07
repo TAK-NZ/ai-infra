@@ -71,6 +71,10 @@ export interface ContextEnvironmentConfig {
       /** Name of the Secrets Manager secret holding the ArcGIS credentials. Defaults to 'tak-arcgis-credentials'. */
       secretName?: string;
     };
+    cloudtak?: {
+      /** Name of the Secrets Manager secret holding the CloudTAK URL and API token of the broadcast feeds tool. Defaults to 'tak-cloudtak-feeds'. */
+      secretName?: string;
+    };
     /**
      * The RELAY agent as an AgentCore Runtime. Off when unset. Needs at least one knowledge base.
      */
