@@ -485,6 +485,65 @@ class LocalFeedsTest(unittest.TestCase):
     def test_an_empty_feed_and_a_bad_feed_are_answered_as_text(self):
         self.assertIn("No live vessels (AIS)", self.run_feeds(feed="vessels"))
         self.assertIn("give feed, one of", self.run_feeds(feed="contacts"))
+class CacheCostTest(unittest.TestCase):
+    def cached(self, set_, id_, tools=(), raw=500, write=0, read=0, **kw):
+        record = run(set_, id_, tools=tools, tokens=raw + 1.25 * write + 0.10 * read, **kw)
+        record.update(raw_input_tokens=raw, cache_write_tokens=write, cache_read_tokens=read)
+        return record
+    def test_a_question_that_wrote_and_then_read_costs_the_weighted_tokens(self):
+        # 2 model calls: 600 new tokens, 5,500 written by the first call, 5,500 read by the second: 600 + 6,875 + 550
+        self.assertAlmostEqual(self.cached("kb", "a", ["search_knowledge_base"], raw=600, write=5500, read=5500)["input_tokens"], 8025)
+    def test_the_summary_counts_the_questions_with_a_tool_call_that_read_the_cache(self):
+        runs = [self.cached("kb", "a", ["search_knowledge_base"], write=5000, read=5000), self.cached("kb", "b", ["search_knowledge_base"], write=5000),
+                self.cached("stations", "c", [], write=5000), run("tools", "d", tools=["find_place"], tokens=9000)]
+        summary = prompt_eval.cache_summary(runs)
+        self.assertEqual((summary["loop_runs"], summary["loop_hits"], summary["single_call_runs"], summary["cache_runs"]), (3, 1, 1, 3))
+        self.assertAlmostEqual(summary["cache_write_mean"], 3750)
+        self.assertEqual(prompt_eval.cache_summary([])["loop_runs"], 0)
+    def summary(self, **changes):
+        base = {"kt_tokens": 20000.0, "st_tokens": 15000.0, "gz_tokens": 14000.0, "fd_tokens": 12000.0, "marker_input_tokens": 30000.0, "loop_runs": 100, "loop_hits": 100, "median_seconds": 5.0}
+        base.update(changes)
+        return base
+    def verdicts(self, candidate, baselines=None):
+        return {name: ok for name, ok, _ in prompt_eval.cache_criteria(candidate, baselines or [self.summary(kt_tokens=20000.0), self.summary(kt_tokens=22000.0)])}
+    def test_a_cache_that_cuts_every_set_by_15_percent_and_the_markers_by_30_passes_all_four(self):
+        good = self.summary(kt_tokens=12000.0, st_tokens=11000.0, gz_tokens=10000.0, fd_tokens=9000.0, marker_input_tokens=18000.0)
+        self.assertEqual(self.verdicts(good, [self.summary()]), {"K1": True, "K2": True, "K3": True, "K4": True})
+    def test_each_criterion_can_fail_alone(self):
+        good = dict(kt_tokens=12000.0, st_tokens=11000.0, gz_tokens=10000.0, fd_tokens=9000.0, marker_input_tokens=18000.0)
+        for change, name in (({"st_tokens": 13000.0}, "K1"), ({"fd_tokens": 10500.0}, "K1"), ({"marker_input_tokens": 22000.0}, "K2"), ({"loop_hits": 89}, "K3"), ({"median_seconds": 5.3}, "K4")):
+            failed = [n for n, ok in self.verdicts(self.summary(**{**good, **change}), [self.summary()]).items() if not ok]
+            self.assertEqual(failed, [name], change)
+    def test_only_the_sets_that_both_labels_have_are_compared_and_the_baseline_mean_is_used(self):
+        candidate = self.summary(kt_tokens=16000.0, st_tokens=float("nan"), gz_tokens=float("nan"), fd_tokens=float("nan"), marker_input_tokens=float("nan"))
+        rows = {name: (ok, text) for name, ok, text in prompt_eval.cache_criteria(candidate, [self.summary(kt_tokens=20000.0), self.summary(kt_tokens=22000.0)])}
+        self.assertTrue(rows["K1"][0])
+        self.assertIn("16000 against 21000", rows["K1"][1])
+        self.assertNotIn("K2", rows)
+class ColdStrandsTest(unittest.TestCase):
+    def test_the_first_tool_carries_the_id_of_the_run_and_the_others_are_left_alone(self):
+        import types
+        fake = types.ModuleType("strands")
+        fake.Agent = object
+        fake.tool = lambda fn: fn
+        import sys
+        sys.modules["strands"] = fake
+        try:
+            cold = prompt_eval.ColdStrands("abc123")
+        finally:
+            sys.modules.pop("strands", None)
+        def first():
+            """Search the knowledge base.
+            Args:
+                query: What to look for
+            """
+        def second():
+            """Another tool."""
+        cold.tool(first)
+        cold.tool(second)
+        self.assertTrue(first.__doc__.startswith("Search the knowledge base. [run abc123]\n"))
+        self.assertEqual(second.__doc__, "Another tool.")
+        self.assertIs(cold.Agent, object)
 class ToolEvidenceTest(unittest.TestCase):
     def test_tool_results_are_read_from_the_message_history_in_call_order(self):
         messages = [
