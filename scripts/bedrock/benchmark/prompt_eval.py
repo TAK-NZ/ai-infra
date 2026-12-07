@@ -32,6 +32,7 @@ import threading
 import time
 import unicodedata
 import urllib.parse
+import uuid
 import dataclasses
 import importlib.util
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -49,6 +50,10 @@ FIRE_STATION_ICON = "INF.01.FireStation.png"
 ATTEMPTS = 2
 FEEDS_SNAPSHOT = HERE / "results" / "feeds_snapshot.json"
 FEEDS_LAMBDA = REPO / "lambda" / "cloudtak-feeds" / "index.py"
+# Bedrock prices a token written to the prompt cache (5 minutes) at 1.25 times and a token read from it at 0.1 times a normal input token. The `inputTokens` of the Converse usage leave both out,
+# so the input tokens of a run are counted as inputTokens + 1.25 * written + 0.10 * read ("weighted input tokens"): the same as the plain input tokens when nothing is cached.
+CACHE_WRITE_WEIGHT = 1.25
+CACHE_READ_WEIGHT = 0.10
 LOCAL_FEEDS_ARN = "arn:aws:lambda:local:000000000000:function:cloudtak-feeds-snapshot"
 GAZETTEER_TOLERANCE = 0.01  # degrees, about 1 km: the gazetteer gives a point for a hill or a bay, and a point of a place search for the same name may differ by that much
 ANTARCTIC_LATITUDE = 60.0  # a decimal number with an absolute value from 60 to 90 in an answer is a latitude of the Ross Sea region (New Zealand latitudes stop at 53, longitudes start at 165)
@@ -165,6 +170,18 @@ def local_feeds():
         if not _LOCAL_FEEDS:
             _LOCAL_FEEDS.append(LocalFeeds())
     return _LOCAL_FEEDS[0]
+class ColdStrands:
+    """The strands module with one change for a measurement of the cache with sparse traffic: the description of the first tool carries an id that is unique to the run, so the prefix of the request
+    (tools, system prompt, messages) is in no cache and every question pays for its own cache write. Without it the runs of one measurement would warm the cache for each other."""
+    def __init__(self, nonce):
+        import strands  # noqa: PLC0415
+        self._strands, self._nonce, self._first = strands, nonce, True
+        self.Agent = strands.Agent
+    def tool(self, fn):
+        if self._first:
+            fn.__doc__ = (fn.__doc__ or "").replace("\n", f" [run {self._nonce}]\n", 1)
+            self._first = False
+        return self._strands.tool(fn)
 class RecordingKb:
     """Wraps the knowledge base client of the agent and keeps every passage a run retrieved."""
 
@@ -235,12 +252,16 @@ def ask_once(settings, prompt_text, question):
         session_idle_seconds=1800, max_sessions=200,
         **({"cloudtak_lambda_arn": LOCAL_FEEDS_ARN} if "cloudtak_lambda_arn" in {f.name for f in dataclasses.fields(Config)} and local_feeds() else {}),
     )
-    agent = make_session_factory(config, prompt_text, boto3_module=Boto3Shim(session, recorder))("prompt-eval")
+    cold = ColdStrands(uuid.uuid4().hex) if os.environ.get("BENCH_COLD_CACHE") else None
+    agent = make_session_factory(config, prompt_text, strands=cold, boto3_module=Boto3Shim(session, recorder))("prompt-eval")
     started = time.monotonic()
     answer = agent.ask(question)
+    usage = answer["usage"]
+    written, read = usage.get("cacheWriteInputTokens", 0), usage.get("cacheReadInputTokens", 0)
     return {
         "answer": answer["text"], "tools": answer["tools"], "markers": answer["markers"],
-        "input_tokens": answer["usage"]["inputTokens"], "output_tokens": answer["usage"]["outputTokens"],
+        "input_tokens": usage["inputTokens"] + CACHE_WRITE_WEIGHT * written + CACHE_READ_WEIGHT * read, "output_tokens": usage["outputTokens"],
+        "raw_input_tokens": usage["inputTokens"], "cache_write_tokens": written, "cache_read_tokens": read, "cold_cache": cold is not None,
         "seconds": time.monotonic() - started, "passages": recorder.passages, "tool_results": tool_results_from(getattr(agent.agent, "messages", [])),
     }
 
@@ -407,6 +428,7 @@ def summarize(runs, judgements, uncovered=frozenset()):
         "marker_input_tokens": mean(r["input_tokens"] for r in markers), "marker_searches": mean(searches(r) for r in markers),
         "marker_tool_calls": mean(len(r["tools"]) for r in markers),
         "median_seconds": median(r["seconds"] for r in ok),
+        **cache_summary(runs),
         **station_summary([r for r in runs if r["set"] == "stations"]),
         **gazetteer_summary([r for r in runs if r["set"] == "gazetteer"]),
         **feed_summary([r for r in runs if r["set"] == "feeds"]),
@@ -583,6 +605,43 @@ def feed_summary(runs):
     out["fd_seconds"] = median(r["seconds"] for r in runs if not r["error"])
     out["fd_errors"] = sum(1 for r in runs if r["error"])
     return out
+def cache_summary(runs):
+    """What the prompt cache did: per set the weighted input tokens of a question, and how often a question with a tool call read from the cache."""
+    ok = [r for r in runs if not r["error"] and r.get("input_tokens") is not None]
+    kt = [r for r in ok if r["set"] in ("kb", "tools")]
+    loops = [r for r in ok if r["tools"]]
+    return {
+        "kt_runs": len(kt), "kt_tokens": mean(r["input_tokens"] for r in kt),
+        "raw_tokens": mean(r.get("raw_input_tokens", r["input_tokens"]) for r in ok),
+        "cache_write_mean": mean(r.get("cache_write_tokens", 0) for r in ok), "cache_read_mean": mean(r.get("cache_read_tokens", 0) for r in ok),
+        "cache_runs": sum(1 for r in ok if r.get("cache_write_tokens", 0) or r.get("cache_read_tokens", 0)),
+        "loop_runs": len(loops), "loop_hits": sum(1 for r in loops if r.get("cache_read_tokens", 0) > 0),
+        "single_call_runs": sum(1 for r in ok if not r["tools"]),
+    }
+def known(value):
+    return value is not None and value == value
+def cache_criteria(candidate, baselines):
+    """The criteria K1 to K4 of docs/roadmap/PROMPT-CACHING.md for one label against baseline summaries: (name, pass, text)."""
+    sets = (("kt", "knowledge base and tool questions"), ("st", "station questions"), ("gz", "gazetteer questions"), ("fd", "feed questions"))
+    parts, cuts = [], []
+    for key, name in sets:
+        mine = candidate.get(f"{key}_tokens")
+        theirs = [b[f"{key}_tokens"] for b in baselines if known(b.get(f"{key}_tokens"))]
+        if known(mine) and theirs:
+            cut = 1 - mine / mean(theirs)
+            cuts.append(cut)
+            parts.append(f"{name} {mine:.0f} against {mean(theirs):.0f} ({cut:+.0%})")
+    rows = [("K1", bool(cuts) and all(c >= 0.15 for c in cuts), "weighted input tokens per question: " + "; ".join(parts) + " (each needs -15% or better)")]
+    marker_base = [b["marker_input_tokens"] for b in baselines if known(b.get("marker_input_tokens"))]
+    if known(candidate.get("marker_input_tokens")) and marker_base:
+        cut = 1 - candidate["marker_input_tokens"] / mean(marker_base)
+        rows.append(("K2", cut >= 0.30, f"marker request {candidate['marker_input_tokens']:.0f} against {mean(marker_base):.0f}: {cut:+.0%} (needs -30%)"))
+    hits = candidate["loop_hits"] / candidate["loop_runs"] if candidate.get("loop_runs") else float("nan")
+    rows.append(("K3", known(hits) and hits >= 0.90, f"questions with a tool call that read from the cache {candidate['loop_hits']}/{candidate['loop_runs']} = {hits:.0%} (needs >= 90%)"))
+    seconds = [b["median_seconds"] for b in baselines if known(b.get("median_seconds"))]
+    if seconds:
+        rows.append(("K4", candidate["median_seconds"] <= 1.05 * mean(seconds), f"median {candidate['median_seconds']:.1f}s (baseline {mean(seconds):.1f}s, allows +5%)"))
+    return rows
 def criteria(candidate, baselines):
     """The criteria of docs/roadmap/AGENT-PROMPT-TUNING.md for one candidate against one or more baseline summaries: (number, pass, text).
     Criterion 10 was added after the first round, when the cheaper marker flow turned out to pick the generic icon."""
@@ -837,6 +896,25 @@ def cmd_report(args):
                 continue
             lines += ["", f"Feed criteria for {label} against {', '.join(b for b in baselines if b in feed_labels)}:"]
             rows = feed_criteria(summaries[label], feed_base)
+            lines += [f"  {name}. {'pass' if ok else 'FAIL'}  {text}" for name, ok, text in rows]
+            lines.append(f"  -> {sum(ok for _, ok, _ in rows)} of {len(rows)} pass")
+    cache_labels = [label for label in labels if summaries[label].get("cache_runs")]
+    cost_labels = [label for label in labels if summaries[label].get("kt_runs") or summaries[label].get("st_coordinates_runs") or summaries[label].get("gz_coordinates_runs") or summaries[label].get("fd_count_runs")]
+    if cost_labels:
+        lines += ["", "Cost of a question, weighted input tokens (written x1.25, read x0.10; the raw column is what the API calls inputTokens):",
+                  "| label | knowledge base + tools | stations | gazetteer | feeds | marker request | raw | written | read | questions with a tool call that read the cache | single-call questions |", "|---|" + "---|" * 10]
+        def cell(value):
+            return f"{value:.0f}" if known(value) else "-"
+        for label in cost_labels:
+            s = summaries[label]
+            lines.append(f"| {label} | {cell(s.get('kt_tokens'))} | {cell(s.get('st_tokens'))} | {cell(s.get('gz_tokens'))} | {cell(s.get('fd_tokens'))} | {cell(s.get('marker_input_tokens'))} | {cell(s['raw_tokens'])} "
+                         f"| {cell(s['cache_write_mean'])} | {cell(s['cache_read_mean'])} | {s['loop_hits']}/{s['loop_runs']} | {s['single_call_runs']} |")
+        cache_base = [summaries[label] for label in baselines if label in summaries]
+        for label in cache_labels:
+            if label in baselines or not cache_base:
+                continue
+            lines += ["", f"Cache criteria for {label} against {', '.join(baselines)}:"]
+            rows = cache_criteria(summaries[label], cache_base)
             lines += [f"  {name}. {'pass' if ok else 'FAIL'}  {text}" for name, ok, text in rows]
             lines.append(f"  -> {sum(ok for _, ok, _ in rows)} of {len(rows)} pass")
     text = "\n".join(lines)

@@ -52,7 +52,7 @@ and the station criteria S1 to S7 of [STATION-DIRECTORY-LOOKUP.md](STATION-DIREC
 ## Licence
 The gazetteer is published by Toitū Te Whenua Land Information New Zealand through the LINZ Data Service, where almost all data is under the Creative Commons Attribution 4.0 licence. LINZ asks for the attribution
 "Sourced from the LINZ Data Service and licensed for reuse under the CC BY 4.0 licence". The copy in the knowledge base bucket came from a NEMA folder (`nema-cdem/gaz_csv.csv`), so the licence of this particular extract was not read from a LINZ page. It is assumed to be the licence of the LINZ layer.
-The attribution goes into the tool result and the README with the data. Confirm the licence of the extract before the first release.
+The attribution goes into the tool result and the README with the data. The owner confirmed on 2026-12-07 that the licence covers the extract.
 ## Results
 ### Baseline: the code as shipped (`main`, v1.0.2), two runs of 61 questions, three times each
 | label | coordinates | marker | district | type | dual | ambiguous | Antarctic namesake | invented | runs with a point south of -60 | input tokens per question |
