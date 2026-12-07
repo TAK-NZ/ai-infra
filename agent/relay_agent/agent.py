@@ -126,6 +126,7 @@ def make_session_factory(config: Config, system_prompt: str, *, strands: Any = N
             tool=strands.tool,
             stations=directory,
             gazetteer=gazetteer,
+            cloudtak_lambda_arn=config.cloudtak_lambda_arn,
         )
         model = BedrockModel(model_id=config.model_id, region_name=config.region, temperature=1.0)
         agent = strands.Agent(model=model, system_prompt=system_prompt, tools=tools, callback_handler=None)

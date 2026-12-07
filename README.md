@@ -66,7 +66,7 @@ For Test, with the TAK stack in one region and the Bedrock stack in Sydney, foll
 ### Bedrock Stack (`TAK-<n>-AiInfraBedrock`, in the Bedrock region)
 - **Knowledge Bases** - One per configured name, S3 Vectors storage with Titan embeddings
 - **Documents Bucket and KMS Key** - The knowledge base documents, in the same region as the knowledge base
-- **Action Lambdas** - GeoJSON query and ArcGIS geocode and routing, with the ArcGIS credentials secret
+- **Action Lambdas** - GeoJSON query, ArcGIS geocode and routing and the live broadcast feeds of CloudTAK, with the ArcGIS and CloudTAK secrets
 - **Agent** - The RELAY agent runs in an AgentCore Runtime (`agent/`, a Strands agent), created by CDK when `bedrockStack.agentRuntime.enabled` is true ([migration record](docs/roadmap/AGENTCORE-MIGRATION.md)). Bedrock Agents Classic is retired
 
 The Bedrock stack exists when `bedrock.region` differs from the TAK region, or is the same and `bedrockStack.allowSameRegion` is true. Demo's resources moved here from [tak-infra](https://github.com/TAK-NZ/tak-infra) on 2026-12-05 ([plan and log](docs/roadmap/DEMO-BEDROCK-MIGRATION.md)).
@@ -203,7 +203,7 @@ npm run deploy:dev -- TAK-Demo-AiInfraBedrock --context bedrockStackEnabled=true
 ## Security Features
 
 ### Enterprise-Grade Security
-- **🔑 KMS Encryption** - Bot secrets and the Bedrock documents, vectors and ArcGIS secret are encrypted with customer-managed keys
+- **🔑 KMS Encryption** - Bot secrets and the Bedrock documents, vectors and the ArcGIS and CloudTAK secrets are encrypted with customer-managed keys
 - **🛡 Network Security** - The bot task has no ingress and no public IP; egress is limited to the TAK Server ports, HTTPS and DNS
 - **🔒 IAM Policies** - Least-privilege roles; the bot reads only its own secrets and invokes only the agents and knowledge bases on the allow-list
 - **📋 Certificate Identity** - Each bot has its own certificate and callsign; the server certificate is verified against the enrollment CA chain

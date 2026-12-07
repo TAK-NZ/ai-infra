@@ -87,6 +87,8 @@ export interface BedrockOutputsConfig {
   geoJsonLambdaArn: string;
   arcGisLambdaArn: string;
   arcGisSecretArn: string;
+  cloudTakLambdaArn: string;
+  cloudTakSecretArn: string;
   knowledgeBases: BedrockKnowledgeBaseOutput[];
   /** Set when bedrockStack.agentRuntime is enabled */
   agentRuntime?: { arn: string; id: string };
@@ -108,7 +110,7 @@ export function registerBedrockOutputs(config: BedrockOutputsConfig): void {
     config.documentsBucketName,
     'Documents bucket of the knowledge bases (source documents under bedrock-kb/<name>/)'
   );
-  output('BedrockKmsKeyArn', config.kmsKeyArn, 'KMS key of the documents bucket and the ArcGIS credentials secret');
+  output('BedrockKmsKeyArn', config.kmsKeyArn, 'KMS key of the documents bucket and the ArcGIS and CloudTAK secrets');
   output('BedrockGeoJsonLambdaArn', config.geoJsonLambdaArn, 'Bedrock Agent GeoJSON query Lambda ARN');
   output('BedrockArcGisLambdaArn', config.arcGisLambdaArn, 'Bedrock Agent ArcGIS geocode Lambda ARN');
   output(
@@ -117,6 +119,12 @@ export function registerBedrockOutputs(config: BedrockOutputsConfig): void {
     'ArcGIS credentials secret ARN (created with placeholder values: set the real clientId and clientSecret after the first deploy)'
   );
 
+  output('BedrockCloudTakLambdaArn', config.cloudTakLambdaArn, 'Bedrock Agent CloudTAK broadcast feeds Lambda ARN');
+  output(
+    'BedrockCloudTakSecretArn',
+    config.cloudTakSecretArn,
+    'CloudTAK URL and API token secret ARN (created with placeholder values: set the real url and token after the first deploy)'
+  );
   if (config.agentRuntime) {
     output(
       'BedrockAgentRuntimeArn',

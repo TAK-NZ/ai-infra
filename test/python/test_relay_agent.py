@@ -153,7 +153,7 @@ class BuildToolsTest(unittest.TestCase):
         }
 
     def test_the_tools_of_the_agent(self):
-        self.assertEqual(set(self.tools), {"search_knowledge_base", "find_fire_station", "find_place_name", "query_geojson", "find_place", "route_between", "reverse_geocode", "create_tak_map_marker"})
+        self.assertEqual(set(self.tools), {"search_knowledge_base", "find_fire_station", "find_place_name", "query_broadcast_feeds", "query_geojson", "find_place", "route_between", "reverse_geocode", "create_tak_map_marker"})
 
     def test_every_tool_has_a_description_with_its_arguments_for_the_model(self):
         for name, fn in self.tools.items():
@@ -280,6 +280,52 @@ class FindPlaceNameToolTest(unittest.TestCase):
         self.assertIn("do not pick one", gazetteer_doc)
         self.assertIn("Not for streets, buildings, businesses, airports or addresses (use find_place)", gazetteer_doc)
         self.assertIn("Use find_place_name for natural features and localities", place_doc)
+CLOUDTAK_ARN = "arn:aws:lambda:ap-southeast-2:1:function:cloudtak"
+class QueryBroadcastFeedsToolTest(unittest.TestCase):
+    def tools(self, arn=CLOUDTAK_ARN, invocation=None):
+        invocation = invocation or Invocation()
+        self.lam = FakeLambda("5 live aircraft")
+        built = build_tools(
+            lambda_client=self.lam, kb_client=FakeKnowledgeBases({}), knowledge_base_ids=["KB"], knowledge_base_results=8,
+            geojson_lambda_arn=GEOJSON_ARN, arcgis_lambda_arn=ARCGIS_ARN, current=lambda: invocation, tool=lambda fn: fn, cloudtak_lambda_arn=arn,
+        )
+        return {fn.__name__: fn for fn in built}, invocation
+    def test_calls_the_cloudtak_lambda_with_the_feed_and_the_position_and_counts_as_a_tool_call(self):
+        tools, invocation = self.tools()
+        self.assertEqual(tools["query_broadcast_feeds"](feed="aircraft", lat="-41.2", lon="174.7", radius_km="50"), "5 live aircraft")
+        self.assertEqual(invocation.tools_used, ["query_broadcast_feeds"])
+        name, event = self.lam.calls[0]
+        self.assertEqual(name, CLOUDTAK_ARN)
+        self.assertEqual(event["function"], "query_broadcast_feeds")
+        self.assertEqual({p["name"]: p["value"] for p in event["parameters"]}, {"feed": "aircraft", "lat": "-41.2", "lon": "174.7", "radius_km": "50"})
+    def test_leaves_out_what_the_model_did_not_give(self):
+        tools, _ = self.tools()
+        tools["query_broadcast_feeds"](feed="weather_warnings", filter_text="warning")
+        _, event = self.lam.calls[0]
+        self.assertEqual({p["name"]: p["value"] for p in event["parameters"]}, {"feed": "weather_warnings", "filter_text": "warning"})
+    def test_without_the_arn_it_says_so_and_the_call_limit_applies(self):
+        tools, _ = self.tools(arn="")
+        self.assertIn("not configured", tools["query_broadcast_feeds"](feed="aircraft"))
+        tools, _ = self.tools()
+        for _ in range(MAX_TOOL_CALLS):
+            tools["query_broadcast_feeds"](feed="aircraft")
+        self.assertIn("too many tool calls", tools["query_broadcast_feeds"](feed="aircraft"))
+    def test_the_description_names_the_feeds_and_says_it_holds_no_people(self):
+        tools, _ = self.tools()
+        doc = tools["query_broadcast_feeds"].__doc__
+        self.assertIn("Args:", doc)
+        for feed in ("aircraft", "vessels", "weather_warnings", "emergency_alerts", "avalanche", "flood_forecast", "fire_detections"):
+            self.assertIn(feed, doc)
+        self.assertIn("Holds no people or TAK users", doc)
+    def test_the_environment_of_the_runtime_gives_the_arn(self):
+        self.assertEqual(Config.from_env({"AWS_REGION": "ap-southeast-2", "CLOUDTAK_LAMBDA_ARN": CLOUDTAK_ARN}).cloudtak_lambda_arn, CLOUDTAK_ARN)
+        self.assertEqual(Config.from_env({"AWS_REGION": "ap-southeast-2"}).cloudtak_lambda_arn, "")
+    def test_the_prompt_sends_feed_questions_here_and_keeps_geonet_and_road_events_with_the_geojson_tool(self):
+        with open(os.path.join(ROOT, "agent", "system_prompt.txt"), encoding="utf-8") as handle:
+            prompt = handle.read()
+        self.assertIn("you MUST call query_broadcast_feeds", prompt)
+        self.assertIn("never say where users or contacts are", prompt)
+        self.assertIn("stay with query_geojson", prompt)
 class SessionStoreTest(unittest.TestCase):
     def test_reuses_a_session_and_keeps_sessions_apart(self):
         made = []

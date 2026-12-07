@@ -81,6 +81,10 @@ export function applyContextOverrides(
         ...base?.arcgis,
         secretName: stringOrUndefined(app.node.tryGetContext('bedrockArcgisSecretName')) ?? base?.arcgis?.secretName,
       },
+      cloudtak: {
+        ...base?.cloudtak,
+        secretName: stringOrUndefined(app.node.tryGetContext('bedrockCloudtakSecretName')) ?? base?.cloudtak?.secretName,
+      },
     },
   };
 }

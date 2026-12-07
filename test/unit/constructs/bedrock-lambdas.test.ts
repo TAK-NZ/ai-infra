@@ -5,6 +5,7 @@ import { RemovalPolicy, Stack } from 'aws-cdk-lib';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { BedrockArcGisLambda } from '../../../lib/constructs/bedrock-arcgis-lambda';
+import { BedrockCloudTakLambda } from '../../../lib/constructs/bedrock-cloudtak-lambda';
 import { BedrockGeoJsonLambda } from '../../../lib/constructs/bedrock-geojson-lambda';
 import { CDKTestHelper } from '../../__helpers__/cdk-test-utils';
 
@@ -86,5 +87,45 @@ describe('BedrockArcGisLambda construct', () => {
         ]),
       },
     });
+  });
+});
+
+describe('BedrockCloudTakLambda construct', () => {
+  test('creates a python3.12 function with 45 s timeout, 512 MB and the secret ARN', () => {
+    const { stack, key } = newStack();
+    new BedrockCloudTakLambda(stack, 'CloudTak', { kmsKey: key });
+    Template.fromStack(stack).hasResourceProperties('AWS::Lambda::Function', {
+      Runtime: 'python3.12',
+      Handler: 'index.handler',
+      Timeout: 45,
+      MemorySize: 512,
+      Environment: { Variables: { CLOUDTAK_SECRET_ARN: Match.anyValue() } },
+    });
+  });
+  test('has no resource policy: the runtime role invokes it with its own permission', () => {
+    const { stack, key } = newStack();
+    new BedrockCloudTakLambda(stack, 'CloudTak', { kmsKey: key });
+    Template.fromStack(stack).resourceCountIs('AWS::Lambda::Permission', 0);
+  });
+  test('creates the secret with a placeholder and no feeds, encrypted with the given key, under the default or the given name', () => {
+    const { stack, key } = newStack();
+    new BedrockCloudTakLambda(stack, 'CloudTak', { kmsKey: key });
+    new BedrockCloudTakLambda(stack, 'Other', { kmsKey: key, secretName: 'my-cloudtak', removalPolicy: RemovalPolicy.RETAIN });
+    const template = Template.fromStack(stack);
+    template.hasResourceProperties('AWS::SecretsManager::Secret', {
+      Name: 'tak-cloudtak-feeds',
+      KmsKeyId: { 'Fn::GetAtt': [Match.stringLikeRegexp('^Key'), 'Arn'] },
+      GenerateSecretString: Match.absent(),
+    });
+    template.hasResource('AWS::SecretsManager::Secret', { Properties: { Name: 'my-cloudtak' }, DeletionPolicy: 'Retain', UpdateReplacePolicy: 'Retain' });
+    expect(JSON.stringify(template.toJSON())).toContain('{"url":"REPLACE_ME","feeds":{}}'.replace(/"/g, '\\"'));
+  });
+  test('lets the function read the secret and decrypt with the key, and nothing else', () => {
+    const { stack, key } = newStack();
+    new BedrockCloudTakLambda(stack, 'CloudTak', { kmsKey: key });
+    const policies = Object.values(Template.fromStack(stack).findResources('AWS::IAM::Policy'));
+    const actions = policies.flatMap((p) => (p.Properties.PolicyDocument.Statement as Array<{ Action: string | string[] }>).flatMap((s) => (Array.isArray(s.Action) ? s.Action : [s.Action])));
+    expect(actions).toEqual(expect.arrayContaining(['secretsmanager:GetSecretValue', 'kms:Decrypt']));
+    expect(actions.filter((a) => a.startsWith('secretsmanager:') && a !== 'secretsmanager:GetSecretValue' && a !== 'secretsmanager:DescribeSecret')).toEqual([]);
   });
 });

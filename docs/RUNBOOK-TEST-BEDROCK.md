@@ -29,6 +29,16 @@ aws secretsmanager put-secret-value --region ap-southeast-2 \
   --secret-id tak-arcgis-credentials \
   --secret-string '{"clientId":"...","clientSecret":"..."}'
 ```
+### The CloudTAK secret of the broadcast feeds tool
+`query_broadcast_feeds` reads the broadcast channels of the CloudTAK of the environment with one CloudTAK connection token per feed, so a token reaches one feed and no token of a person or an administrator is in AWS. A CloudTAK system administrator makes the tokens once per environment with `scripts/bedrock/create-cloudtak-feed-tokens.py`: it finds the connection of each feed, checks that its `Broadcast - ...` channel exists, creates a token without permissions, tries it on its connection and writes `{"url", "feeds": {feed: {"connection", "token"}}}` to the secret. Tokens are never printed, the administrator token comes from the environment.
+```bash
+CLOUDTAK_URL=https://map.example.com CLOUDTAK_ADMIN_TOKEN='etl.<jwt>' \
+  python3 scripts/bedrock/create-cloudtak-feed-tokens.py --secret-id tak-cloudtak-feeds --region ap-southeast-2 --dry-run
+CLOUDTAK_URL=https://map.example.com CLOUDTAK_ADMIN_TOKEN='etl.<jwt>' \
+  python3 scripts/bedrock/create-cloudtak-feed-tokens.py --secret-id tak-cloudtak-feeds --region ap-southeast-2
+```
+Run it again to fill in a feed that was missing: a token that still works is kept. `--revoke-old` deletes the older `relay-feeds-*` tokens of a feed that got a new one. Until the secret is set, the tool answers that the feeds are not set up and the rest of the agent is not affected. Check it with `scripts/bedrock/check-runtime.py` and "How many aircraft are being tracked right now?".
+A connection token is not read-only in CloudTAK (the routes that change a connection accept it), which is why there is one per feed and why the Lambda only ever sends GET requests.
 ## 3. Sync the documents
 The source is the TAK Images bucket of BaseInfra in `us-west-2`. Run a dry run first.
 ```bash

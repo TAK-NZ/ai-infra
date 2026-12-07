@@ -140,6 +140,7 @@ def build_tools(
     tool: Callable[[Callable], Callable],
     stations: Optional[StationDirectory] = None,
     gazetteer: Optional[Gazetteer] = None,
+    cloudtak_lambda_arn: str = "",
 ) -> list[Callable]:
     """The tools of one agent. `current` returns the invocation that is running now."""
 
@@ -188,6 +189,19 @@ def build_tools(
         if gazetteer is None:
             return "Error: the place name gazetteer is not available. Use find_place for the position of the place."
         return gazetteer.lookup(name=name, land_district=land_district, feature_type=feature_type)
+    def query_broadcast_feeds(feed: str, lat: Optional[str] = None, lon: Optional[str] = None, radius_km: Optional[str] = None, filter_text: Optional[str] = None) -> str:
+        """Live data of the TAK.NZ broadcast channels, the same as on the TAK map: aircraft, vessels, MetService weather warnings, Emergency Mobile Alerts, avalanche ratings, flood forecasts and fire detections. Returns the live features only, with their count; nearest first when lat and lon are given. Holds no people or TAK users.
+        Args:
+            feed: aircraft, vessels, weather_warnings, emergency_alerts, avalanche, flood_forecast or fire_detections
+            lat: Latitude of the user or of a place, to get the nearest first
+            lon: Longitude
+            radius_km: Only features within this distance of lat and lon; 0 keeps only the alert areas that contain the position
+            filter_text: Words to find in titles, areas or vessel names, for example 'warning' or 'Canterbury'
+        """
+        refused = counted("query_broadcast_feeds")
+        return refused or invoke_action_lambda(
+            lambda_client, cloudtak_lambda_arn, "query_broadcast_feeds", {"feed": feed, "lat": lat, "lon": lon, "radius_km": radius_km, "filter_text": filter_text}
+        )
     def query_geojson(url: str, lat: Optional[str] = None, lon: Optional[str] = None, radius_km: Optional[str] = None, filter_text: Optional[str] = None) -> str:
         # The description holds the known sources, so it is set below as the docstring
         refused = counted("query_geojson")
@@ -251,4 +265,4 @@ def build_tools(
         "    radius_km: Search radius in km (default 50)\n"
         "    filter_text: Keyword to filter features by property values\n"
     )
-    return [tool(fn) for fn in (search_knowledge_base, find_fire_station, find_place_name, query_geojson, find_place, route_between, reverse_geocode, create_tak_map_marker)]
+    return [tool(fn) for fn in (search_knowledge_base, find_fire_station, find_place_name, query_broadcast_feeds, query_geojson, find_place, route_between, reverse_geocode, create_tak_map_marker)]

@@ -111,6 +111,11 @@ describe('validateBedrockStackConfig', () => {
     expect(() => validateBedrockStackConfig(withStack({ arcgis: { secretName: '' } }))).toThrow(/secretName/);
     expect(() => validateBedrockStackConfig(withStack({ arcgis: { secretName: 'tak/arcgis-credentials' } }))).not.toThrow();
   });
+  it('rejects a bad CloudTAK secret name', () => {
+    expect(() => validateBedrockStackConfig(withStack({ cloudtak: { secretName: 'has space' } }))).toThrow(/bedrockStack.cloudtak.secretName/);
+    expect(() => validateBedrockStackConfig(withStack({ cloudtak: { secretName: '' } }))).toThrow(/bedrockStack.cloudtak.secretName/);
+    expect(() => validateBedrockStackConfig(withStack({ cloudtak: { secretName: 'tak/cloudtak-feeds' } }))).not.toThrow();
+  });
 
   it('rejects an enabled stack in Auckland or without a valid region', () => {
     expect(() =>
