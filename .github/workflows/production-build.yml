@@ -28,7 +28,8 @@ permissions:
 
 jobs:
   build-images:
-    runs-on: ubuntu-latest
+    # The image is linux/arm64 (Fargate). A native arm runner builds it without emulation, as deploy-demo does for the agent image.
+    runs-on: ubuntu-24.04-arm
     environment: production
     outputs:
       bot-tag: ${{ steps.tags.outputs.bot-tag }}
@@ -92,15 +93,9 @@ jobs:
             docker login --username AWS --password-stdin \
             ${{ steps.tags.outputs.ecr-repo-uri }}
       
-      # The runtime stage is the target platform (linux/arm64) and runs no commands, so QEMU
-      # is only needed for buildx to accept an arm64 target on the amd64 runner.
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
-        with:
-          platforms: arm64
 
       # buildx is required: the Dockerfile pins its builder stage with --platform=$BUILDPLATFORM,
-      # which is only populated by BuildKit.
+      # which is only populated by BuildKit. On the arm runner the build and target platforms are the same.
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 

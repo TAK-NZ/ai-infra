@@ -125,7 +125,7 @@ The first tag creates the Bedrock stack with an empty `bedrock.agentRuntimeIds` 
 1. Checkout repository code
 2. Find the BaseInfra artifacts repository from the `EcrArtifactsRepoArnOutput` stack output
 3. Skip the build when the image tag already exists
-4. Build `docker/ai-infra/Dockerfile` for `linux/arm64` with buildx and QEMU
+4. Build `docker/ai-infra/Dockerfile` for `linux/arm64` with buildx, on a native arm runner (`ubuntu-24.04-arm`, no emulation)
 5. Push the image to ECR
 6. Deploy using the pre-built image
 
@@ -190,7 +190,7 @@ Tag v* → Unit tests → Build image → Bootstrap regions → Validate change 
 | Issue | Cause | Fix |
 |-------|-------|-----|
 | ECR repository ARN not found | BaseInfra stack name differs from `DEMO_STACK_NAME` or `PROD_STACK_NAME` | Check the variable against the BaseInfra stack name |
-| Image build fails on `--platform` | buildx not set up | The workflows set up QEMU and buildx; run the build locally with `docker buildx` to reproduce |
+| Image build fails on `--platform` | buildx not set up | The workflows set up buildx on an arm runner; run the build locally with `docker buildx` to reproduce (on an x86 machine it needs QEMU) |
 | "Breaking changes detected" in Validate Change Set | The deploy would delete a resource | Review it. If it is intended, add the logical ID to `.github/accepted-deletes.txt` in a pull request |
 | Stack in `ROLLBACK_COMPLETE` | A first deploy failed | Delete the stack, then deploy again |
 | Deploy of two stacks fails with "specify which stacks" | `cdk deploy` without a stack name | The workflows pass the stack names; do the same locally |
