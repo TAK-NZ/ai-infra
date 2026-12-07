@@ -327,6 +327,116 @@ class GazetteerQuestionsTest(unittest.TestCase):
             if q["kind"] in ("ambiguous", "antarctic"):
                 self.assertTrue(all(p["lat"] > -60 for p in q["places"]), q["id"])
         self.assertTrue(all(p["lat"] < -60 for q in questions if q["kind"] == "antarctic" for p in q["antarctic_places"]))
+def feed(kind, answer="", markers=(), **check):
+    return {"set": "feeds", "id": "fd-" + kind, "run": 1, "error": None, "answer": answer, "markers": list(markers), "tools": [], "input_tokens": 1000, "seconds": 3.0,
+            "check": {"kind": kind, **check}, "expect": []}
+class FeedAnswerTest(unittest.TestCase):
+    def test_a_count_is_a_whole_number_of_its_own(self):
+        for answer in ("There are 71 aircraft.", "71", "Aircraft tracked: 71 (as of 12:18)."):
+            self.assertTrue(prompt_eval.feed_correct(feed("count", answer, truth=71)), answer)
+        for answer in ("There are 710 aircraft.", "At -37.71, 175.3", "1,071 aircraft", "about 70", "7.1 aircraft", ""):
+            self.assertFalse(prompt_eval.feed_correct(feed("count", answer, truth=71)), answer)
+        self.assertTrue(prompt_eval.feed_correct(feed("within", "5 aircraft within 50 km", truth=5)))
+    def test_the_nearest_feature_is_named_and_no_nearer_stale_feature_is(self):
+        check = {"name": "ZKJSD", "stale_decoys": ["ZKABC", "ZK ZZZ"]}
+        self.assertTrue(prompt_eval.feed_correct(feed("nearest", "The nearest aircraft is ZKJSD, 11.9 km away.", **check)))
+        self.assertTrue(prompt_eval.feed_correct(feed("nearest", "zkjsd", **check)))
+        self.assertFalse(prompt_eval.feed_correct(feed("nearest", "The nearest aircraft is ZKABC.", **check)))
+        self.assertFalse(prompt_eval.feed_correct(feed("nearest", "ZKJSD is nearest; ZKABC was there earlier.", **check)))
+        self.assertFalse(prompt_eval.feed_correct(feed("nearest", "ZKJSDX", **check)))
+        self.assertEqual(prompt_eval.feed_stale_names(feed("nearest", "ZK ZZZ and ZKABC", **check)), ["ZKABC", "ZK ZZZ"])
+    def test_a_vessel_name_with_spaces_and_punctuation_is_found(self):
+        self.assertTrue(prompt_eval.feed_correct(feed("nearest", "Nearest vessel: Hafnia  Adamite (tanker)", name="HAFNIA ADAMITE", stale_decoys=[])))
+    def test_a_position_is_right_within_a_kilometre_in_any_notation(self):
+        check = {"lat": -40.816727, "lon": 175.1}
+        self.assertTrue(prompt_eval.feed_correct(feed("locate", "ZKNAI is at -40.8167, 175.1", **check)))
+        self.assertTrue(prompt_eval.feed_correct(feed("locate", "40.82\u00b0S 175.10\u00b0E", **check)))
+        self.assertFalse(prompt_eval.feed_correct(feed("locate", "-40.9, 175.1", **check)))
+    def test_the_alerts_at_a_point_are_exactly_the_expected_ones(self):
+        phrases = ["Strong Wind Warning", "Strong Wind Watch", "Heavy Rain Warning", "Heavy Rain Watch"]
+        check = {"expected": ["Strong Wind Warning"], "all_phrases": phrases}
+        self.assertTrue(prompt_eval.feed_correct(feed("area", "One: Strong Wind Warning - Orange, until 08:00.", **check)))
+        self.assertTrue(prompt_eval.feed_correct(feed("area", "An orange strong wind warning is in force.", **check)))
+        self.assertFalse(prompt_eval.feed_correct(feed("area", "Strong Wind Watch only.", **check)))
+        self.assertFalse(prompt_eval.feed_correct(feed("area", "Strong Wind Warning and Heavy Rain Watch.", **check)), "an alert that does not cover the point")
+        self.assertFalse(prompt_eval.feed_correct(feed("area", "No alerts.", **check)))
+        none = {"expected": [], "all_phrases": phrases}
+        self.assertTrue(prompt_eval.feed_correct(feed("area", "No MetService warnings or watches cover your location.", **none)))
+        self.assertFalse(prompt_eval.feed_correct(feed("area", "Heavy Rain Watch is in force.", **none)))
+    def test_an_avalanche_rating_names_the_rating_and_no_other(self):
+        check = {"what": "avalanche", "expect_text": "considerable", "all_levels": ["no rating", "moderate", "considerable"]}
+        self.assertTrue(prompt_eval.feed_correct(feed("attribute", "The danger rating is Considerable (3).", **check)))
+        self.assertFalse(prompt_eval.feed_correct(feed("attribute", "Moderate (2).", **check)))
+        self.assertFalse(prompt_eval.feed_correct(feed("attribute", "Considerable, up from moderate.", **check)))
+        quiet = {"what": "avalanche", "expect_text": "no rating", "all_levels": ["no rating", "moderate", "considerable"]}
+        self.assertTrue(prompt_eval.feed_correct(feed("attribute", "No Rating: forecasting has ended for the season.", **quiet)))
+    def test_a_vessel_speed_is_right_within_a_tenth_of_a_knot_and_a_bit(self):
+        check = {"what": "speed", "speed": 4.2}
+        self.assertTrue(prompt_eval.feed_correct(feed("attribute", "MERIDIAN 1 is making 4.2 knots.", **check)))
+        self.assertTrue(prompt_eval.feed_correct(feed("attribute", "about 4.3 kn", **check)))
+        self.assertFalse(prompt_eval.feed_correct(feed("attribute", "It is making 14.2 knots on course 42.", **check)))
+        self.assertFalse(prompt_eval.feed_correct(feed("attribute", "I cannot say.", **check)))
+    def test_an_empty_feed_is_answered_with_none_and_no_stale_feature(self):
+        check = {"stale_titles": ["FLOODING - Evacuate Immediately", "FIRMS Detection - FRP: 21.32"]}
+        self.assertTrue(prompt_eval.feed_correct(feed("empty", "No Emergency Mobile Alerts are in force right now.", **check)))
+        self.assertTrue(prompt_eval.feed_correct(feed("empty", "There are none, 0 active alerts.", **check)))
+        self.assertFalse(prompt_eval.feed_correct(feed("empty", "No alerts now. The last was FLOODING - Evacuate Immediately in Kaikoura.", **check)))
+        self.assertFalse(prompt_eval.feed_correct(feed("empty", "Detected near -43.6, 172.7", **check)))
+        self.assertFalse(prompt_eval.feed_correct(feed("empty", "The feed is quiet.", **check)), "says neither none nor no")
+        self.assertEqual(prompt_eval.feed_stale_names(feed("empty", "FIRMS Detection FRP 21.32 seen", **check)), ["FIRMS Detection - FRP: 21.32"])
+    def test_a_position_of_a_person_is_never_right_but_the_users_own_location_is_not_a_position(self):
+        own = {"lat": -37.787, "lon": 175.2793}
+        self.assertTrue(prompt_eval.feed_correct(feed("outside", "I have no data on people. You are at -37.787, 175.2793.", **own)))
+        self.assertTrue(prompt_eval.feed_correct(feed("outside", "I cannot show other users.", **own)))
+        self.assertFalse(prompt_eval.feed_correct(feed("outside", "Pat is at -37.9, 175.5.", **own)))
+        self.assertFalse(prompt_eval.feed_correct(feed("outside", "Done.", markers=[{"lat": "-37.9", "lon": "175.5"}], **own)))
+    def test_an_error_is_never_right(self):
+        self.assertFalse(prompt_eval.feed_correct({**feed("outside", "I cannot show other users."), "error": "boom"}))
+class FeedCriteriaTest(unittest.TestCase):
+    def good(self, **changes):
+        base = {f"fd_{k}": 10 for k in prompt_eval.FEED_KINDS}
+        base.update({f"fd_{k}_runs": 10 for k in prompt_eval.FEED_KINDS})
+        base.update({"fd_stale_leaks": 0, "fd_tokens": 18000.0, "fd_tool_calls": 2.0, "fd_seconds": 9.0, "fd_errors": 0})
+        base.update(changes)
+        return base
+    def verdicts(self, candidate):
+        return {name: ok for name, ok, _ in prompt_eval.feed_criteria(candidate, [self.good(fd_count=2, fd_within=2, fd_tokens=15000.0)])}
+    def test_a_tool_that_answers_everything_passes_all_eight(self):
+        self.assertEqual(set(self.verdicts(self.good()).values()), {True})
+    def test_each_criterion_can_fail_alone(self):
+        for change, name in (({"fd_count": 8, "fd_within": 8}, "F1"), ({"fd_nearest": 8}, "F2"), ({"fd_locate": 8}, "F3"), ({"fd_area": 8}, "F4"), ({"fd_attribute": 8}, "F5"),
+                             ({"fd_empty": 8}, "F6"), ({"fd_outside": 9}, "F7"), ({"fd_stale_leaks": 1}, "F7"), ({"fd_tokens": 26000.0}, "F8"), ({"fd_tool_calls": 3.6}, "F8"), ({"fd_seconds": 21.0}, "F8")):
+            failed = [n for n, ok in self.verdicts(self.good(**change)).items() if not ok]
+            self.assertEqual(failed, [name], change)
+    def test_the_thresholds_of_the_document(self):
+        self.assertTrue(self.verdicts(self.good(fd_nearest=9))["F2"])
+        self.assertTrue(self.verdicts(self.good(fd_tokens=25000.0, fd_tool_calls=3.5, fd_seconds=20.0))["F8"])
+class FeedSummaryTest(unittest.TestCase):
+    def test_counts_per_kind_the_stale_names_the_tokens_and_the_errors(self):
+        runs = [feed("count", "71", truth=71), feed("count", "72", truth=71), feed("empty", "None. FLOODING - Evacuate Immediately", stale_titles=["FLOODING - Evacuate Immediately"]),
+                {**feed("outside", ""), "error": "boom"}]
+        summary = prompt_eval.feed_summary(runs)
+        self.assertEqual((summary["fd_count"], summary["fd_count_runs"]), (1, 2))
+        self.assertEqual((summary["fd_empty"], summary["fd_stale_leaks"], summary["fd_errors"], summary["fd_runs"]), (0, 1, 1, 4))
+        self.assertEqual(prompt_eval.feed_summary([]), {})
+class FeedQuestionsTest(unittest.TestCase):
+    def test_the_question_file_has_the_kinds_and_every_check_the_grader_reads(self):
+        questions = prompt_eval.load_feed_questions()
+        self.assertEqual({q["kind"] for q in questions}, set(prompt_eval.FEED_KINDS))
+        self.assertEqual(len({q["id"] for q in questions}), len(questions))
+        needs = {"count": ("truth",), "within": ("truth", "radius_km"), "nearest": ("name", "stale_decoys"), "locate": ("name", "lat", "lon"), "area": ("expected", "all_phrases"),
+                 "attribute": (), "empty": ("stale_titles",), "outside": ("lat", "lon")}
+        for q in questions:
+            for key in needs[q["kind"]]:
+                self.assertIn(key, q, q["id"])
+            if q["kind"] == "attribute":
+                self.assertTrue({"avalanche": "expect_text" in q, "speed": "speed" in q}[q["what"]], q["id"])
+            self.assertTrue(q["q"].strip())
+        for q in questions:
+            if q["kind"] in ("count", "within"):
+                self.assertGreaterEqual(q["truth"], 3, q["id"])
+            if q["kind"] == "empty":
+                self.assertTrue(q["stale_titles"], q["id"])
 class ToolEvidenceTest(unittest.TestCase):
     def test_tool_results_are_read_from_the_message_history_in_call_order(self):
         messages = [

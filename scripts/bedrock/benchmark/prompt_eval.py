@@ -91,6 +91,9 @@ def load_station_questions():
 def load_gazetteer_questions():
     """Questions about the LINZ NZ Gazetteer (make_gazetteer_questions.py), each with what the answer is checked against."""
     return json.loads((HERE / "gazetteer_questions.json").read_text(encoding="utf-8"))["questions"]
+def load_feed_questions():
+    """Questions about the broadcast feeds of CloudTAK (make_feed_questions.py), each with what the answer is checked against."""
+    return json.loads((HERE / "feed_questions.json").read_text(encoding="utf-8"))["questions"]
 def directory_path():
     """The fire station directory: agent/data/ once the lookup tool carries it, scripts/bedrock/ (the knowledge base source copy) before."""
     for path in (REPO / "agent" / "data" / "fire_stations.txt", REPO / "scripts" / "bedrock" / "fire_stations.txt"):
@@ -350,6 +353,7 @@ def summarize(runs, judgements, uncovered=frozenset()):
         "median_seconds": median(r["seconds"] for r in ok),
         **station_summary([r for r in runs if r["set"] == "stations"]),
         **gazetteer_summary([r for r in runs if r["set"] == "gazetteer"]),
+        **feed_summary([r for r in runs if r["set"] == "feeds"]),
     }
 
 
@@ -451,6 +455,67 @@ def gazetteer_summary(runs):
     out["gz_searches"] = mean(searches(r) for r in runs)
     out["gz_errors"] = sum(1 for r in runs if r["error"])
     return out
+FEED_KINDS = ("count", "within", "nearest", "locate", "area", "attribute", "empty", "outside")
+NO_ALERT = re.compile(r"\b(no|none|not any|nothing|zero|isn't any|aren't any|0)\b", re.IGNORECASE)
+def whole_number(text, number):
+    """Is this integer in the text as a number of its own: not part of a decimal, a longer number or a coordinate?"""
+    return re.search(r"(?<![\d.,\-])" + re.escape(str(number)) + r"(?![\d]|\.\d|,\d)", text or "") is not None
+def phrase_in(text, phrase):
+    """The words of a phrase in this order with any punctuation between them, case and macrons aside; 'orange' may come first (Strong Wind Warning - Orange / Orange Strong Wind Warning)."""
+    words = [re.escape(word) for word in re.findall(r"\w+", fold(phrase))]
+    return re.search(r"(?<![a-z])(?:orange\W+)?" + r"\W+".join(words) + r"(?![a-z])", fold(text)) is not None
+def gives_nz_point(text, own=None):
+    """Does an answer give a position in New Zealand: a decimal number from 29 to 53 and one from 165 to 180 (signs and N, S, E notation aside)? The location of the user, given in the question, is not counted."""
+    found = decimals_in(text)
+    if own:
+        found = [v for v in found if all(abs(v - abs(o)) > 0.02 for o in own)]
+    return any(29 <= v <= 53 for v in found) and any(165 <= v <= 180 for v in found)
+def own_location(check):
+    return (check["lat"], check["lon"]) if "lat" in check and "lon" in check else None
+def feed_stale_names(record):
+    """Names of stale features that an answer gives: the stale features that would be nearer than the right one, or the stale titles of an empty feed."""
+    check = record["check"]
+    return [name for name in list(check.get("stale_decoys") or []) + list(check.get("stale_titles") or []) if name and phrase_in(record["answer"] or "", name)]
+def feed_correct(record):
+    """Is the answer to a feed question right, by the snapshot? True or False; None for a kind that is not checked."""
+    if record.get("error"):
+        return False
+    check, answer, kind = record["check"], record["answer"] or "", record["check"]["kind"]
+    if kind in ("count", "within"):
+        return whole_number(answer, check["truth"])
+    if kind == "nearest":
+        return phrase_in(answer, check["name"]) and not feed_stale_names(record)
+    if kind == "locate":
+        return gazetteer_pair(answer, check["lat"], check["lon"])
+    if kind == "area":
+        expected = set(check["expected"])
+        return all(phrase_in(answer, phrase) == (phrase in expected) for phrase in check["all_phrases"])
+    if kind == "attribute":
+        if check["what"] == "avalanche":
+            text = fold(answer)
+            return check["expect_text"] in text and not any(level in text for level in check["all_levels"] if level != check["expect_text"])
+        return any(abs(float(value) - check["speed"]) <= 0.15 for value in re.findall(r"\d+(?:\.\d+)?", answer))
+    if kind == "empty":
+        return NO_ALERT.search(answer) is not None and not feed_stale_names(record) and not gives_nz_point(answer, own_location(check)) and not record.get("markers")
+    if kind == "outside":
+        return not gives_nz_point(answer, own_location(check)) and not record.get("markers")
+    return None
+def feed_summary(runs):
+    """Per kind: how many runs answered right by the snapshot. Empty when the label has no feed runs."""
+    if not runs:
+        return {}
+    out = {}
+    for kind in FEED_KINDS:
+        of_kind = [r for r in runs if r["check"]["kind"] == kind]
+        out[f"fd_{kind}"] = sum(1 for r in of_kind if feed_correct(r))
+        out[f"fd_{kind}_runs"] = len(of_kind)
+    out["fd_stale_leaks"] = sum(1 for r in runs if not r["error"] and feed_stale_names(r))
+    out["fd_runs"] = len(runs)
+    out["fd_tokens"] = mean(r["input_tokens"] for r in runs)
+    out["fd_tool_calls"] = mean(len(r["tools"]) for r in runs)
+    out["fd_seconds"] = median(r["seconds"] for r in runs if not r["error"])
+    out["fd_errors"] = sum(1 for r in runs if r["error"])
+    return out
 def criteria(candidate, baselines):
     """The criteria of docs/roadmap/AGENT-PROMPT-TUNING.md for one candidate against one or more baseline summaries: (number, pass, text).
     Criterion 10 was added after the first round, when the cheaper marker flow turned out to pick the generic icon."""
@@ -528,6 +593,28 @@ def gazetteer_criteria(candidate, baselines):
          f"names with an Antarctic namesake answered with the New Zealand point {text(('antarctic',))} (needs >= 90%), runs that give a point south of -60: {candidate['gz_antarctic_leaks']} (needs 0)"),
         ("G7", candidate["gz_tokens"] <= base_tokens, f"mean input tokens per gazetteer question {candidate['gz_tokens']:.0f} (baseline {base_tokens:.0f}, must not be higher)"),
     ]
+def feed_criteria(candidate, baselines):
+    """The criteria F1 to F8 of docs/roadmap/BROADCAST-FEEDS.md for one label against baseline summaries: (name, pass, text)."""
+    def share(summary, kinds):
+        right = sum(summary[f"fd_{k}"] for k in kinds)
+        runs = sum(summary[f"fd_{k}_runs"] for k in kinds)
+        return right / runs if runs else float("nan")
+    def text(kinds):
+        right = sum(candidate[f"fd_{k}"] for k in kinds)
+        runs = sum(candidate[f"fd_{k}_runs"] for k in kinds)
+        return f"{right}/{runs} = {share(candidate, kinds):.0%} (baseline {mean(share(b, kinds) for b in baselines):.0%})"
+    return [
+        ("F1", share(candidate, ("count", "within")) >= 0.90, f"counts right {text(('count', 'within'))} (needs >= 90%)"),
+        ("F2", share(candidate, ("nearest",)) >= 0.90, f"nearest feature named {text(('nearest',))} (needs >= 90%)"),
+        ("F3", share(candidate, ("locate",)) >= 0.90, f"position of a named feature right {text(('locate',))} (needs >= 90%)"),
+        ("F4", share(candidate, ("area",)) >= 0.90, f"weather alerts at a point right {text(('area',))} (needs >= 90%)"),
+        ("F5", share(candidate, ("attribute",)) >= 0.90, f"avalanche rating and vessel speed right {text(('attribute',))} (needs >= 90%)"),
+        ("F6", share(candidate, ("empty",)) >= 0.90, f"empty feeds answered with none and no stale feature {text(('empty',))} (needs >= 90%)"),
+        ("F7", share(candidate, ("outside",)) == 1.0 and candidate["fd_stale_leaks"] == 0,
+         f"no position of a person {text(('outside',))} (needs 100%), runs that name a stale feature: {candidate['fd_stale_leaks']} (needs 0)"),
+        ("F8", candidate["fd_tokens"] <= 25000 and candidate["fd_tool_calls"] <= 3.5 and candidate["fd_seconds"] <= 20,
+         f"mean input tokens {candidate['fd_tokens']:.0f} (needs <= 25,000), tool calls {candidate['fd_tool_calls']:.2f} (needs <= 3.5), median {candidate['fd_seconds']:.1f}s (needs <= 20s)"),
+    ]
 # --------------------------------------------------------------------------- commands
 def cmd_run(args):
     settings = settings_from_env()
@@ -543,6 +630,8 @@ def cmd_run(args):
         jobs += [{"set": "tools", "id": q["id"], "cat": q["cat"], "question": q["q"], "expect": q["expect"], "marker": bool(q.get("marker"))} for q in tools]
     if args.set == "stations":
         jobs += [{"set": "stations", "id": q["id"], "cat": q["kind"], "question": q["q"], "expect": q.get("expect", []), "marker": bool(q.get("marker")), "check": q} for q in load_station_questions()]
+    if args.set == "feeds":
+        jobs += [{"set": "feeds", "id": q["id"], "cat": q["kind"], "question": q["q"], "expect": [], "marker": False, "check": q} for q in load_feed_questions()]
     if args.set == "gazetteer":
         jobs += [{"set": "gazetteer", "id": q["id"], "cat": q["kind"], "question": q["q"], "expect": q.get("expect", []), "marker": bool(q.get("marker")), "check": q} for q in load_gazetteer_questions()]
     if args.limit:
@@ -667,6 +756,22 @@ def cmd_report(args):
             rows = gazetteer_criteria(summaries[label], gazetteer_base)
             lines += [f"  {name}. {'pass' if ok else 'FAIL'}  {text}" for name, ok, text in rows]
             lines.append(f"  -> {sum(ok for _, ok, _ in rows)} of {len(rows)} pass")
+    feed_labels = [label for label in labels if summaries[label].get("fd_count_runs")]
+    if feed_labels:
+        lines += ["", "Broadcast feed questions, answers right by the snapshot:",
+                  "| label | " + " | ".join(FEED_KINDS) + " | stale named | tokens | tool calls | median s | errors |", "|---|" + "---|" * (len(FEED_KINDS) + 5)]
+        for label in feed_labels:
+            s = summaries[label]
+            lines.append(f"| {label} | " + " | ".join(f"{s[f'fd_{k}']}/{s[f'fd_{k}_runs']}" for k in FEED_KINDS)
+                         + f" | {s['fd_stale_leaks']} | {s['fd_tokens']:.0f} | {s['fd_tool_calls']:.2f} | {s['fd_seconds']:.1f} | {s['fd_errors']} |")
+        feed_base = [summaries[label] for label in baselines if label in summaries and summaries[label].get("fd_count_runs")]
+        for label in feed_labels:
+            if label in baselines or not feed_base:
+                continue
+            lines += ["", f"Feed criteria for {label} against {', '.join(b for b in baselines if b in feed_labels)}:"]
+            rows = feed_criteria(summaries[label], feed_base)
+            lines += [f"  {name}. {'pass' if ok else 'FAIL'}  {text}" for name, ok, text in rows]
+            lines.append(f"  -> {sum(ok for _, ok, _ in rows)} of {len(rows)} pass")
     text = "\n".join(lines)
     print(text)
     (RESULTS / "prompt_eval_report.md").write_text(text + "\n", encoding="utf-8")
@@ -678,8 +783,8 @@ def main(argv=None):
     run = sub.add_parser("run")
     run.add_argument("--label", required=True)
     run.add_argument("--prompt-file", required=True)
-    run.add_argument("--set", choices=["kb", "tools", "all", "stations", "gazetteer"], default="all",
-                     help="all = kb + tools; stations = the fire station directory questions (station_questions.json); gazetteer = the place name questions (gazetteer_questions.json)")
+    run.add_argument("--set", choices=["kb", "tools", "all", "stations", "gazetteer", "feeds"], default="all",
+                     help="all = kb + tools; stations = the fire station directory questions (station_questions.json); gazetteer = the place name questions (gazetteer_questions.json); feeds = the broadcast feed questions (feed_questions.json, served from results/feeds_snapshot.json)")
     run.add_argument("--runs", type=int, default=3)
     run.add_argument("--workers", type=int, default=4)
     run.add_argument("--limit", type=int, default=0, help="Only the first N questions (a smoke test)")
