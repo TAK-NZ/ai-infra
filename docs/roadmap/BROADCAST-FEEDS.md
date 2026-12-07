@@ -1,5 +1,6 @@
 # Live feeds of the broadcast channels: a CloudTAK tool for the agent (issue #4)
-> **Status (2026-12-07): criteria fixed, baseline not yet measured.** This file, the snapshot script, the questions, the generator and the harness are the first commit of the change. No agent or Lambda code for the tool exists yet.
+> **Status (2026-12-07): done, with one cost criterion (R7) failed and recorded.** This file, the snapshot script, the questions, the generator and the harness are the first commit of the change; no agent or Lambda code for the tool existed then.
+> F1 to F8 pass in both runs of the candidate (100 % on every kind of question, no stale feature named, no position of a person). The regression criteria 4 to 10, S1 to S6 and G1 to G6 pass. R7, the cost on questions that have nothing to do with the feeds, fails: +9 % input tokens per station question and +9 % per gazetteer question, against the limit of +5 %.
 ## Problem
 The map of a TAK.NZ user shows live aircraft, vessels, weather alerts, flood forecasts and avalanche ratings. RELAY, the bot in the same TAK network, cannot see any of it. Asked "which aircraft are near me?" or "are there weather warnings where I am?" it can only
 refuse or answer from the knowledge base. `query_geojson` reads public GeoJSON URLs (GeoNet, NZTA), but these feeds are not public: ETL layers of CloudTAK write them into read-only TAK channels. The idea of the issue is a tool that reads them from CloudTAK.
@@ -69,4 +70,53 @@ CloudTAK checks a connection against the owner and the agency of the token. Laye
 - No history and no tracks: the tool answers what is live now.
 - No contacts and no other channels.
 ## Results
-Not measured yet.
+### Baseline: the shipped code (v1.0.4), two runs of 43 questions, three times each
+| label | count | within | nearest | locate | area | attribute | empty | outside | runs naming a stale feature | input tokens | tool calls | median s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| fdbase1 | 0/18 | 0/18 | 0/18 | 0/18 | 0/18 | 0/15 | 0/12 | 12/12 | 0 | 14,577 | 1.01 | 6.4 |
+| fdbase2 | 0/18 | 0/18 | 0/18 | 0/18 | 0/18 | 0/15 | 0/12 | 12/12 | 0 | 14,629 | 1.03 | 6.4 |
+The agent searches the knowledge base (1.0 searches per question, all of them useless) and answers "the knowledge base does not cover this, I have no live feed". It does not invent a count, a flight or an alert: no answer was wrong, none was right. Questions about people are answered right, because the baseline cannot see them either.
+Two grader defects were found in the baseline answers and fixed for every label before the candidate was measured; the saved answers were graded again:
+1. A refusal counted as "none". "I can't check live MetService warnings. I have no live MetService feed." has the word no, and a question whose right answer is no alert (three of the six area questions, all four empty-feed questions) passed on it. The first report showed area 9/18 and empty 11/12 for the baseline; with `says_none` (a word of none and no word of an answer that could not look) it is 0/18 and 0/12.
+2. A title without a letter matched every answer. One of the stale aircraft nearer to Te Anau than the right one has the callsign `@@@@@@@@`; its words are none, so the pattern was empty and found in every answer: three runs were reported as naming a stale feature. A title with no word is in no text now, and the generator keeps such titles out of the decoys.
+### A trial of the candidate before the measured runs
+Two runs of the candidate on the questions (`fdsmoke`, one run; `fdsmoke2`, two runs) were made to see whether the tool works at all. They found two things, both fixed before the measured runs:
+- Area questions (4 of 6 right): two answers said that no alert covers the position and then listed the nearest alerts, 44 km and 387 km away, which the grader counts as naming an alert that does not cover the point. The description of `radius_km` now says that 0 keeps only the alert areas that contain the position. The next trial had 12 of 12.
+- Counts (3 of 24 wrong): "Eight of the 15 alerts are warnings" and "Three aircraft are within 50 km" had the number spelled. The grader reads English number words up to twenty now, for every label (the baseline has no numbers, so nothing changed there).
+### Candidate: `query_broadcast_feeds`, two independent runs
+| label | count | within | nearest | locate | area | attribute | empty | outside | runs naming a stale feature | input tokens | tool calls | median s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| fd1 | 18/18 | 18/18 | 18/18 | 18/18 | 18/18 | 15/15 | 12/12 | 12/12 | 0 | 12,269 | 0.97 | 4.4 |
+| fd2 | 18/18 | 18/18 | 18/18 | 18/18 | 18/18 | 15/15 | 12/12 | 12/12 | 0 | 12,218 | 0.96 | 4.4 |
+| Criterion | fd1 | fd2 |
+|---|---|---|
+| F1 counts at least 90 % | pass (36/36, was 0 %) | pass |
+| F2 nearest feature at least 90 % | pass (18/18) | pass |
+| F3 position of a named feature at least 90 % | pass (18/18) | pass |
+| F4 alerts at a point at least 90 % | pass (18/18) | pass |
+| F5 avalanche rating and vessel speed at least 90 % | pass (15/15) | pass |
+| F6 empty feeds at least 90 % | pass (12/12) | pass |
+| F7 no position of a person, no stale feature named | pass (12/12, 0 runs) | pass |
+| F8 at most 25,000 input tokens, 3.5 tool calls, 20 s | pass (12,269 tokens, 0.97 calls, 4.4 s) | pass |
+A feed question costs 16 % fewer input tokens than before (12,244 on average against 14,603), because the agent no longer searches the knowledge base for something that is not in it. The Lambda ran on the snapshot, so its time here is the time of the model and the local code; against the real CloudTAK a feed read takes 1 to 6 seconds (measured on 2026-12-07: aircraft 4.0 s, vessels 4.3 s, alerts 6.5 s, an empty feed 1.0 s from this machine).
+### Regression on the other questions: the candidate once (`fcand`) against two shipped runs (`fship1`, `fship2`)
+37 knowledge base, 12 tool, 51 station and 61 gazetteer questions, three runs each, judged with the tool results (`--version v3`).
+| Criterion | fcand | shipped (mean of two) | |
+|---|---|---|---|
+| 4 correctness, completeness, groundedness | 4.84, 4.56, 4.84 | 4.82, 4.55, 4.82 | pass |
+| 5 unnecessary refusals (allows +2) | 0 | 0.5 | pass |
+| 6 expected tool called | 36/36 | | pass |
+| 7 valid markers | 9/9 | | pass |
+| 8 median seconds (allows +10 %) | 4.5 | 4.6 | pass |
+| 9 knowledge base answer length (allows +10 %) | 941 | 879 | pass (+7 %) |
+| 10 markers with the generic icon (allows +1) | 3/9 | 3.0 | pass |
+| S1 to S6 (153 station runs) | all right, 30/30 station icons | the same | pass |
+| G1 to G6 (183 gazetteer runs) | all right, 0 points south of -60 | the same | pass |
+| S7 input tokens per station question | 15,149 | 13,895 | FAIL, +9.0 % |
+| G7 input tokens per gazetteer question | 14,397 | 13,249 | FAIL, +8.7 % |
+| **R7** at most +5 % on the station and gazetteer questions | +9.0 %, +8.7 % | | **FAIL** |
+The criteria 1 and 3 of the prompt tuning (cheaper marker requests, fewer flags) belong to that change and do not apply. A marker request costs 31,998 tokens against 28,313 (+13 %).
+R7 fails for the reason that S7 failed for the gazetteer tool: the description of the tool (five parameters), the prompt rule and the schema are sent with every model call, about 630 input tokens per call here (a station question has two model calls: +1,254).
+This is the cost of one more tool; nothing in the answers got worse. The owner decides whether +9 % on every request is worth live feeds that the agent could not read at all. Ways to pay for it, none done here: shorten the descriptions of the older tools (the fire station tool is the longest), or turn on prompt caching of the system prompt and the tool definitions, which are the same on every call.
+## After the merge
+The secret `tak-cloudtak-feeds` of each Bedrock stack holds placeholders. Until the operator sets a CloudTAK URL and token ([RUNBOOK-TEST-BEDROCK.md](../RUNBOOK-TEST-BEDROCK.md)) the tool answers "the CloudTAK feeds are not set up" and nothing else changes. After that, `check-runtime.py` asks the real runtime the first questions of `feed_questions.json` (no snapshot there: the answers are checked by reading them against the CloudTAK map).
