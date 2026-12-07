@@ -29,5 +29,8 @@ Reported, not criteria: the cost of a question with no tool call (one model call
 - The cache holds five minutes. After that the next question writes it again. A one-hour TTL costs 2 times a normal token to write and is not tried.
 - Two runtimes (Demo, Test) and a bot that is idle most of the day see the cold case mostly; a chat in a busy incident sees the warm case.
 - A prompt that changes between calls (a timestamp, the user's name in the system prompt) would defeat the cache. The system prompt of the agent is a file and the user's position is in the message, so it does not change.
+## First result and what was decided about it
+In the first regression run of the candidate (`ckcand`) criterion 5 failed (unnecessary refusals 3, baseline 0, allows +2). Two of the three are `map-02`, the list of hazardous material icons, whose answer sometimes says that the file name of the radioactive material icon was cut off; the judge flagged it twice in the measurement of the feeds tool as well, in a run without the cache. The third is `multi-02`.
+Before looking further a rule was written: a criterion that fails in the first run is checked with a second run of the candidate (`ckcand2`); both runs are reported, a failure that does not come back is called noise and stays recorded.
 ## Results
-Not measured yet.
+Not written yet.
