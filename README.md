@@ -66,7 +66,7 @@ For Test, with the TAK stack in one region and the Bedrock stack in Sydney, foll
 ### Bedrock Stack (`TAK-<n>-AiInfraBedrock`, in the Bedrock region)
 - **Knowledge Bases** - One per configured name, S3 Vectors storage with Titan embeddings
 - **Documents Bucket and KMS Key** - The knowledge base documents, in the same region as the knowledge base
-- **Action Lambdas** - GeoJSON query, ArcGIS geocode and routing and the live broadcast feeds of CloudTAK, with the ArcGIS and CloudTAK secrets
+- **Action Lambdas** - GeoJSON query and NZTA road events, ArcGIS geocode and routing and the live broadcast feeds of CloudTAK, with the ArcGIS and CloudTAK secrets
 - **Agent** - The RELAY agent runs in an AgentCore Runtime (`agent/`, a Strands agent), created by CDK when `bedrockStack.agentRuntime.enabled` is true ([migration record](docs/roadmap/AGENTCORE-MIGRATION.md)). Bedrock Agents Classic is retired
 
 The Bedrock stack exists when `bedrock.region` differs from the TAK region, or is the same and `bedrockStack.allowSameRegion` is true. Demo's resources moved here from [tak-infra](https://github.com/TAK-NZ/tak-infra) on 2026-12-05 ([plan and log](docs/roadmap/DEMO-BEDROCK-MIGRATION.md)).

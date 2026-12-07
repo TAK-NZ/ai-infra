@@ -72,7 +72,7 @@ Deployed and checked on Test, see [OPEN-POINTS.md](OPEN-POINTS.md).
 | KMS key | Rotation on, alias `alias/TAK-<stackName>-AiInfraBedrock` |
 | Documents bucket | Generated name, KMS encryption with the stack key, SSL only, public access blocked |
 | Knowledge base per name in `bedrockStack.knowledgeBases` | S3 Vectors index, role, knowledge base `<name>-s3v`, data source `<name>-s3` on `bedrock-kb/<name>/` |
-| GeoJSON query Lambda | Python 3.12, called by the `query_geojson` tool of the runtime |
+| GeoJSON query Lambda | Python 3.12, called by the `query_geojson` and `query_road_events` tools of the runtime (the second reads the NZTA Journeys road events feed and answers from it) |
 | ArcGIS geocode Lambda and secret | Python 3.12. Secret name `tak-arcgis-credentials` unless `bedrockStack.arcgis.secretName` is set. The operator writes the value |
 | CloudTAK broadcast feeds Lambda and secret | Python 3.12, 45 s, 512 MB, called by the `query_broadcast_feeds` tool ([roadmap/BROADCAST-FEEDS.md](roadmap/BROADCAST-FEEDS.md)). Secret name `tak-cloudtak-feeds` unless `bedrockStack.cloudtak.secretName` is set: JSON `{"url": ..., "feeds": {feed: {"connection": id, "token": ...}}}`, a placeholder until the operator runs `scripts/bedrock/create-cloudtak-feed-tokens.py` |
 The RELAY agent is an AgentCore Runtime in the stack (`bedrockStack.agentRuntime.enabled`, off when unset), with its execution role and an arm64 image that CDK builds from `agent/` during the deploy. Bedrock Agents Classic is retired: no script creates an agent, an alias or a `BedrockAgentRole-*` role any more.
