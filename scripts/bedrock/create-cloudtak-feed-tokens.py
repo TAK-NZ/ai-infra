@@ -2,7 +2,8 @@
 """Create the CloudTAK tokens of the broadcast feeds tool and put them into its secret.
 The query_broadcast_feeds tool (lambda/cloudtak-feeds) reads the connection of each broadcast channel with the token of that connection, so a token reaches one feed and nothing else, and no token of a person
 or an administrator sits in AWS. This script, run by a CloudTAK system administrator, does what is needed once per environment:
-  1. looks up the connection of each feed by name (the table of lambda/cloudtak-feeds/index.py) and checks that its broadcast channel exists on the TAK Server,
+  1. looks up the connection of each feed by name (the table of lambda/cloudtak-feeds/index.py, and ALIASES for an environment that names a connection differently) and checks that its
+     broadcast channel exists on the TAK Server. CloudTAK does not say which channel a connection writes to, so the link between the two is their names: both must exist,
   2. creates a connection token without permissions for each feed that has no working token in the secret yet (named relay-feeds-<date>),
   3. tries each token on its own connection (one feature) and writes {"url", "feeds": {feed: {"connection", "token"}}} to the secret, or to a file.
 Tokens are never printed. The administrator token is read from the environment, never from the command line.
@@ -25,6 +26,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 LAMBDA = ROOT / "lambda" / "cloudtak-feeds" / "index.py"
 TOKEN_PREFIX = "relay-feeds-"
+# Other names of the connection of a feed and the broadcast channel it writes to, for environments that named them differently: (connection, channel). The first pair in which both exist is used.
+ALIASES = {
+    "aircraft": [("ADS-B", "Broadcast - Transport - Aircraft")],  # Test (PDX)
+    "flood_forecast": [("Environment / Flooding", "Broadcast - Environment - Flooding")],  # Test (PDX)
+}
 def load_feeds() -> dict:
     spec = importlib.util.spec_from_file_location("cloudtak_feeds_table", LAMBDA)
     module = importlib.util.module_from_spec(spec)
@@ -76,15 +82,18 @@ def run(args, api: CloudTak, admin_token: str, existing: dict, out=print) -> dic
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
     for feed in wanted:
         spec = table[feed]
-        connection = ids.get(spec["connection"])
-        if connection is None:
-            out(f"{feed}: no connection named '{spec['connection']}': skipped")
+        pairs = [(spec["connection"], spec["channel"])] + ALIASES.get(feed, [])
+        found = [(name, channel) for name, channel in pairs if name in ids]
+        if not found:
+            out(f"{feed}: no connection named {' or '.join(repr(name) for name, _ in pairs)}: skipped")
             feeds.pop(feed, None)
             continue
-        if channels is not None and spec["channel"] not in channels:
-            out(f"{feed}: no channel named '{spec['channel']}' (it is not a broadcast channel here): skipped")
+        usable = [(name, channel) for name, channel in found if channels is None or channel in channels]
+        if not usable:
+            out(f"{feed}: no channel named '{found[0][1]}' (the connection '{found[0][0]}' is not known to write to a broadcast channel here): skipped")
             feeds.pop(feed, None)
             continue
+        connection = ids[usable[0][0]]
         kept = feeds.get(feed)
         if isinstance(kept, dict) and kept.get("connection") == connection and kept.get("token") and works(api, connection, kept["token"]):
             out(f"{feed}: connection {connection}, the token in the secret works: kept")

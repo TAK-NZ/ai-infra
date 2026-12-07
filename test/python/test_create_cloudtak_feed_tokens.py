@@ -72,6 +72,27 @@ class RunTest(unittest.TestCase):
         self.assertNotIn("aircraft", value["feeds"])
         self.assertTrue(any(line.startswith("aircraft: no channel named 'Broadcast - Transport - Aircraft'") for line in lines))
         self.assertEqual(len([c for c in api.calls if c[0] == "POST"]), 6)
+    def test_an_environment_that_names_a_connection_differently_is_found_by_its_alias(self):
+        connections = {k: v for k, v in CONNECTIONS.items() if k not in ("Transport / Aircraft", "Environment / Flooding Forecast")}
+        connections.update({"ADS-B": 1, "Environment / Flooding": 15})
+        channels = [c if c != "Broadcast - Environment - Flooding Forecast" else "Broadcast - Environment - Flooding" for c in CHANNELS]
+        value, lines = self.run_script(FakeCloudTak(channels=channels, connections=connections))
+        self.assertEqual(value["feeds"]["aircraft"]["connection"], 1)
+        self.assertEqual(value["feeds"]["flood_forecast"]["connection"], 15)
+        self.assertIn("aircraft: connection 1, token 101 created and tried", lines)
+    def test_an_alias_connection_without_its_channel_is_skipped(self):
+        connections = {k: v for k, v in CONNECTIONS.items() if k != "Transport / Aircraft"}
+        connections["ADS-B"] = 1
+        api = FakeCloudTak(channels=[c for c in CHANNELS if "Aircraft" not in c], connections=connections)
+        value, lines = self.run_script(api)
+        self.assertNotIn("aircraft", value["feeds"])
+        self.assertTrue(any(line.startswith("aircraft: no channel named 'Broadcast - Transport - Aircraft'") for line in lines))
+        self.assertNotIn("/connection/1/", " ".join(c[1] for c in api.calls))
+    def test_the_primary_name_wins_over_an_alias_when_both_exist(self):
+        connections = dict(CONNECTIONS)
+        connections["ADS-B"] = 1
+        value, _ = self.run_script(FakeCloudTak(connections=connections))
+        self.assertEqual(value["feeds"]["aircraft"]["connection"], 3)
     def test_a_missing_connection_is_skipped_and_a_stale_entry_of_it_is_dropped(self):
         api = FakeCloudTak(connections={k: v for k, v in CONNECTIONS.items() if k != "Alerts / MetService"})
         value, _ = self.run_script(api, existing={"feeds": {"weather_warnings": {"connection": 9, "token": "etl.old"}}})
