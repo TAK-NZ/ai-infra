@@ -23,6 +23,7 @@ class Config:
     session_idle_seconds: int
     max_sessions: int
     cloudtak_lambda_arn: str = ""
+    prompt_cache: bool = True
 
     @staticmethod
     def from_env(env: dict[str, str] | None = None) -> "Config":
@@ -40,4 +41,5 @@ class Config:
             session_idle_seconds=int(env.get("SESSION_IDLE_SECONDS") or DEFAULT_SESSION_IDLE_SECONDS),
             max_sessions=int(env.get("MAX_SESSIONS") or DEFAULT_MAX_SESSIONS),
             cloudtak_lambda_arn=env.get("CLOUDTAK_LAMBDA_ARN", ""),
+            prompt_cache=env.get("PROMPT_CACHE", "").strip().lower() not in ("0", "false", "off", "no"),
         )

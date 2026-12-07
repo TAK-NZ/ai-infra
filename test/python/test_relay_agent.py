@@ -408,6 +408,55 @@ class HandleTest(unittest.TestCase):
         self.assertIn("linux/arm64", dockerfile)
 
 
+class PromptCacheTest(unittest.TestCase):
+    def factory(self, env):
+        created = {}
+        class FakeModel:
+            def __init__(self, **kwargs):
+                created["model_kwargs"] = kwargs
+        fake_models = types.ModuleType("strands.models")
+        fake_models.BedrockModel = FakeModel
+        fake_models.CacheConfig = lambda **kwargs: ("CacheConfig", kwargs)
+        fake_strands = types.ModuleType("strands")
+        fake_strands.Agent = lambda **kwargs: object()
+        fake_strands.tool = lambda fn: fn
+        sys.modules["strands.models"] = fake_models
+        try:
+            config = Config.from_env({"AWS_REGION": "ap-southeast-2", "KNOWLEDGE_BASE_IDS": "KB", **env})
+            agent_module.make_session_factory(config, "PROMPT", strands=fake_strands, boto3_module=types.SimpleNamespace(client=lambda service, region_name: service))("s1")
+        finally:
+            sys.modules.pop("strands.models", None)
+        return created["model_kwargs"]
+    def test_the_cache_is_on_unless_the_environment_turns_it_off(self):
+        self.assertIn("cache_config", self.factory({}))
+        for value in ("off", "0", "false", "No", " OFF "):
+            self.assertNotIn("cache_config", self.factory({"PROMPT_CACHE": value}), value)
+        self.assertIn("cache_config", self.factory({"PROMPT_CACHE": "on"}))
+        self.assertTrue(Config.from_env({"AWS_REGION": "x"}).prompt_cache)
+        self.assertFalse(Config.from_env({"AWS_REGION": "x", "PROMPT_CACHE": "off"}).prompt_cache)
+    def test_the_cache_counters_are_in_the_usage_of_a_request_and_in_its_log_line(self):
+        class Metrics:
+            accumulated_usage = {"inputTokens": 600, "outputTokens": 40, "cacheWriteInputTokens": 5500, "cacheReadInputTokens": 5500}
+        class Cached:
+            event_loop_metrics = Metrics()
+            def __call__(self, prompt):
+                return "answer"
+        relay = agent_module.RelayAgent(Cached(), {"current": Invocation()})
+        usage = relay.ask("q")["usage"]
+        self.assertEqual(usage, {"inputTokens": 0, "outputTokens": 0, "cacheReadInputTokens": 0, "cacheWriteInputTokens": 0}, "the totals before the call are the totals after: no difference")
+        class Counting:
+            def __init__(self):
+                self.event_loop_metrics = types.SimpleNamespace(accumulated_usage={})
+            def __call__(self, prompt):
+                self.event_loop_metrics.accumulated_usage.update({"inputTokens": 600, "outputTokens": 40, "cacheWriteInputTokens": 5500, "cacheReadInputTokens": 5400})
+                return "answer"
+        relay = agent_module.RelayAgent(Counting(), {"current": Invocation()})
+        answer = relay.ask("q")
+        self.assertEqual(answer["usage"], {"inputTokens": 600, "outputTokens": 40, "cacheReadInputTokens": 5400, "cacheWriteInputTokens": 5500})
+        with self.assertLogs("relay_agent", level="INFO") as captured:
+            agent_module.log_request("s", "ok", 0.0, answer)
+        line = json.loads(captured.records[0].getMessage())
+        self.assertEqual((line["cacheReadTokens"], line["cacheWriteTokens"]), (5400, 5500))
 class LoggingTest(unittest.TestCase):
     class Metrics:
         def __init__(self):
@@ -431,15 +480,15 @@ class LoggingTest(unittest.TestCase):
 
     def test_the_tokens_of_a_request_are_the_difference_of_the_running_totals(self):
         relay = self.relay()
-        self.assertEqual(relay.ask("one")["usage"], {"inputTokens": 100, "outputTokens": 10})
-        self.assertEqual(relay.ask("two")["usage"], {"inputTokens": 50, "outputTokens": 5})
+        self.assertEqual(relay.ask("one")["usage"], {"inputTokens": 100, "outputTokens": 10, "cacheReadInputTokens": 0, "cacheWriteInputTokens": 0})
+        self.assertEqual(relay.ask("two")["usage"], {"inputTokens": 50, "outputTokens": 5, "cacheReadInputTokens": 0, "cacheWriteInputTokens": 0})
 
     def test_an_agent_without_metrics_reports_zero_tokens(self):
         class Plain:
             def __call__(self, prompt):
                 return "x"
         relay = agent_module.RelayAgent(Plain(), {"current": Invocation()})
-        self.assertEqual(relay.ask("q")["usage"], {"inputTokens": 0, "outputTokens": 0})
+        self.assertEqual(relay.ask("q")["usage"], {"inputTokens": 0, "outputTokens": 0, "cacheReadInputTokens": 0, "cacheWriteInputTokens": 0})
 
     def test_logs_one_json_line_per_request_without_the_question_or_the_answer(self):
         class Store:
@@ -511,6 +560,7 @@ class SessionFactoryTest(unittest.TestCase):
         fake_strands.tool = lambda fn: fn
         fake_models = types.ModuleType("strands.models")
         fake_models.BedrockModel = FakeModel
+        fake_models.CacheConfig = lambda **kwargs: ("CacheConfig", kwargs)
         fake_boto3 = types.SimpleNamespace(client=lambda service, region_name: (service, region_name))
         sys.modules["strands.models"] = fake_models
         try:
@@ -525,7 +575,8 @@ class SessionFactoryTest(unittest.TestCase):
             self.assertEqual(len(first.ask("again")["markers"]), 1)
             self.assertEqual(created["system_prompt"], "PROMPT")
             self.assertIsNone(created["callback_handler"])
-            self.assertEqual(created["model_kwargs"], {"model_id": "m", "region_name": "ap-southeast-2", "temperature": 1.0})
+            self.assertEqual(created["model_kwargs"], {"model_id": "m", "region_name": "ap-southeast-2", "temperature": 1.0,
+                                                       "cache_config": ("CacheConfig", {"strategy": "auto", "tools_ttl": True})})
         finally:
             sys.modules.pop("strands.models", None)
 

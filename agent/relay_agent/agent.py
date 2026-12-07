@@ -26,6 +26,8 @@ You will ALWAYS follow the below guidelines when you are answering a question:
 """
 
 MAX_PROMPT_CHARS = 8000
+# inputTokens leaves out the tokens that were written to or read from the prompt cache: they are counted next to it
+USAGE_KEYS = ("inputTokens", "outputTokens", "cacheReadInputTokens", "cacheWriteInputTokens")
 
 logger = logging.getLogger("relay_agent")
 
@@ -55,6 +57,8 @@ def log_request(session_id: str, outcome: str, started: float, answer: dict[str,
             markers=len(answer["markers"]),
             inputTokens=usage.get("inputTokens", 0),
             outputTokens=usage.get("outputTokens", 0),
+            cacheReadTokens=usage.get("cacheReadInputTokens", 0),
+            cacheWriteTokens=usage.get("cacheWriteInputTokens", 0),
             replyChars=len(answer["text"]),
         )
     if error is not None:
@@ -65,7 +69,7 @@ def log_request(session_id: str, outcome: str, started: float, answer: dict[str,
 def _usage(agent: Any) -> dict[str, int]:
     """Tokens used so far by this agent. The metrics add up over the life of the agent, not per request."""
     usage = getattr(getattr(agent, "event_loop_metrics", None), "accumulated_usage", None) or {}
-    return {"inputTokens": int(usage.get("inputTokens", 0)), "outputTokens": int(usage.get("outputTokens", 0))}
+    return {key: int(usage.get(key, 0)) for key in USAGE_KEYS}
 
 
 def load_system_prompt(path: str) -> str:
@@ -102,7 +106,7 @@ def make_session_factory(config: Config, system_prompt: str, *, strands: Any = N
         strands = strands_module
     if boto3_module is None:
         import boto3 as boto3_module  # noqa: PLC0415
-    from strands.models import BedrockModel  # noqa: PLC0415
+    from strands.models import BedrockModel, CacheConfig  # noqa: PLC0415
 
     directory = load_directory()
     if directory is None:
@@ -128,7 +132,10 @@ def make_session_factory(config: Config, system_prompt: str, *, strands: Any = N
             gazetteer=gazetteer,
             cloudtak_lambda_arn=config.cloudtak_lambda_arn,
         )
-        model = BedrockModel(model_id=config.model_id, region_name=config.region, temperature=1.0)
+        # The tool definitions, the system prompt and the conversation so far are the start of every model call of a question: the prompt cache (5 minutes) holds them, so the second call of a question and
+        # the next question within five minutes read them at a tenth of the price instead of sending them again. PROMPT_CACHE=off turns it off.
+        cache = {"cache_config": CacheConfig(strategy="auto", tools_ttl=True)} if config.prompt_cache else {}
+        model = BedrockModel(model_id=config.model_id, region_name=config.region, temperature=1.0, **cache)
         agent = strands.Agent(model=model, system_prompt=system_prompt, tools=tools, callback_handler=None)
         return RelayAgent(agent, box)
 
