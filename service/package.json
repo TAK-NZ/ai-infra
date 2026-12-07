@@ -1,6 +1,6 @@
 {
   "name": "tak-gpt-bot-service",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "TAK-GPT bot service for TAK.NZ: bridges TAK Server chat to Amazon Bedrock agents",
   "private": true,
   "type": "module",

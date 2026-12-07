@@ -9,6 +9,11 @@
 - :tada: when adding new features
 
 ## Version History
+### v1.0.6 - 2026-12-07
+#### The CloudTAK feed token script knows the connection names of Test (PDX)
+- :bug: `scripts/bedrock/create-cloudtak-feed-tokens.py` found two of seven feeds on Test (PDX), because Test names two connections differently: the aircraft connection is `ADS-B` and the flood forecast `Environment / Flooding` (channels `Broadcast - Transport - Aircraft` and `Broadcast - Environment - Flooding`). The script has aliases now ((connection, channel) pairs, the first pair in which both exist is used, the Demo names first). A feed whose connection or channel is missing is skipped and its entry in the secret dropped. CloudTAK does not say which channel a connection writes to (`GET /api/connection/<id>/channel` is empty for these connections), so the link between a connection and its channel is their names; this is written in `docs/roadmap/BROADCAST-FEEDS.md` and the runbook.
+- :white_check_mark: 3 more tests of the script (alias found, alias without its channel skipped, the primary name wins).
+- :rocket: `package.json` and `service/package.json` are 1.0.6, so the bot image tag is `bot-1.0.6-r3` and the Demo bot restarts once. The bot code is unchanged.
 ### v1.0.5 - 2026-12-07
 #### Live feeds of the CloudTAK broadcast channels, answered by a tool (issue #4)
 - :tada: The tool `query_broadcast_feeds` answers questions about the live data of the read-only broadcast channels of CloudTAK (`Broadcast - <category> - <feed>`): aircraft (ADS-B), vessels (AIS), MetService weather warnings and watches, Emergency Mobile Alerts, avalanche ratings, flood forecasts and satellite fire detections. It gives the live features only, with their number; with a position the nearest come first with their distance, a polygon that contains the position is at 0 km, `radius_km` counts what is within, `filter_text` finds words in a title, an area or a vessel name, and alerts, flood forecasts and avalanche regions are also counted by title or rating. Earthquakes, volcano alert levels and road events stay with `query_geojson`; people and other channels are not reachable.
