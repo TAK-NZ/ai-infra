@@ -17,7 +17,7 @@ export class BedrockGeoJsonLambda extends Construct {
       handler: 'index.handler',
       timeout: cdk.Duration.seconds(30),
       memorySize: 256,
-      description: 'RELAY agent tool: fetch and spatially filter GeoJSON from a URL',
+      description: 'RELAY agent tools: query_geojson (fetch and spatially filter GeoJSON) and query_road_events (NZTA road closures, delays and road works)',
     });
 
   }

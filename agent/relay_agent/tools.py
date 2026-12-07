@@ -26,7 +26,6 @@ COT_TYPE_PATTERN = re.compile(r"^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$")
 MAX_KNOWLEDGE_BASE_TEXT = 1500
 
 GEOJSON_SOURCES = (
-    "road delays/closures: https://www.journeys.nzta.govt.nz/assets/map-data-cache/delays.json ; "
     "variable message signs (live road messages): https://www.journeys.nzta.govt.nz/assets/map-data-cache/vms.json ; "
     "earthquakes: https://api.geonet.org.nz/quake?MMI=3 ; "
     "volcano alert levels: https://api.geonet.org.nz/volcano/val"
@@ -209,6 +208,23 @@ def build_tools(
             lambda_client, geojson_lambda_arn, "query_geojson", {"url": url, "lat": lat, "lon": lon, "radius_km": radius_km, "filter_text": filter_text}
         )
 
+    def query_road_events(kind: Optional[str] = None, island: Optional[str] = None, highway: Optional[str] = None, lat: Optional[str] = None, lon: Optional[str] = None, radius_km: Optional[str] = None, filter_text: Optional[str] = None, offset: Optional[str] = None) -> str:
+        """Live NZTA road events (closures, delays, hazards, road works), with the counts of every kind. Lists one kind, active first.
+        Args:
+            kind: closures (default), delays, warnings, roadworks, or all kinds in one list
+            island: North Island or South Island
+            highway: For example 'SH 1'
+            lat: Latitude, for events near a position
+            lon: Longitude
+            radius_km: Default 50
+            filter_text: A place or word, for example 'Hanmer'
+            offset: Continue the list from here, as the answer says
+        """
+        refused = counted("query_road_events")
+        return refused or invoke_action_lambda(
+            lambda_client, geojson_lambda_arn, "query_road_events",
+            {"kind": kind, "island": island, "highway": highway, "lat": lat, "lon": lon, "radius_km": radius_km, "filter_text": filter_text, "offset": offset},
+        )
     def find_place(query: str, lat: Optional[str] = None, lon: Optional[str] = None) -> str:
         """Forward geocode a street, building, business, airport or address to coordinates. Use find_place_name for natural features and localities. Pass the user's lat/lon when available for location-biased results.
 
@@ -265,4 +281,4 @@ def build_tools(
         "    radius_km: Search radius in km (default 50)\n"
         "    filter_text: Keyword to filter features by property values\n"
     )
-    return [tool(fn) for fn in (search_knowledge_base, find_fire_station, find_place_name, query_broadcast_feeds, query_geojson, find_place, route_between, reverse_geocode, create_tak_map_marker)]
+    return [tool(fn) for fn in (search_knowledge_base, find_fire_station, find_place_name, query_broadcast_feeds, query_road_events, query_geojson, find_place, route_between, reverse_geocode, create_tak_map_marker)]

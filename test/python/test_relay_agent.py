@@ -153,7 +153,7 @@ class BuildToolsTest(unittest.TestCase):
         }
 
     def test_the_tools_of_the_agent(self):
-        self.assertEqual(set(self.tools), {"search_knowledge_base", "find_fire_station", "find_place_name", "query_broadcast_feeds", "query_geojson", "find_place", "route_between", "reverse_geocode", "create_tak_map_marker"})
+        self.assertEqual(set(self.tools), {"search_knowledge_base", "find_fire_station", "find_place_name", "query_broadcast_feeds", "query_road_events", "query_geojson", "find_place", "route_between", "reverse_geocode", "create_tak_map_marker"})
 
     def test_every_tool_has_a_description_with_its_arguments_for_the_model(self):
         for name, fn in self.tools.items():
@@ -168,6 +168,25 @@ class BuildToolsTest(unittest.TestCase):
         self.assertEqual([arn for arn, _ in self.lam.calls], [GEOJSON_ARN, ARCGIS_ARN, ARCGIS_ARN, ARCGIS_ARN])
         self.assertEqual([event["function"] for _, event in self.lam.calls], ["query_geojson", "find_place", "route_between", "reverse_geocode"])
         self.assertEqual(self.invocation.tools_used, ["query_geojson", "find_place", "route_between", "reverse_geocode"])
+
+    def test_road_events_go_to_the_geojson_lambda_with_what_the_model_gave(self):
+        self.tools["query_road_events"](island="South Island", kind="closures", offset="12")
+        arn, event = self.lam.calls[0]
+        self.assertEqual(arn, GEOJSON_ARN)
+        self.assertEqual(event["function"], "query_road_events")
+        self.assertEqual({p["name"]: p["value"] for p in event["parameters"]}, {"island": "South Island", "kind": "closures", "offset": "12"})
+        self.assertEqual(self.invocation.tools_used, ["query_road_events"])
+
+    def test_the_road_events_description_names_the_kinds_and_the_paging(self):
+        doc = self.tools["query_road_events"].__doc__
+        self.assertIn("Args:", doc)
+        for word in ("closures", "delays", "warnings", "roadworks", "island", "highway", "offset"):
+            self.assertIn(word, doc)
+
+    def test_the_geojson_tool_no_longer_lists_the_road_events_feed(self):
+        doc = self.tools["query_geojson"].__doc__
+        self.assertNotIn("delays.json", doc)
+        self.assertIn("vms.json", doc)
 
     def test_the_marker_tool_queues_in_the_current_invocation(self):
         self.tools["create_tak_map_marker"]("a-f-G", "Here", "-41.2", "174.7")
@@ -320,12 +339,14 @@ class QueryBroadcastFeedsToolTest(unittest.TestCase):
     def test_the_environment_of_the_runtime_gives_the_arn(self):
         self.assertEqual(Config.from_env({"AWS_REGION": "ap-southeast-2", "CLOUDTAK_LAMBDA_ARN": CLOUDTAK_ARN}).cloudtak_lambda_arn, CLOUDTAK_ARN)
         self.assertEqual(Config.from_env({"AWS_REGION": "ap-southeast-2"}).cloudtak_lambda_arn, "")
-    def test_the_prompt_sends_feed_questions_here_and_keeps_geonet_and_road_events_with_the_geojson_tool(self):
+    def test_the_prompt_sends_feed_questions_here_and_keeps_geonet_with_the_geojson_tool_and_sends_road_events_to_their_own(self):
         with open(os.path.join(ROOT, "agent", "system_prompt.txt"), encoding="utf-8") as handle:
             prompt = handle.read()
         self.assertIn("you MUST call query_broadcast_feeds", prompt)
         self.assertIn("never say where users or contacts are", prompt)
-        self.assertIn("stay with query_geojson", prompt)
+        self.assertIn("stay with query_geojson, road events go to query_road_events", prompt)
+        self.assertIn("you MUST call query_road_events", prompt)
+        self.assertIn("never say entries were cut off or not shown", prompt)
 class SessionStoreTest(unittest.TestCase):
     def test_reuses_a_session_and_keeps_sessions_apart(self):
         made = []
