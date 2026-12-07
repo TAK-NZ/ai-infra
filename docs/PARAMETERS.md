@@ -133,7 +133,7 @@ The block `bedrockStack` (Bedrock stack settings) is not set in either profile a
 | `bedrockStack.documentsBucket.versioned` | `false` | Versioning of the documents bucket |
 | `bedrockStack.documentsBucket.autoDeleteObjects` | `true` / `false` | Empties the bucket on delete. Needs removal policy `destroy` |
 | `bedrockStack.arcgis.secretName` | unset (`tak-arcgis-credentials`) | Name of the ArcGIS secret |
-| `bedrockStack.cloudtak.secretName` | unset (`tak-cloudtak-feeds`) | Name of the CloudTAK secret of the broadcast feeds tool: JSON with `url` and `token`, placeholders until the operator sets them |
+| `bedrockStack.cloudtak.secretName` | unset (`tak-cloudtak-feeds`) | Name of the CloudTAK secret of the broadcast feeds tool: JSON with `url` and `feeds` (one connection token per feed), empty until the operator runs `scripts/bedrock/create-cloudtak-feed-tokens.py` |
 | `bedrockStack.agentRuntime.enabled` | unset (off) | Creates the RELAY agent as an AgentCore Runtime (`relay_<stackName>`), built from `agent/`. Needs at least one knowledge base. See [roadmap/AGENTCORE-MIGRATION.md](roadmap/AGENTCORE-MIGRATION.md) |
 | `bedrockStack.agentRuntime.modelId` | unset (`au.anthropic.claude-sonnet-5-5`) | Inference profile or model id of the agent. An empty context value counts as unset |
 | `bedrockStack.agentRuntime.knowledgeBaseResults` | unset (8) | Passages the knowledge base search returns, 1 to 100 |

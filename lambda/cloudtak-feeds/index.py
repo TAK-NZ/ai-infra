@@ -7,7 +7,10 @@ CloudTAK keeps every feature an ETL ever wrote, the stale ones too (4,893 aircra
 list of the connection, keeps the features whose stale time has not passed, and for the polygon feeds the polygons (each alert also has a label point with its title). It never returns a stale feature.
 Answer: plain text for the model. With a position the nearest features come first with their distance (a polygon that contains the position is at 0 km, else the distance is to its nearest vertex);
 radius_km keeps the features within that distance. At most MAX_SHOWN features are listed and the number of matches is always stated.
-Environment: CLOUDTAK_SECRET_ARN, a Secrets Manager secret with the JSON {"url": "https://map.example.com", "token": "etl.<jwt>"}.
+Environment: CLOUDTAK_SECRET_ARN, a Secrets Manager secret with the JSON
+  {"url": "https://map.example.com", "feeds": {"aircraft": {"connection": 3, "token": "etl.<jwt>"}, ...}}
+Each feed has the token of its own CloudTAK connection (a connection token, which reaches that one connection only; scripts/bedrock/create-cloudtak-feed-tokens.py makes them), so no token of a
+person or an administrator is here, and a feed that the operator did not set up is not served. The Lambda only reads (GET).
 Event: the Bedrock action group format, as the GeoJSON and ArcGIS Lambdas.
 """
 import json
@@ -36,7 +39,6 @@ PAGE_WORKERS = 4
 MAX_SHOWN = 15
 MAX_RESPONSE_CHARS = 20_000
 MAX_DETAIL_CHARS = 160
-CONNECTIONS_TTL_SECONDS = 600
 FEATURES_TTL_SECONDS = 30
 HTTP_TIMEOUT_SECONDS = 15
 SEVERITY_RANK = {"extreme": 0, "severe": 1, "moderate": 2, "minor": 3}
@@ -44,12 +46,11 @@ class FeedError(Exception):
     """A failure that the model gets as text."""
 _lock = threading.Lock()
 _secret: dict[str, Any] = {}
-_connections: dict[str, Any] = {}
 _features: dict[str, Any] = {}
 def now() -> datetime:
     return datetime.now(timezone.utc)
-def credentials() -> tuple[str, str]:
-    """The CloudTAK URL and token of the secret. Cached for the life of the container."""
+def credentials() -> tuple[str, dict[str, dict[str, Any]]]:
+    """The CloudTAK URL and the feeds of the secret: {feed: {"connection": id, "token": token}}. Cached for the life of the container."""
     if "value" not in _secret or time.monotonic() - _secret["at"] > 300:
         arn = os.environ.get("CLOUDTAK_SECRET_ARN", "")
         if not arn:
@@ -61,10 +62,11 @@ def credentials() -> tuple[str, str]:
         except Exception as error:  # the model gets the failure as text
             raise FeedError(f"the CloudTAK secret could not be read ({type(error).__name__})") from None
         _secret.update(value=value, at=time.monotonic())
-    url, token = str(_secret["value"].get("url", "")).rstrip("/"), str(_secret["value"].get("token", ""))
-    if not url.startswith("https://") or not token or "REPLACE_ME" in (url, token):
-        raise FeedError("the CloudTAK feeds are not set up: the secret still holds placeholders")
-    return url, token
+    url = str(_secret["value"].get("url", "")).rstrip("/")
+    feeds = _secret["value"].get("feeds")
+    if not url.startswith("https://") or "REPLACE_ME" in url or not isinstance(feeds, dict) or not feeds:
+        raise FeedError("the CloudTAK feeds are not set up: the secret holds no url and feeds yet")
+    return url, feeds
 def http_get_json(url: str, token: str) -> Any:
     request = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
     try:
@@ -77,23 +79,16 @@ def http_get_json(url: str, token: str) -> Any:
         raise FeedError(f"CloudTAK answered HTTP {error.code}") from None
     except Exception as error:  # a timeout, a refused connection, a broken answer
         raise FeedError(f"CloudTAK could not be reached ({type(error).__name__})") from None
-def connection_id(base: str, token: str, feed: str) -> int:
-    cached = _connections.get(base)
-    if cached is None or time.monotonic() - cached["at"] > CONNECTIONS_TTL_SECONDS:
-        listing = http_get_json(f"{base}/api/connection?limit=100", token)
-        cached = {"at": time.monotonic(), "ids": {item["name"]: item["id"] for item in listing.get("items", [])}}
-        _connections[base] = cached
-    name = FEEDS[feed]["connection"]
-    if name not in cached["ids"]:
-        raise FeedError(f"CloudTAK has no connection named '{name}'")
-    return cached["ids"][name]
-def read_feed(base: str, token: str, feed: str) -> list[dict]:
+def read_feed(base: str, feeds: dict[str, dict[str, Any]], feed: str) -> list[dict]:
     """Every feature of the connection of the feed, all pages. Kept for FEATURES_TTL_SECONDS, so two questions in a row cost one read."""
+    entry = feeds.get(feed)
+    if not isinstance(entry, dict) or not entry.get("token") or not isinstance(entry.get("connection"), int) or "REPLACE_ME" in str(entry["token"]):
+        raise FeedError(f"the feed {feed} is not set up in this environment")
     cached = _features.get(feed)
     if cached is not None and cached["base"] == base and time.monotonic() - cached["at"] <= FEATURES_TTL_SECONDS:
         return cached["items"]
-    connection = connection_id(base, token, feed)
-    url = f"{base}/api/connection/{connection}/feature?limit={PAGE_SIZE}"
+    token = entry["token"]
+    url = f"{base}/api/connection/{entry['connection']}/feature?limit={PAGE_SIZE}"
     first = http_get_json(f"{url}&page=0", token)
     items = list(first.get("items", []))
     pages = (int(first.get("total", len(items))) + PAGE_SIZE - 1) // PAGE_SIZE
@@ -307,8 +302,8 @@ def run(params: dict) -> str:
     radius = number_param(params, "radius_km", 0, 20000)
     if radius is not None and lat is None:
         raise FeedError("radius_km needs lat and lon")
-    base, token = credentials()
-    return query(feed, lat, lon, radius, str(params.get("filter_text", "")).strip(), read_feed(base, token, feed), now())
+    base, feeds = credentials()
+    return query(feed, lat, lon, radius, str(params.get("filter_text", "")).strip(), read_feed(base, feeds, feed), now())
 def handler(event: dict, context: Any) -> dict:
     params = {p["name"]: p["value"] for p in event.get("parameters", [])}
     try:

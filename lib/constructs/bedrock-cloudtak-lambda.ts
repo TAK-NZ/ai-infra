@@ -20,15 +20,13 @@ export class BedrockCloudTakLambda extends Construct {
   public readonly secret: secretsmanager.Secret;
   constructor(scope: Construct, id: string, props: BedrockCloudTakLambdaProps) {
     super(scope, id);
-    // The secret is created with placeholder values. The operator sets the CloudTAK URL and an API token after the first deploy.
+    // The secret is created with a placeholder. The operator sets the CloudTAK URL and one connection token per feed after the first deploy
+    // (scripts/bedrock/create-cloudtak-feed-tokens.py): {"url": "...", "feeds": {"aircraft": {"connection": 3, "token": "etl...."}, ...}}
     this.secret = new secretsmanager.Secret(this, 'CloudTakCredentials', {
       secretName: props.secretName ?? DEFAULT_CLOUDTAK_SECRET_NAME,
-      description: 'CloudTAK URL and API token for the Bedrock broadcast feeds Lambda',
+      description: 'CloudTAK URL and one connection token per feed for the Bedrock broadcast feeds Lambda',
       encryptionKey: props.kmsKey,
-      secretObjectValue: {
-        url: cdk.SecretValue.unsafePlainText('REPLACE_ME'),
-        token: cdk.SecretValue.unsafePlainText('REPLACE_ME'),
-      },
+      secretStringValue: cdk.SecretValue.unsafePlainText(JSON.stringify({ url: 'REPLACE_ME', feeds: {} })),
     });
     if (props.removalPolicy !== undefined) {
       this.secret.applyRemovalPolicy(props.removalPolicy);

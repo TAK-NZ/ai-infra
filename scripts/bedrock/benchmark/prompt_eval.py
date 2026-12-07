@@ -138,16 +138,14 @@ class LocalFeeds:
         spec.loader.exec_module(self.module)
         snapshot = json.loads(Path(snapshot_path).read_text(encoding="utf-8"))
         self.taken = datetime.fromisoformat(snapshot["taken"].replace("Z", "+00:00"))
-        self.connections = {feed["connection"]: index for index, feed in enumerate(snapshot["feeds"].values(), 1)}
         self.features = {index: feed["features"] for index, feed in enumerate(snapshot["feeds"].values(), 1)}
-        self.module.credentials = lambda: ("https://cloudtak.snapshot", "etl.snapshot")
+        feeds = {key: {"connection": index, "token": "etl.snapshot"} for index, key in enumerate(snapshot["feeds"], 1)}
+        self.module.credentials = lambda: ("https://cloudtak.snapshot", feeds)
         self.module.http_get_json = self.get
         self.module.now = lambda: self.taken
     def get(self, url, token):
         parsed = urllib.parse.urlparse(url)
         query = urllib.parse.parse_qs(parsed.query)
-        if parsed.path == "/api/connection":
-            return {"total": len(self.connections), "items": [{"id": index, "name": name} for name, index in self.connections.items()]}
         match = re.fullmatch(r"/api/connection/(\d+)/feature", parsed.path)
         if not match:
             raise self.module.FeedError("the snapshot has no such page")

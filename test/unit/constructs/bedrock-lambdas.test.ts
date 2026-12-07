@@ -107,7 +107,7 @@ describe('BedrockCloudTakLambda construct', () => {
     new BedrockCloudTakLambda(stack, 'CloudTak', { kmsKey: key });
     Template.fromStack(stack).resourceCountIs('AWS::Lambda::Permission', 0);
   });
-  test('creates the secret with placeholders, encrypted with the given key, under the default or the given name', () => {
+  test('creates the secret with a placeholder and no feeds, encrypted with the given key, under the default or the given name', () => {
     const { stack, key } = newStack();
     new BedrockCloudTakLambda(stack, 'CloudTak', { kmsKey: key });
     new BedrockCloudTakLambda(stack, 'Other', { kmsKey: key, secretName: 'my-cloudtak', removalPolicy: RemovalPolicy.RETAIN });
@@ -118,7 +118,7 @@ describe('BedrockCloudTakLambda construct', () => {
       GenerateSecretString: Match.absent(),
     });
     template.hasResource('AWS::SecretsManager::Secret', { Properties: { Name: 'my-cloudtak' }, DeletionPolicy: 'Retain', UpdateReplacePolicy: 'Retain' });
-    expect(JSON.stringify(template.toJSON())).toContain('REPLACE_ME');
+    expect(JSON.stringify(template.toJSON())).toContain('{"url":"REPLACE_ME","feeds":{}}'.replace(/"/g, '\\"'));
   });
   test('lets the function read the secret and decrypt with the key, and nothing else', () => {
     const { stack, key } = newStack();

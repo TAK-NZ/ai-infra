@@ -149,59 +149,61 @@ class TableTest(unittest.TestCase):
     def test_the_table_is_the_same_as_the_one_of_the_snapshot_script(self):
         snapshot = load_module(os.path.join(ROOT, "scripts", "bedrock", "benchmark", "snapshot_feeds.py"), "snapshot_feeds_for_test")
         self.assertEqual({k: (v["connection"], v["channel"]) for k, v in feeds.FEEDS.items()}, {k: (v["connection"], v["channel"]) for k, v in snapshot.FEEDS.items()})
+FEEDS_SECRET = {"aircraft": {"connection": 3, "token": "etl.aircraft"}, "vessels": {"connection": 7, "token": "etl.vessels"}}
 class ReadTest(unittest.TestCase):
     def setUp(self):
-        feeds._connections.clear()
         feeds._features.clear()
         feeds._secret.clear()
         self.requests = []
         self.total = 2500
     def fake_get(self, url, token):
-        self.requests.append(url)
-        self.assertEqual(token, "etl.token")
-        if "/api/connection?" in url:
-            return {"total": 2, "items": [{"id": 3, "name": "Transport / Aircraft"}, {"id": 8, "name": "Tansport / NZ Transport Agency Waka Kotahi"}]}
+        self.requests.append((url, token))
         page = int(url.rsplit("page=", 1)[1])
         count = min(1000, self.total - page * 1000)
         return {"total": self.total, "items": [plane(f"ZK{page}{n:04d}", -41.0, 174.0) for n in range(count)]}
-    def test_all_pages_are_read_and_a_second_question_inside_30_seconds_reads_nothing(self):
+    def test_all_pages_are_read_with_the_token_of_the_feed_and_a_second_question_inside_30_seconds_reads_nothing(self):
         with mock.patch.object(feeds, "http_get_json", self.fake_get):
-            items = feeds.read_feed("https://map.example.com", "etl.token", "aircraft")
+            items = feeds.read_feed("https://map.example.com", FEEDS_SECRET, "aircraft")
             self.assertEqual(len(items), 2500)
-            self.assertEqual(sorted(u.rsplit("page=", 1)[1] for u in self.requests if "feature" in u), ["0", "1", "2"])
-            self.assertIn("/api/connection/3/feature?limit=1000", "".join(self.requests))
+            self.assertEqual(sorted(u.rsplit("page=", 1)[1] for u, _ in self.requests), ["0", "1", "2"])
+            self.assertTrue(all("/api/connection/3/feature?limit=1000" in u and token == "etl.aircraft" for u, token in self.requests))
             before = len(self.requests)
-            feeds.read_feed("https://map.example.com", "etl.token", "aircraft")
+            feeds.read_feed("https://map.example.com", FEEDS_SECRET, "aircraft")
             self.assertEqual(len(self.requests), before)
-    def test_a_connection_that_is_missing_is_an_error_text_and_a_connection_outside_the_table_cannot_be_asked_for(self):
+    def test_only_the_connection_of_the_feed_is_ever_asked_for_and_never_a_listing_of_connections(self):
         with mock.patch.object(feeds, "http_get_json", self.fake_get):
-            with self.assertRaises(feeds.FeedError):
-                feeds.read_feed("https://map.example.com", "etl.token", "vessels")
-            with self.assertRaises(KeyError):
-                feeds.connection_id("https://map.example.com", "etl.token", "transport_nzta")
+            feeds.read_feed("https://map.example.com", FEEDS_SECRET, "vessels")
+        self.assertEqual({u.split("?")[0] for u, _ in self.requests}, {"https://map.example.com/api/connection/7/feature"})
+        self.assertEqual({token for _, token in self.requests}, {"etl.vessels"})
+    def test_a_feed_that_is_not_in_the_secret_or_still_has_a_placeholder_is_not_set_up(self):
+        with mock.patch.object(feeds, "http_get_json", self.fake_get):
+            for secret in ({}, {"weather_warnings": {"connection": 9, "token": "etl.x"}}, {"aircraft": {"connection": 3, "token": "REPLACE_ME"}}, {"aircraft": {"connection": "3", "token": "etl.x"}}, {"aircraft": "etl.x"}):
+                with self.assertRaises(feeds.FeedError) as caught:
+                    feeds.read_feed("https://map.example.com", secret, "aircraft")
+                self.assertIn("feed aircraft is not set up in this environment", str(caught.exception))
+        self.assertEqual(self.requests, [])
     def test_http_failures_become_text_without_the_token(self):
         def denied(request, timeout=0):
             raise urllib.error.HTTPError(request.full_url, 401, "denied", {}, None)
         with mock.patch.object(feeds.urllib.request, "urlopen", denied):
             with self.assertRaises(feeds.FeedError) as caught:
-                feeds.http_get_json("https://map.example.com/api/connection", "etl.token")
+                feeds.http_get_json("https://map.example.com/api/connection/3/feature", "etl.token")
         self.assertIn("refused the token (HTTP 401)", str(caught.exception))
         self.assertNotIn("etl.token", str(caught.exception))
         def broken(request, timeout=0):
             raise TimeoutError("etl.token")
         with mock.patch.object(feeds.urllib.request, "urlopen", broken):
             with self.assertRaises(feeds.FeedError) as caught:
-                feeds.http_get_json("https://map.example.com/api/connection", "etl.token")
+                feeds.http_get_json("https://map.example.com/api/connection/3/feature", "etl.token")
         self.assertEqual(str(caught.exception), "CloudTAK could not be reached (TimeoutError)")
 class HandlerTest(unittest.TestCase):
     def setUp(self):
-        feeds._connections.clear()
         feeds._features.clear()
         feeds._secret.clear()
     def call(self, **params):
         event = {"actionGroup": "cloudtak", "function": "query_broadcast_feeds", "parameters": [{"name": k, "value": v} for k, v in params.items()]}
-        with mock.patch.object(feeds, "credentials", lambda: ("https://map.example.com", "etl.token")), \
-             mock.patch.object(feeds, "read_feed", lambda base, token, feed: [plane("ZKAAA", -41.0, 174.0, stale_in=100000)]), mock.patch.object(feeds, "now", lambda: NOW):
+        with mock.patch.object(feeds, "credentials", lambda: ("https://map.example.com", FEEDS_SECRET)), \
+             mock.patch.object(feeds, "read_feed", lambda base, secret, feed: [plane("ZKAAA", -41.0, 174.0, stale_in=100000)]), mock.patch.object(feeds, "now", lambda: NOW):
             response = feeds.handler(event, None)
         self.assertEqual(response["messageVersion"], "1.0")
         self.assertEqual(response["response"]["function"], "query_broadcast_feeds")
@@ -226,19 +228,17 @@ class CredentialsTest(unittest.TestCase):
         fake_boto3.client.return_value.get_secret_value.return_value = {"SecretString": json.dumps(value)}
         env = {"CLOUDTAK_SECRET_ARN": arn} if arn else {}
         return mock.patch.dict(sys.modules, {"boto3": fake_boto3}), mock.patch.dict(os.environ, env, clear=False)
-    def test_the_url_and_token_come_from_the_secret(self):
-        modules, env = self.with_secret({"url": "https://map.example.com/", "token": "etl.token"})
+    def test_the_url_and_the_feeds_come_from_the_secret(self):
+        modules, env = self.with_secret({"url": "https://map.example.com/", "feeds": FEEDS_SECRET})
         with modules, env:
-            self.assertEqual(feeds.credentials(), ("https://map.example.com", "etl.token"))
-    def test_placeholders_and_a_missing_secret_are_error_texts(self):
-        modules, env = self.with_secret({"url": "REPLACE_ME", "token": "REPLACE_ME"})
-        with modules, env, self.assertRaises(feeds.FeedError) as caught:
-            feeds.credentials()
-        self.assertIn("placeholders", str(caught.exception))
-        feeds._secret.clear()
-        modules, env = self.with_secret({"url": "http://insecure.example.com", "token": "etl.token"})
-        with modules, env, self.assertRaises(feeds.FeedError):
-            feeds.credentials()
+            self.assertEqual(feeds.credentials(), ("https://map.example.com", FEEDS_SECRET))
+    def test_placeholders_an_insecure_url_and_a_missing_secret_are_error_texts(self):
+        for value in ({"url": "REPLACE_ME", "feeds": {}}, {"url": "REPLACE_ME", "token": "REPLACE_ME"}, {"url": "https://map.example.com"}, {"url": "http://insecure.example.com", "feeds": FEEDS_SECRET}):
+            feeds._secret.clear()
+            modules, env = self.with_secret(value)
+            with modules, env, self.assertRaises(feeds.FeedError) as caught:
+                feeds.credentials()
+            self.assertIn("holds no url and feeds yet", str(caught.exception), value)
         feeds._secret.clear()
         with mock.patch.dict(os.environ, {}, clear=True), self.assertRaises(feeds.FeedError) as caught:
             feeds.credentials()
