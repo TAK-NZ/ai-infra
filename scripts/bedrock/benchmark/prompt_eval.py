@@ -630,12 +630,12 @@ def cache_criteria(candidate, baselines):
         if known(mine) and theirs:
             cut = 1 - mine / mean(theirs)
             cuts.append(cut)
-            parts.append(f"{name} {mine:.0f} against {mean(theirs):.0f} ({cut:+.0%})")
+            parts.append(f"{name} {mine:.0f} against {mean(theirs):.0f} ({-cut:+.0%})")
     rows = [("K1", bool(cuts) and all(c >= 0.15 for c in cuts), "weighted input tokens per question: " + "; ".join(parts) + " (each needs -15% or better)")]
     marker_base = [b["marker_input_tokens"] for b in baselines if known(b.get("marker_input_tokens"))]
     if known(candidate.get("marker_input_tokens")) and marker_base:
         cut = 1 - candidate["marker_input_tokens"] / mean(marker_base)
-        rows.append(("K2", cut >= 0.30, f"marker request {candidate['marker_input_tokens']:.0f} against {mean(marker_base):.0f}: {cut:+.0%} (needs -30%)"))
+        rows.append(("K2", cut >= 0.30, f"marker request {candidate['marker_input_tokens']:.0f} against {mean(marker_base):.0f}: {-cut:+.0%} (needs -30%)"))
     hits = candidate["loop_hits"] / candidate["loop_runs"] if candidate.get("loop_runs") else float("nan")
     rows.append(("K3", known(hits) and hits >= 0.90, f"questions with a tool call that read from the cache {candidate['loop_hits']}/{candidate['loop_runs']} = {hits:.0%} (needs >= 90%)"))
     seconds = [b["median_seconds"] for b in baselines if known(b.get("median_seconds"))]
