@@ -74,7 +74,7 @@ export class BedrockKnowledgeBase extends Construct {
         nonFilterableMetadataKeys: ['AMAZON_BEDROCK_TEXT', 'AMAZON_BEDROCK_METADATA'],
       },
     });
-    this.vectorIndex.addDependency(this.vectorBucket);
+    this.vectorIndex.addResourceDependency(this.vectorBucket);
 
     // Service role assumed by Bedrock to read the documents, embed them and write the vectors.
     this.role = new iam.Role(this, 'Role', {
@@ -86,24 +86,24 @@ export class BedrockKnowledgeBase extends Construct {
         },
       }),
     });
-    this.role.addToPolicy(new iam.PolicyStatement({
+    this.role.addToPrincipalPolicy(new iam.PolicyStatement({
       actions: ['s3:ListBucket'],
       resources: [props.sourceBucket.bucketArn],
       conditions: { StringLike: { 's3:prefix': [`${prefix}*`] } },
     }));
-    this.role.addToPolicy(new iam.PolicyStatement({
+    this.role.addToPrincipalPolicy(new iam.PolicyStatement({
       actions: ['s3:GetObject'],
       resources: [props.sourceBucket.arnForObjects(`${prefix}*`)],
     }));
-    this.role.addToPolicy(new iam.PolicyStatement({
+    this.role.addToPrincipalPolicy(new iam.PolicyStatement({
       actions: ['kms:Decrypt'],
       resources: [props.sourceBucketKey.keyArn],
     }));
-    this.role.addToPolicy(new iam.PolicyStatement({
+    this.role.addToPrincipalPolicy(new iam.PolicyStatement({
       actions: ['bedrock:InvokeModel'],
       resources: [embeddingModelArn],
     }));
-    this.role.addToPolicy(new iam.PolicyStatement({
+    this.role.addToPrincipalPolicy(new iam.PolicyStatement({
       actions: [
         's3vectors:GetIndex',
         's3vectors:QueryVectors',

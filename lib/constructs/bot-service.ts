@@ -72,19 +72,19 @@ export class BotService extends Construct {
       });
 
     // Config file: the one object, read only
-    this.taskRole.addToPolicy(new iam.PolicyStatement({
+    this.taskRole.addToPrincipalPolicy(new iam.PolicyStatement({
       sid: 'ReadBotConfig',
       actions: ['s3:GetObject'],
       resources: [this.configObjectArn],
     }));
     // The provisioner writes the account passwords, the bot only reads them
-    this.taskRole.addToPolicy(new iam.PolicyStatement({
+    this.taskRole.addToPrincipalPolicy(new iam.PolicyStatement({
       sid: 'ReadBotPasswords',
       actions: ['secretsmanager:GetSecretValue', 'secretsmanager:DescribeSecret'],
       resources: [secretArn('password')],
     }));
     // The bot enrolls for its own certificate and keeps it in a secret
-    this.taskRole.addToPolicy(new iam.PolicyStatement({
+    this.taskRole.addToPrincipalPolicy(new iam.PolicyStatement({
       sid: 'ManageBotCertificates',
       actions: [
         'secretsmanager:GetSecretValue',
@@ -95,7 +95,7 @@ export class BotService extends Construct {
       ],
       resources: [secretArn('cert')],
     }));
-    this.taskRole.addToPolicy(new iam.PolicyStatement({
+    this.taskRole.addToPrincipalPolicy(new iam.PolicyStatement({
       sid: 'UseSecretsKey',
       actions: ['kms:Decrypt', 'kms:GenerateDataKey', 'kms:DescribeKey'],
       resources: [props.kmsKey.keyArn],
@@ -106,7 +106,7 @@ export class BotService extends Construct {
     const agentRuntimeIds = bedrock?.agentRuntimeIds ?? [];
     if (agentRuntimeIds.length > 0) {
       const runtimeArn = (id: string): string => `arn:${stack.partition}:bedrock-agentcore:${bedrockRegion}:${stack.account}:runtime/${id}`;
-      this.taskRole.addToPolicy(new iam.PolicyStatement({
+      this.taskRole.addToPrincipalPolicy(new iam.PolicyStatement({
         sid: 'InvokeConfiguredAgentRuntimes',
         actions: ['bedrock-agentcore:InvokeAgentRuntime'],
         // The runtime and its endpoints (DEFAULT, or a named one)

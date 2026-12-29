@@ -55,33 +55,33 @@ export class AgentCoreRuntime extends Construct {
     asset.repository.grantPull(this.role);
 
     const logGroups = `arn:${stack.partition}:logs:${stack.region}:${stack.account}:log-group:/aws/bedrock-agentcore/runtimes`;
-    this.role.addToPolicy(new iam.PolicyStatement({
+    this.role.addToPrincipalPolicy(new iam.PolicyStatement({
       sid: 'Logs',
       actions: ['logs:DescribeLogStreams', 'logs:CreateLogGroup'],
       resources: [`${logGroups}/*`],
     }));
-    this.role.addToPolicy(new iam.PolicyStatement({
+    this.role.addToPrincipalPolicy(new iam.PolicyStatement({
       sid: 'LogGroupsList',
       actions: ['logs:DescribeLogGroups'],
       resources: [`arn:${stack.partition}:logs:${stack.region}:${stack.account}:log-group:*`],
     }));
-    this.role.addToPolicy(new iam.PolicyStatement({
+    this.role.addToPrincipalPolicy(new iam.PolicyStatement({
       sid: 'LogStreams',
       actions: ['logs:CreateLogStream', 'logs:PutLogEvents'],
       resources: [`${logGroups}/*:log-stream:*`],
     }));
-    this.role.addToPolicy(new iam.PolicyStatement({
+    this.role.addToPrincipalPolicy(new iam.PolicyStatement({
       sid: 'Tracing',
       actions: ['xray:PutTraceSegments', 'xray:PutTelemetryRecords', 'xray:GetSamplingRules', 'xray:GetSamplingTargets'],
       resources: ['*'],
     }));
-    this.role.addToPolicy(new iam.PolicyStatement({
+    this.role.addToPrincipalPolicy(new iam.PolicyStatement({
       sid: 'Metrics',
       actions: ['cloudwatch:PutMetricData'],
       resources: ['*'],
       conditions: { StringEquals: { 'cloudwatch:namespace': 'bedrock-agentcore' } },
     }));
-    this.role.addToPolicy(new iam.PolicyStatement({
+    this.role.addToPrincipalPolicy(new iam.PolicyStatement({
       sid: 'WorkloadIdentity',
       actions: ['bedrock-agentcore:GetWorkloadAccessToken'],
       resources: [
@@ -91,7 +91,7 @@ export class AgentCoreRuntime extends Construct {
     }));
     // The model is an inference profile of this account (au.*), which routes to the foundation model of any
     // region of its geography. The agent calls Converse, which is authorised as InvokeModel.
-    this.role.addToPolicy(new iam.PolicyStatement({
+    this.role.addToPrincipalPolicy(new iam.PolicyStatement({
       sid: 'Model',
       actions: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream', 'bedrock:GetInferenceProfile'],
       resources: [
@@ -99,13 +99,13 @@ export class AgentCoreRuntime extends Construct {
         `arn:${stack.partition}:bedrock:*::foundation-model/anthropic.*`,
       ],
     }));
-    this.role.addToPolicy(new iam.PolicyStatement({
+    this.role.addToPrincipalPolicy(new iam.PolicyStatement({
       sid: 'KnowledgeBaseSearch',
       actions: ['bedrock:Retrieve'],
       resources: props.knowledgeBaseIds.map((knowledgeBaseId) =>
         `arn:${stack.partition}:bedrock:${stack.region}:${stack.account}:knowledge-base/${knowledgeBaseId}`),
     }));
-    this.role.addToPolicy(new iam.PolicyStatement({
+    this.role.addToPrincipalPolicy(new iam.PolicyStatement({
       sid: 'Tools',
       actions: ['lambda:InvokeFunction'],
       resources: [props.geoJsonLambda.functionArn, props.arcGisLambda.functionArn, props.cloudTakLambda.functionArn],
