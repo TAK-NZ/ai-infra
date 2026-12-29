@@ -8,6 +8,8 @@ const DAY_MS = 86_400_000;
 export interface EnsureCertificateDeps {
   store: CertStore;
   passwords: PasswordSource;
+  /** The `clientUid` the certificate must have been enrolled with */
+  clientUid: string;
   /** Enrolls with the given password */
   enroll: (password: string) => Promise<EnrollResult>;
   now: () => Date;
@@ -32,8 +34,8 @@ function expiry(credentials: StoredCredentials): Date | undefined {
 }
 
 /**
- * Reuse the stored certificate unless it is absent, unreadable or has fewer than
- * `renewBeforeDays` left. Enrolls at most once per call and saves before returning.
+ * Reuse the stored certificate unless it is absent, unreadable, was enrolled with another
+ * `clientUid` (or none recorded) or has fewer than `renewBeforeDays` left. Enrolls at most once per call and saves before returning.
  * When renewal fails but the stored certificate has not expired, it is kept and the
  * failure is returned in `error`.
  */
@@ -42,7 +44,7 @@ export async function ensureCertificate(deps: EnsureCertificateDeps): Promise<En
   const now = deps.now();
   const stored = await deps.store.load();
   const storedExpiry = stored ? expiry(stored) : undefined;
-  if (stored && storedExpiry && storedExpiry.getTime() - now.getTime() >= renewBefore) {
+  if (stored && storedExpiry && stored.clientUid === deps.clientUid && storedExpiry.getTime() - now.getTime() >= renewBefore) {
     return { credentials: stored, enrolled: false };
   }
 
@@ -56,6 +58,7 @@ export async function ensureCertificate(deps: EnsureCertificateDeps): Promise<En
       ca: result.caPems,
       notAfter: new Date(issued.validTo).toISOString(),
       enrolledAt: deps.now().toISOString(),
+      clientUid: deps.clientUid,
     };
     await deps.store.save(credentials);
     return { credentials, enrolled: true };

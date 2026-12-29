@@ -357,6 +357,16 @@ describe('certificate save', () => {
     assert.ok(store.value);
   });
 });
+describe('certificate enrollment identity', () => {
+  it('enrolls with the bot UID as clientUid and stores it', async () => {
+    const store = new MemoryStore();
+    const h = await start({ store, bot: { callsign: 'Relay Bot' } });
+    await ready(h);
+    assert.equal(h.tak.enrollments.length, 1);
+    assert.equal(h.tak.enrollments[0]!.clientUid, 'Relay-Bot');
+    assert.equal(store.value?.clientUid, 'Relay-Bot');
+  });
+});
 describe('certificate that cannot be read', () => {
   it('is not kept: the next attempt enrolls again and the bot connects', async () => {
     let calls = 0;

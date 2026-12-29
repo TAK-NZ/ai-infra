@@ -13,14 +13,14 @@ describe('enroll', () => {
     await tak.stop();
   });
 
-  it('sends Basic auth and a CSR with O, OU and CN, clientUid "<user> (ETL)" and version=3', async () => {
-    const result = await enroll({ host: 'localhost', port: tak.enrollPort, username: 'svc-test', password: 'secret', trustedCaPem: tak.ca.join('\n') });
+  it('sends Basic auth and a CSR with O, OU and CN, the given clientUid and version=3', async () => {
+    const result = await enroll({ host: 'localhost', port: tak.enrollPort, username: 'svc-test', password: 'secret', clientUid: 'RELAY-First-Responder-Bot', trustedCaPem: tak.ca.join('\n') });
     const request = tak.enrollments.at(-1);
     assert.ok(request);
     assert.equal(request.authorization, `Basic ${Buffer.from('svc-test:secret').toString('base64')}`);
     assert.equal(request.subjectOrder, 'O,OU,CN');
     assert.equal(request.commonName, 'svc-test');
-    assert.equal(request.clientUid, 'svc-test (ETL)');
+    assert.equal(request.clientUid, 'RELAY-First-Responder-Bot');
     assert.equal(request.version, '3');
     assert.equal(request.contentType, 'text/plain');
 
@@ -36,7 +36,7 @@ describe('enroll', () => {
 
   it('marks 401 as retryable and does not leak the password', async () => {
     await assert.rejects(
-      enroll({ host: 'localhost', port: tak.enrollPort, username: 'svc-test', password: 'wrong-password', trustedCaPem: tak.ca.join('\n') }),
+      enroll({ host: 'localhost', port: tak.enrollPort, username: 'svc-test', password: 'wrong-password', clientUid: 'RELAY-Bot', trustedCaPem: tak.ca.join('\n') }),
       (error: unknown) => {
         assert.ok(error instanceof EnrollmentError);
         assert.equal(error.status, 401);
@@ -50,7 +50,7 @@ describe('enroll', () => {
   it('refuses an enrollment endpoint the trusted CA did not sign', async () => {
     const other = await FakeTakServer.start();
     try {
-      await assert.rejects(enroll({ host: 'localhost', port: other.enrollPort, username: 'svc-test', password: 'secret', trustedCaPem: tak.ca.join('\n') }));
+      await assert.rejects(enroll({ host: 'localhost', port: other.enrollPort, username: 'svc-test', password: 'secret', clientUid: 'RELAY-Bot', trustedCaPem: tak.ca.join('\n') }));
     } finally {
       await other.stop();
     }

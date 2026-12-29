@@ -8,6 +8,8 @@ export interface EnrollOptions {
   port: number;
   username: string;
   password: string;
+  /** Sent as `clientUid`. TAK Server with `validateClientUid` expects it to match the UID of the client's position reports. */
+  clientUid: string;
   /** PEM trusted for the enrollment endpoint. The system trust store is used when unset. */
   trustedCaPem?: string | undefined;
   timeoutMs?: number | undefined;
@@ -134,7 +136,7 @@ export async function enroll(options: EnrollOptions): Promise<EnrollResult> {
   }
 
   const { csrPem, keyPem } = createCsr(options.username, name);
-  const query = `clientUid=${encodeURIComponent(`${options.username} (ETL)`)}&version=3`;
+  const query = `clientUid=${encodeURIComponent(options.clientUid)}&version=3`;
   const signed = await request(
     options,
     'POST',

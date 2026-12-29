@@ -20,7 +20,7 @@ describe('TakConnection', () => {
   let credentials: { cert: string; key: string; ca: string[] };
   before(async () => {
     tak = await FakeTakServer.start();
-    const result = await enroll({ host: 'localhost', port: tak.enrollPort, username: 'svc-test', password: 'secret', trustedCaPem: tak.ca.join('\n') });
+    const result = await enroll({ host: 'localhost', port: tak.enrollPort, username: 'svc-test', password: 'secret', clientUid: 'RELAY-Bot', trustedCaPem: tak.ca.join('\n') });
     credentials = { cert: result.certPem, key: result.keyPem, ca: result.caPems };
   });
   after(async () => {

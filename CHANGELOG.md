@@ -9,6 +9,12 @@
 - :tada: when adding new features
 
 ## Version History
+### v1.0.9 - 2026-12-29
+#### The bot's certificate is enrolled with the bot's own UID (issue #43)
+- :bug: The bot enrolled as `<serviceAccount> (ETL)` but reports its presence as `botUidFor(callsign)` (for example `RELAY-First-Responder-Bot`). TAK Server's optional `validateClientUid` setting (on `<latestSA>`) expects the `clientUid` of the enrollment to match the UID of the client's position reports, and with it on a mismatch drops every connection that uses the certificate. `enroll` now takes the `clientUid` and the supervisor passes `botUidFor(callsign)`. The bot keeps its UID, so existing chats are not affected. The markers the bot creates have no contact endpoint, so they are not position reports.
+- :rocket: The `clientUid` is stored with the certificate in the secret (`clientUid`, optional, so secrets stored before still load). The bot enrolls again when the stored one differs from the UID of the current callsign or is missing, so certificates stored today are replaced at the first start of this version, and a later callsign change gets a new certificate. The certificate that is replaced stays valid on TAK Server until it expires, it is not revoked, and the bot keeps using it (error logged, retry at the next check) when enrolling again fails.
+- :white_check_mark: Tests of the `clientUid` sent to TAK Server, of enrolling again for a certificate without `clientUid` and for a changed one, of keeping a valid certificate when that fails, and of the supervisor enrolling with the bot UID. Not tried against a TAK Server with `validateClientUid` on.
+- :rocket: `package.json` and `service/package.json` are 1.0.9, so the bot image tag is `bot-1.0.9-r3` and the Demo bot restarts once.
 ### v1.0.8 - 2026-12-07
 #### Road closure questions are answered from a list that fits, with the counts, and "more" gives more
 - :bug: "Are there any road closures in the South Island?" was answered with "11 entries not shown, so there may be more" and, after "more", with "67 of 84 entries not shown". `query_geojson` handed the whole NZTA feed (237 events, 320 KB, of which 19 are closures) to the model in feed order, cut at 20,000 characters, about 15 events. A closure could fall after the cut, "South Island" worked only because the text filter happened to match the `EventIsland` field, and "more" called the same tool again and got the same first 20,000 characters.

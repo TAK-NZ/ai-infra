@@ -18,6 +18,7 @@ class MemoryStore implements CertStore {
 }
 
 const passwords: PasswordSource = { get: async () => 'secret' };
+const UID = 'RELAY-First-Responder-Bot';
 
 describe('ensureCertificate', () => {
   let tak: FakeTakServer;
@@ -32,12 +33,13 @@ describe('ensureCertificate', () => {
     store,
     passwords,
     now: () => now,
-    enroll: (password: string) => enroll({ host: 'localhost', port: tak.enrollPort, username: 'svc-test', password, trustedCaPem: tak.ca.join('\n') }),
+    clientUid: UID,
+    enroll: (password: string) => enroll({ host: 'localhost', port: tak.enrollPort, username: 'svc-test', password, clientUid: UID, trustedCaPem: tak.ca.join('\n') }),
   });
 
-  function stored(days: number): StoredCredentials {
+  function stored(days: number, clientUid: string | undefined = UID): StoredCredentials {
     const issued = tak.issueClient('svc-test', days);
-    return { cert: issued.cert, key: issued.key, ca: issued.ca, notAfter: new Date(Date.now() + days * 86_400_000).toISOString(), enrolledAt: new Date().toISOString() };
+    return { cert: issued.cert, key: issued.key, ca: issued.ca, notAfter: new Date(Date.now() + days * 86_400_000).toISOString(), enrolledAt: new Date().toISOString(), clientUid };
   }
 
   it('enrolls when nothing is stored and saves before returning', async () => {
@@ -49,6 +51,8 @@ describe('ensureCertificate', () => {
     assert.equal(store.saves, 1);
     assert.equal(store.value?.cert, result.credentials.cert);
     assert.equal(store.value?.ca.length, 2);
+    assert.equal(store.value?.clientUid, UID);
+    assert.equal(tak.enrollments.at(-1)?.clientUid, UID);
     assert.ok(new Date(store.value!.notAfter).getTime() > Date.now());
   });
 
@@ -101,6 +105,31 @@ describe('ensureCertificate', () => {
     await assert.rejects(ensureCertificate({ ...deps(new MemoryStore()), enroll: async () => { throw new Error('nope'); } }), /nope/);
   });
 
+  it('enrolls again when the stored certificate has no clientUid', async () => {
+    const store = new MemoryStore({ ...stored(200), clientUid: undefined });
+    const before = tak.enrollments.length;
+    const result = await ensureCertificate(deps(store));
+    assert.equal(result.enrolled, true);
+    assert.equal(tak.enrollments.length, before + 1);
+    assert.equal(tak.enrollments.at(-1)?.clientUid, UID);
+    assert.equal(store.value?.clientUid, UID);
+    assert.equal(store.saves, 1);
+  });
+  it('enrolls again when the callsign, and so the clientUid, changed', async () => {
+    const store = new MemoryStore(stored(200, 'OLD-Callsign'));
+    const old = store.value!.cert;
+    const result = await ensureCertificate(deps(store));
+    assert.equal(result.enrolled, true);
+    assert.notEqual(result.credentials.cert, old);
+    assert.equal(store.value?.clientUid, UID);
+  });
+  it('keeps a valid certificate with another clientUid when enrolling again fails', async () => {
+    const store = new MemoryStore(stored(200, 'OLD-Callsign'));
+    const result = await ensureCertificate({ ...deps(store), enroll: async () => { throw new Error('server down'); } });
+    assert.equal(result.enrolled, false);
+    assert.equal(result.error?.message, 'server down');
+    assert.equal(store.value?.clientUid, 'OLD-Callsign');
+  });
   it('treats an unreadable stored certificate as absent', async () => {
     const store = new MemoryStore({ ...stored(200), cert: 'not a certificate' });
     assert.equal((await ensureCertificate(deps(store))).enrolled, true);
