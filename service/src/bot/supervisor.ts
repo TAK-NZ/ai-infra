@@ -5,7 +5,7 @@ import type { LimitsConfig } from '../config/schema.js';
 import type { Logger } from '../log.js';
 import { ensureCertificate } from '../tak/cert-lifecycle.js';
 import type { CertStore, PasswordSource, StoredCredentials } from '../tak/cert-store.js';
-import type { BotIdentity } from '../tak/cot.js';
+import { botUidFor, type BotIdentity } from '../tak/cot.js';
 import { enroll as enrollWithTak, type EnrollOptions, type EnrollResult } from '../tak/enroll.js';
 import { HttpsGroupProbe, type GroupProbe } from '../tak/groups.js';
 import { TakConnection, backoffDelay, type TlsCredentials } from '../tak/stream.js';
@@ -82,7 +82,7 @@ export class BotSupervisor {
   private readonly identity: BotIdentity;
   private credentials: StoredCredentials | undefined;
   /** Issued by TAK Server but not saved yet. Reused by the next attempt so a failed save does not enroll again. */
-  private unsavedEnrollment: EnrollResult | undefined;
+  private unsavedEnrollment: { clientUid: string; issued: EnrollResult } | undefined;
   private connection: TakConnection | undefined;
   private isReady = false;
   private stopped = false;
@@ -183,22 +183,26 @@ export class BotSupervisor {
 
   private async ensureCertificate() {
     const { tak, bot } = this.deps;
+    // The certificate carries the UID of the bot's position reports (TAK Server's validateClientUid)
+    const clientUid = botUidFor(bot.callsign);
     const result = await ensureCertificate({
       store: this.deps.store,
       passwords: this.deps.passwords,
       now: this.now,
+      clientUid,
       enroll: async (password) => {
-        if (this.unsavedEnrollment) return this.unsavedEnrollment;
+        if (this.unsavedEnrollment?.clientUid === clientUid) return this.unsavedEnrollment.issued;
         const issued = await (this.deps.enroll ?? enrollWithTak)({
           host: tak.host,
           port: tak.enrollPort,
           username: bot.serviceAccount,
           password,
+          clientUid,
           trustedCaPem: tak.enrollmentCaPem,
         });
         // A certificate that cannot be read is never kept: reusing it would fail every retry the same way
         new X509Certificate(issued.certPem);
-        this.unsavedEnrollment = issued;
+        this.unsavedEnrollment = { clientUid, issued };
         return issued;
       },
     });

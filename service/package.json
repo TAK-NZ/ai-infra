@@ -1,6 +1,6 @@
 {
   "name": "tak-gpt-bot-service",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "TAK-GPT bot service for TAK.NZ: bridges TAK Server chat to Amazon Bedrock agents",
   "private": true,
   "type": "module",
@@ -20,7 +20,7 @@
     "@aws-sdk/client-secrets-manager": "3.1184.0",
     "@sinclair/typebox": "0.34.52",
     "fast-xml-parser": "5.12.1",
-    "node-forge": "1.4.4",
+    "node-forge": "1.6.0",
     "yaml": "2.9.1"
   },
   "devDependencies": {

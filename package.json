@@ -1,6 +1,6 @@
 {
   "name": "@tak-nz/ai-infra",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "AI infrastructure for TAK-NZ project using AWS CDK: the TAK-GPT bot service",
   "private": true,
   "scripts": {
@@ -41,7 +41,7 @@
   "devDependencies": {
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.11",
-    "aws-cdk": "^2.1149.0",
+    "aws-cdk": "^2.1153.0",
     "esbuild": "^0.28.2",
     "jest": "^30.5.2",
     "ts-jest": "^29.4.15",
@@ -50,7 +50,7 @@
     "yaml": "^2.9.1"
   },
   "dependencies": {
-    "aws-cdk-lib": "^2.278.0",
+    "aws-cdk-lib": "^2.280.0",
     "constructs": "^10.8.1",
     "source-map-support": "^0.5.21"
   },

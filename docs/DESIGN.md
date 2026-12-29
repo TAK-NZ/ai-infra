@@ -120,7 +120,8 @@ machine users:
    (`TAK` and `TAK Unit` on Dev).
 2. Generate a key and a CSR whose subject is `O=<O>, OU=<OU>, CN=<username>`.
    Without `O` and `OU` the server returns a 500.
-3. `POST /Marti/api/tls/signClient/v2?clientUid=<username> (ETL)&version=3` with
+3. `POST /Marti/api/tls/signClient/v2?clientUid=<bot UID>&version=3` (the bot UID is the callsign with spaces
+   replaced by dashes, the UID of its position reports, as TAK Server's `validateClientUid` expects) with
    HTTP Basic auth (`username:password`), `Content-Type: text/plain`, and the PEM
    CSR as the body. The JSON response has `signedCert` (base64, no PEM
    header/footer) and `ca0` to `ca2`.
@@ -130,7 +131,9 @@ machine users:
 The `version` parameter makes TAK Server add the channels OID to the cert (see
 "Open items", group activation).
 
-The issued cert was valid for 365 days plus 12 hours.
+The issued cert was valid for 365 days plus 12 hours. The `clientUid` is stored with the
+certificate, and the bot enrolls again when it differs from the UID of the current callsign
+or was never recorded.
 
 ### Group membership
 

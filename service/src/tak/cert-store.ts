@@ -16,6 +16,8 @@ export interface StoredCredentials {
   /** ISO time the certificate expires */
   notAfter: string;
   enrolledAt: string;
+  /** The `clientUid` the certificate was enrolled with. Absent in certificates stored before it was recorded. */
+  clientUid?: string | undefined;
 }
 
 export interface CertStore {
@@ -59,6 +61,7 @@ export class SecretsManagerCertStore implements CertStore {
       ca: parsed.ca.map(String),
       notAfter: String(parsed.notAfter ?? ''),
       enrolledAt: String(parsed.enrolledAt ?? ''),
+      ...(typeof parsed.clientUid === 'string' && parsed.clientUid !== '' ? { clientUid: parsed.clientUid } : {}),
     };
   }
 
