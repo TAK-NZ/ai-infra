@@ -9,6 +9,11 @@
 - :tada: when adding new features
 
 ## Version History
+### v1.0.10 - 2026-12-30
+#### Lambdas on Python 3.15 and Node.js 26, and the new minimatch advisory
+- :arrow_up: The GeoJSON, ArcGIS and CloudTAK feeds Lambdas run on Python 3.15 (was 3.12) and the bot provisioner on Node.js 26 (was 22). The Lambdas that CDK generates (custom resource provider, S3 auto delete) were already on Node.js 26. CI runs the Python tests on 3.15.
+- :arrow_up: `minimatch` 11.0.10 to 11.0.31 in the root and in `service/` for GHSA-p9q2-3w37-w9wr (moderate). `npm audit` reports 0 in `service/`. In the root the copy bundled in aws-cdk-lib 2.280.0, the latest release, is still 11.0.22, so `.npmrc` sets `audit-level=critical` until a release bundles 11.0.25 or later.
+- :rocket: `package.json` and `service/package.json` are 1.0.10, so the bot image tag is `bot-1.0.10-r3` and the Demo bot restarts once.
 ### v1.0.9 - 2026-12-29
 #### The bot's certificate is enrolled with the bot's own UID (issue #43)
 - :bug: The bot enrolled as `<serviceAccount> (ETL)` but reports its presence as `botUidFor(callsign)` (for example `RELAY-First-Responder-Bot`). TAK Server's optional `validateClientUid` setting (on `<latestSA>`) expects the `clientUid` of the enrollment to match the UID of the client's position reports, and with it on a mismatch drops every connection that uses the certificate. `enroll` now takes the `clientUid` and the supervisor passes `botUidFor(callsign)`. The bot keeps its UID, so existing chats are not affected. The markers the bot creates have no contact endpoint, so they are not position reports.

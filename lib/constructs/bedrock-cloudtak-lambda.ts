@@ -32,7 +32,7 @@ export class BedrockCloudTakLambda extends Construct {
       this.secret.applyRemovalPolicy(props.removalPolicy);
     }
     this.fn = new lambda.Function(this, 'Fn', {
-      runtime: lambda.Runtime.PYTHON_3_12,
+      runtime: lambda.Runtime.PYTHON_3_15,
       code: lambda.Code.fromAsset(path.join(__dirname, '../../lambda/cloudtak-feeds'), {
         exclude: ['__pycache__', '*.pyc'],
       }),

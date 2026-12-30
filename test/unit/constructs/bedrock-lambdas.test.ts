@@ -15,11 +15,11 @@ function newStack(): { stack: Stack; key: kms.Key } {
 }
 
 describe('BedrockGeoJsonLambda construct', () => {
-  test('creates a python3.12 function with 30 s timeout and 256 MB', () => {
+  test('creates a python3.15 function with 30 s timeout and 256 MB', () => {
     const { stack } = newStack();
     new BedrockGeoJsonLambda(stack, 'GeoJson');
     Template.fromStack(stack).hasResourceProperties('AWS::Lambda::Function', {
-      Runtime: 'python3.12',
+      Runtime: 'python3.15',
       Handler: 'index.handler',
       Timeout: 30,
       MemorySize: 256,
@@ -34,11 +34,11 @@ describe('BedrockGeoJsonLambda construct', () => {
 });
 
 describe('BedrockArcGisLambda construct', () => {
-  test('creates a python3.12 function with 15 s timeout, 256 MB and the secret ARN', () => {
+  test('creates a python3.15 function with 15 s timeout, 256 MB and the secret ARN', () => {
     const { stack, key } = newStack();
     new BedrockArcGisLambda(stack, 'ArcGis', { kmsKey: key });
     Template.fromStack(stack).hasResourceProperties('AWS::Lambda::Function', {
-      Runtime: 'python3.12',
+      Runtime: 'python3.15',
       Handler: 'index.handler',
       Timeout: 15,
       MemorySize: 256,
@@ -91,11 +91,11 @@ describe('BedrockArcGisLambda construct', () => {
 });
 
 describe('BedrockCloudTakLambda construct', () => {
-  test('creates a python3.12 function with 45 s timeout, 512 MB and the secret ARN', () => {
+  test('creates a python3.15 function with 45 s timeout, 512 MB and the secret ARN', () => {
     const { stack, key } = newStack();
     new BedrockCloudTakLambda(stack, 'CloudTak', { kmsKey: key });
     Template.fromStack(stack).hasResourceProperties('AWS::Lambda::Function', {
-      Runtime: 'python3.12',
+      Runtime: 'python3.15',
       Handler: 'index.handler',
       Timeout: 45,
       MemorySize: 512,

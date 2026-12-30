@@ -66,7 +66,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v7
         with:
-          python-version: '3.12'
+          python-version: '3.15'
       - name: Run Python tests (Lambdas and agent script)
         run: npm run test:python
       - name: Shellcheck
