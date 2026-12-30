@@ -4,7 +4,7 @@ Each bot signs in to TAK Server as an Authentik service account. The provisioner
 
 ## Shape: option B, custom resource
 
-A Lambda-backed CDK custom resource (`cr.Provider` with a `NodejsFunction`, Node 22). CloudFormation invokes it when the stack is created or updated.
+A Lambda-backed CDK custom resource (`cr.Provider` with a `NodejsFunction`, Node 26). CloudFormation invokes it when the stack is created or updated.
 
 | Event | Behaviour |
 |---|---|

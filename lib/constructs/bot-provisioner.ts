@@ -45,7 +45,7 @@ export class BotProvisioner extends Construct {
       entry: path.join(__dirname, '..', '..', 'service', 'src', 'provisioner', 'handler.ts'),
       handler: 'onEvent',
       depsLockFilePath: path.join(__dirname, '..', '..', 'service', 'package-lock.json'),
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       timeout: cdk.Duration.minutes(5),
       memorySize: 256,
       description: `${stackId} creates the Authentik service accounts of the bots`,
@@ -55,7 +55,7 @@ export class BotProvisioner extends Construct {
       }),
       bundling: {
         minify: true,
-        // The Node 22 runtime ships the AWS SDK v3
+        // The Node 26 runtime ships the AWS SDK v3
         externalModules: ['@aws-sdk/*'],
         forceDockerBundling: false,
       },

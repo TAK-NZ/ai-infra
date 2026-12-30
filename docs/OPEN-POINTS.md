@@ -4,7 +4,7 @@
 
 | Point | Decision | Reason |
 |---|---|---|
-| Language and runtime | TypeScript on Node 24 (container) and Node 22 (Lambda), ESM, ARM64 Fargate | Every sibling service is Node and TypeScript. One language for CDK, bot and provisioner lets the provisioner reuse the config schema. The Python agent (later) talks to the bot through the `AgentClient` interface. `node-forge` builds the CSR because Node `crypto` cannot. `node-tak` is not used: its TLS client defaults to `rejectUnauthorized: false` and the design requires verification |
+| Language and runtime | TypeScript on Node 24 (container) and Node 26 (Lambda), ESM, ARM64 Fargate | Every sibling service is Node and TypeScript. One language for CDK, bot and provisioner lets the provisioner reuse the config schema. The Python agent (later) talks to the bot through the `AgentClient` interface. `node-forge` builds the CSR because Node `crypto` cannot. `node-tak` is not used: its TLS client defaults to `rejectUnauthorized: false` and the design requires verification |
 | Provisioner shape | Lambda-backed custom resource, run on every deploy | See [PROVISIONING.md](PROVISIONING.md) |
 | Path to TAK Server | Public service name from private subnets through the NAT gateway. Egress limited to ports 8089, 8446, 8443, 443 and 53, no ingress | tak-infra admits TAK Server ports only from the NLB security group and the NLB is internet-facing. No internal name exists. Host and ports are settings, so an internal name later is a configuration change ([follow-up](follow-ups/TAK-INFRA-REQUIREMENTS.md)) |
 | IAM scope for agents and knowledge bases | Lists in `cdk.json` (`bedrock.*`) | The S3 file is not visible at synth. The validator and a unit test check the config against the lists |

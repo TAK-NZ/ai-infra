@@ -29,7 +29,7 @@ describe.each([
   });
   it('runs the handler on Node 22 with the environment it reads and no Authentik token value', () => {
     template.hasResourceProperties('AWS::Lambda::Function', {
-      Runtime: 'nodejs22.x',
+      Runtime: 'nodejs26.x',
       Handler: 'index.onEvent',
       Timeout: 300,
       MemorySize: 256,

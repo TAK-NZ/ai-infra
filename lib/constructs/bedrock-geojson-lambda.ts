@@ -10,7 +10,7 @@ export class BedrockGeoJsonLambda extends Construct {
     super(scope, id);
 
     this.fn = new lambda.Function(this, 'Fn', {
-      runtime: lambda.Runtime.PYTHON_3_12,
+      runtime: lambda.Runtime.PYTHON_3_15,
       code: lambda.Code.fromAsset(path.join(__dirname, '../../lambda/geojson-query'), {
         exclude: ['__pycache__', '*.pyc'],
       }),

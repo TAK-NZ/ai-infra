@@ -106,9 +106,9 @@ describe.each(profiles)('AiInfraBedrock stack, $name profile', ({ environment, c
     }
   });
 
-  it('creates the three python3.12 Lambdas and the ArcGIS and CloudTAK secrets encrypted with the stack key', () => {
+  it('creates the three python3.15 Lambdas and the ArcGIS and CloudTAK secrets encrypted with the stack key', () => {
     template.resourceCountIs('AWS::Lambda::Function', 3 + (retain ? 0 : 1)); // dev-test adds the auto-delete provider
-    const python = resourcesOf(json, 'AWS::Lambda::Function').filter((r) => r.Properties?.Runtime === 'python3.12');
+    const python = resourcesOf(json, 'AWS::Lambda::Function').filter((r) => r.Properties?.Runtime === 'python3.15');
     expect(python).toHaveLength(3);
     template.resourceCountIs('AWS::SecretsManager::Secret', 2);
     for (const name of ['tak-arcgis-credentials', 'tak-cloudtak-feeds']) {
@@ -185,7 +185,7 @@ describe('AiInfraBedrock stack options', () => {
     template.resourceCountIs('AWS::SecretsManager::Secret', 2);
     expect(
       Object.values((template.toJSON() as CloudFormationTemplate).Resources ?? {}).filter(
-        (r) => r.Type === 'AWS::Lambda::Function' && r.Properties?.Runtime === 'python3.12',
+        (r) => r.Type === 'AWS::Lambda::Function' && r.Properties?.Runtime === 'python3.15',
       ),
     ).toHaveLength(3);
   });
